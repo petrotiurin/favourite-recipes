@@ -79,3 +79,11 @@ test("the eval dataset: unique ids, every item has a message, a page and tool ex
     assert.deepEqual(item.input.history, [], `${item.id}: history isn't supported by the harness yet`);
   }
 });
+
+test("show_recipes is scored by the cards shown: slugs the server corrected count as the real recipe", async () => {
+  const { shownSlugs } = await import("../scripts/eval/harness.ts");
+  const args = { slugs: ["a", "smoked-salmon-and-cream-cheese-sesame-flatbreads"] };
+  const result = JSON.stringify({ shown: true, count: 2, corrected_slugs: { "smoked-salmon-and-cream-cheese-sesame-flatbreads": "smoked-salmon-cream-cheese-flatbreads" } });
+  assert.deepEqual(shownSlugs(args, result), { slugs: ["a", "smoked-salmon-cream-cheese-flatbreads"], sent_slugs: args.slugs });
+  assert.equal(shownSlugs(args, JSON.stringify({ shown: true, count: 2 })), args, "nothing corrected: unchanged");
+});

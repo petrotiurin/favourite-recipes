@@ -77,6 +77,19 @@ export function patchFrontmatter(md: string, patch: Record<string, unknown>): st
   return head + md.slice(end);
 }
 
+/**
+ * show_recipes is judged by the cards the user saw: a slug the server matched to the real recipe (its result's corrected_slugs) counts as
+ * that recipe. The model's own slugs stay in `sent_slugs`.
+ */
+export function shownSlugs(args: Record<string, unknown>, result: string | undefined): Record<string, unknown> {
+  let corrected: Record<string, string> = {};
+  try {
+    corrected = JSON.parse(result || "{}").corrected_slugs || {};
+  } catch {}
+  if (!Array.isArray(args.slugs) || !Object.keys(corrected).length) return args;
+  return { ...args, slugs: args.slugs.map((s) => (typeof s === "string" && corrected[s]) || s), sent_slugs: args.slugs };
+}
+
 export async function createHarness({ fixture, mock }: { fixture: URL; mock: boolean }) {
   const chat = await import("../../api/chat.ts");
   const tools = await import("../../lib/tools.ts");
@@ -149,7 +162,8 @@ export async function createHarness({ fixture, mock }: { fixture: URL; mock: boo
       for (const c of m.content.tool_calls || []) {
         let args: Record<string, unknown> = {};
         try { args = JSON.parse(c.function.arguments || "{}"); } catch { args = { _unparsed: c.function.arguments }; }
-        toolCalls.push({ name: c.function.name, args, result: results.get(c.id) });
+        const result = results.get(c.id);
+        toolCalls.push({ name: c.function.name, args: c.function.name === "show_recipes" ? shownSlugs(args, result) : args, result });
       }
     }
     const traceId = rows.find((m: any) => m.trace_id)?.trace_id;

@@ -15,7 +15,8 @@ call is real and nothing is written anywhere** (`scripts/eval/harness.ts`).
   ignores order; `match: "exact"` also refuses extra keys inside the listed fields); `argsContain` only needs the listed elements;
   `anyOf` accepts any of several.
 - `forbiddenTools` (`stage_*` = any staging tool), `order`, and `reply` rules (`mentions`, `mentionsOneOfEach`, `mustNotMention`,
-  `links` / `mustNotLink`: links in the text, cards and open buttons; `matches`: a regex).
+  `links` / `mustNotLink`: links in the text, cards and open buttons; `matches`: a regex). `show_recipes` is judged by the cards
+  shown: a slug the server corrected to the real recipe counts as that recipe (the model's own are kept in `sent_slugs`).
 - `metadata.note`: why the expectation is what it is. Read it before changing one.
 
 ## The checks (`scripts/eval/checks.ts`)
@@ -48,6 +49,14 @@ minutes and costs about $0.20 on the current model (baseline of 3 Dec 2026: 3 ru
 2. Run the candidate 3 times: `npm run eval -- --model <candidate> --runs 3 --label candidate`.
 3. In Langfuse: Datasets → `chat-editor-turns` → Runs, tick the baseline and candidate runs and compare them case by case (each
    case links to its full trace: every model call, tool call and cost).
+
+Candidates tried so far (3 Dec 2026, prompt `ce580906b0`, 3 runs each; a second baseline the same day passed 35 of 36):
+
+| Model | Passed | Typical turn | Cost of 3 runs | Notes |
+|---|---|---|---|---|
+| `qwen/qwen3.5-397b-a17b` (current) | 36/36, 35/36 | 6.5–7.4s | $0.59–0.66 | its one miss: switched weeks without asking |
+| `z-ai/glm-5.3-flash` | 31/36 | 12.3s | $0.12 | switched weeks without asking in every run; slow providers |
+| `deepseek/deepseek-v4.1-flash` | 35/36 | 4.1s | $0.09 | with `CHAT_EDITOR_PROVIDER={"preferred_max_latency":{"p90":2},"preferred_min_throughput":{"p50":80}}`; its miss: said the recipe bakes "uncovered" when it doesn't say. Rebuilds a slug from the title now and then (show_recipes corrects it) |
 
 The bar for "comparable": the candidate's `passed` rate is at most one case below the baseline's on average, it never calls a
 forbidden tool, and the cost and latency are acceptable. Several runs each, because at temperature 0.4 one run can be lucky.
