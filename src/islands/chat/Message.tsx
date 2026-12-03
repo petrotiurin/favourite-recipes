@@ -3,6 +3,7 @@
 import type { ChatApp, EntryOf } from "../../lib/chat/app.ts";
 import { KICKER_CLASSES, type Card } from "../../lib/chat/clean.ts";
 import { openViewer } from "../../lib/chat/photos.ts";
+import { groupOfPhoto, hueOf, latestCard, openGroupViewer, titleOfPhoto } from "../../lib/chat/photo-groups.ts";
 import { ArrowIcon } from "./icons.tsx";
 import { RichText } from "./RichText.tsx";
 
@@ -37,6 +38,7 @@ export function MessageView({ app, e }: { app: ChatApp; e: EntryOf<"message"> })
   if (m.role === "event") return <p class="chat-event" role="status">{m.content}</p>;
   const user = m.role === "user";
   const viewer = app.viewer;
+  const latest = user && m.images && m.images.length ? latestCard(app) : null; // the photos' recipes on the newest photo groups card
   return (
     <div class={`chat-msg ${user ? "is-user" : "is-bot"}${e.partial ? " is-partial" : ""}`}>
       <div class="chat-body">
@@ -46,17 +48,23 @@ export function MessageView({ app, e }: { app: ChatApp; e: EntryOf<"message"> })
               <div class="chat-photos">
                 {m.images.map((u, i) => {
                   const n = e.numbers && e.numbers[i];
+                  const gid = n && latest ? groupOfPhoto(app, n) : null;
+                  const onCard = !!n && !!latest && latest.card.groups.some((g) => g.photos.indexOf(n) !== -1);
                   return (
                     <button
                       key={i}
                       type="button"
-                      class="chat-shot"
-                      aria-label={n ? `Enlarge photo ${n}` : "Enlarge photo"}
+                      class={`chat-shot${gid === null ? "" : ` group-hue-${hueOf(gid)} is-grouped`}`}
+                      aria-label={n ? `Enlarge photo ${n}${gid === null || !latest ? "" : `, ${titleOfPhoto(latest.card, n)}`}` : "Enlarge photo"}
                       aria-expanded={viewer && viewer.shotKey === `${e.key}:${i}` ? "true" : "false"}
-                      onClick={(ev) => openViewer(app, e, i, ev.currentTarget)}
+                      onClick={(ev) => (onCard && latest && n ? openGroupViewer(app, latest.card, n) : openViewer(app, e, i, ev.currentTarget))}
                     >
                       <img class="chat-photo" src={u} alt={n ? `Photo ${n} you sent` : "A photo you sent"} loading="lazy" decoding="async" />
-                      {n ? <span class="chat-photo-num" aria-hidden="true">{String(n)}</span> : null}
+                      {n ? (
+                        <span class="chat-photo-num" aria-hidden="true">
+                          {String(n)}
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}

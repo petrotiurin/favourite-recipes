@@ -45,9 +45,10 @@ without the `recipes-chat-visit` sessionStorage marker, starts a new chat for ev
 - `session.ts`: requests with the token, `/chat/me`, the editor's chats and the chats list, thumbs up / down, sign-in from the chat (the sheet's wording).
 - `tray.ts` (and `tray-data.ts`, the tray's values and words): the plan tray, Finalise list, Save, Save now, clashes, "Publishing…".
 - `photos.ts` (and `photo-files.ts`): photos picked, uploaded and sent, the reading of sent photos, a photo enlarged.
+- `photo-groups.ts`: the photo groups card's answers and preview, and its enlarged view (the group viewer, the "Belongs to" sheet).
 - `start.ts`: start-up, the phone's keyboard, the bubble lifted above sticky bars. `clean.ts`: what is kept of anything received; `render.ts`: the safe
   renderer's parser; `labels.ts`: small words. Components: `Panel.tsx` (panel, bubble, the log), `Message.tsx`, `Chips.tsx`, `Review.tsx`, `Feedback.tsx`,
-  `Tray.tsx`, `ChatsList.tsx`, `Composer.tsx`, `RichText.tsx`, `icons.tsx`.
+  `PhotoGroups.tsx`, `Tray.tsx`, `ChatsList.tsx`, `Composer.tsx`, `RichText.tsx`, `icons.tsx`.
 
 ## Sign-in and per-user chats
 
@@ -126,7 +127,13 @@ the recipe rules cut from `workflows/plan-recipes.md`, no tools, nothing from th
 book) and store a report as an `event` message (a note from the site). A follow-up turn (`lib/follow-up.ts`, run through
 `POST /chat/internal/continue` with `CHAT_INTERNAL_SECRET`) hands it to the model, which stages with
 `stage_create_recipe({ from_photo: "photo-3+4" })`; whoever claims the note first (the follow-up or the user's next turn) hands it
-over, exactly once. Corrections go through `read_recipe_photos` (`join`, `split`, `skip`). `stage_create_recipe` /
+over, exactly once. The pairs the grouping model wasn't sure about are not asked by the model: when there are any (only then), the turn ends with the **photo groups card**
+(`lib/photo-groups.ts` builds it from `photo_reads`; `src/islands/chat/PhotoGroups.tsx` and `src/lib/chat/photo-groups.ts` draw it; logic shared
+in `shared/photo-groups.ts`; docs/parallel-photo-reading.md 2.8): each recipe's photos outlined in a group hue (also the sent photos), the
+pairs one at a time side by side, a live preview, any photo enlarged with a quiet "Wrong recipe?" sheet, and one Done
+(`POST /chat { action: "photo_groups", answers: { pairs, moves } }`, once only, no model call). When the user says a grouping is wrong, the
+model's UI tool `fix_photo_groups` shows the same card as the correction view (`fix: true`, every recipe, fixing mode, `correctionCard`); exact
+typed corrections go through `read_recipe_photos` (`join`, `split`, `skip`). `stage_create_recipe` /
 `stage_update_recipe` take `photo_from_attachment` to use the editor's own photo, honoured only when the user's message asks to use
 their photo as the recipe's photo (`asksToUsePhoto`). The panel polls the conversation while photos are read, shows "Reading photos…
 4 of 6" and the note as a status line, and the tray shows "Reading 3 photos · Sam" for the household. Try it with `npm run dev` (the

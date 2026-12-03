@@ -2,7 +2,8 @@
 // conversation id (the server owns the history); a visitor sends their own. An editor's turn isn't tied to the connection: when the stream
 // drops (a phone switching apps), the panel waits for that turn on the server and shows it as stored (resumeTurn).
 import type { ChatApp, EntryOf, Streaming } from "./app.ts";
-import { MAX_SENT, cleanCards, cleanNav, cleanNumbers, cleanOptional, cleanQuestion, cleanReplyItems, cleanReview, wellFormed, type Message } from "./clean.ts";
+import { MAX_SENT, cleanCards, cleanNav, cleanNumbers, cleanOptional, cleanPhotoGroups, cleanQuestion, cleanReplyItems, cleanReview, wellFormed, type Message } from "./clean.ts";
+import type { PhotoGroupAnswers } from "../../../shared/photo-groups.ts";
 import { paintShelf, schedulePhotoPoll } from "./photos.ts";
 import { authedFetch, loadConversation } from "./session.ts";
 import { readChatStream } from "./stream.ts";
@@ -10,8 +11,8 @@ import { loadTray, keyboardUnfold, renderTray, setAutoFold, watchPublishing } fr
 
 export interface SendOptions {
   /** A tray button or a review card's Done (answered by the server; no photos go with it). */
-  action?: "finalise" | "review_drafts" | "review_optional";
-  answers?: Record<string, string>;
+  action?: "finalise" | "review_drafts" | "review_optional" | "photo_groups";
+  answers?: Record<string, string> | PhotoGroupAnswers;
 }
 
 class Named extends Error {
@@ -112,7 +113,7 @@ export function send(app: ChatApp, rawText: unknown, opts?: SendOptions): void {
     app.autoFold = false; // the turn is over: the tray opens again (loadTray below redraws it)
     if (editorTurn) void loadTray(app, { highlight: true });
     else if (app.trayData) renderTray(app);
-    if (ok && (reply.content.trim() || (reply.cards && reply.cards.length) || reply.question || reply.review || reply.optional)) {
+    if (ok && (reply.content.trim() || (reply.cards && reply.cards.length) || reply.question || reply.review || reply.optional || reply.photoGroups)) {
       app.chat.messages.push(reply);
       app.saveChat();
       if (reply.nav) {
@@ -120,6 +121,7 @@ export function send(app: ChatApp, rawText: unknown, opts?: SendOptions): void {
         botEntry.nav = true;
       }
       if (editorTurn && reply.turn_id) app.push({ key: app.key(), kind: "feedback", m: reply, old: false, convId: app.chat.id });
+      if (reply.photoGroups && editorTurn) app.push({ key: app.key(), kind: "photo_groups", card: reply.photoGroups, old: false });
       if (reply.question) app.push({ key: app.key(), kind: "question", q: reply.question, old: false });
       else if (reply.review && editorTurn) app.push({ key: app.key(), kind: "review", review: reply.review, old: false });
       else if (reply.optional && editorTurn) app.push({ key: app.key(), kind: "optional", card: reply.optional, old: false });
@@ -141,7 +143,7 @@ export function send(app: ChatApp, rawText: unknown, opts?: SendOptions): void {
         message: text,
         page: pageState(app),
         action: action || undefined,
-        answers: (action === "review_drafts" || action === "review_optional") && opts!.answers ? opts!.answers : undefined,
+        answers: (action === "review_drafts" || action === "review_optional" || action === "photo_groups") && opts!.answers ? opts!.answers : undefined,
         image_paths: byPath ? photos.map((p) => p.path) : undefined,
         images: photos.length && !byPath ? photos.map((p) => p.data) : undefined,
       }
@@ -218,6 +220,9 @@ export function send(app: ChatApp, rawText: unknown, opts?: SendOptions): void {
           break;
         case "optional":
           reply.optional = cleanOptional(data, app.origin, app.config.photoBase) || reply.optional;
+          break;
+        case "photo_groups":
+          reply.photoGroups = cleanPhotoGroups(data) || reply.photoGroups;
           break;
         case "tray":
           break; // the tray is loaded once, when the turn ends (finish)

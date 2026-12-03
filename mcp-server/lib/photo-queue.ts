@@ -460,7 +460,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     lines.push(`earlier: ${earlier.length} photo${earlier.length === 1 ? "" : "s"} (photo-${earlier[0].n} to photo-${earlier[earlier.length - 1].n}), ${staged} staged${failed.length ? `, unreadable: ${failed.join(", ")}` : ""}`);
   }
   lines.push(
-    "What to do now: stage every recipe marked ok straight away with stage_create_recipe({ from_photo: \"photo-N\" }) (one call each; pass only fields the user changed). Don't stage likely duplicates: say who already added them (stage with keep_both: true only if the user says to add theirs anyway). Ask about the unsure pairs, the ones to check and the unreadable, incomplete or mixed photos with ask_user (\"Same recipe\" / \"Two recipes\" for a pair: then read_recipe_photos with join or split). Then one short line on what was added."
+    "What to do now: stage every recipe marked ok straight away with stage_create_recipe({ from_photo: \"photo-N\" }) (one call each; pass only fields the user changed). Don't stage likely duplicates: say who already added them (stage with keep_both: true only if the user says to add theirs anyway). Don't ask about the unsure pairs or the ones to check: the site shows a card under your reply with those photos side by side and every recipe's photos, where the user answers and fixes the grouping (if there are any, say in a few words that a couple of photos need a look on the card below). Ask about the unreadable, incomplete or mixed photos with ask_user. Then one short line on what was added."
   );
   const recipes = meta.groups.length;
   // the panel's status line says what "to check" is, in plain words
@@ -475,7 +475,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
   const summary = `Photos read: ${plural(recipes, "recipe", "recipes")}${checks.length ? ` · ${checks.join(" · ")}` : ""}`;
   const content = `photos read.\n${lines.join("\n")}`;
 
-  const eventId = await appendEvent(conversationId, { content, summary, kind: "photos" });
+  const eventId = await appendEvent(conversationId, { content, summary, kind: "photos", photos: newNs }); // the photos the groups card covers
   // only rows still holding this report's lease: a correction made meanwhile cleared it, and that photo comes back in the next report
   await rest("photo_reads", { method: "PATCH", query: q({ id: `in.(${[...newIds].join(",")})`, report_lease_until: "not.is.null" }), body: { reported_at: new Date(clock.now()).toISOString(), report_lease_until: null } });
   trace.event({ name: "photo-report", metadata: meta });
@@ -492,7 +492,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
  * they touch go back on the queue, so they are grouped (the user's word wins) and read again, and come back in the next report. Returns lines
  * for the model.
  */
-export async function applyCorrections(conversationId: string, { join = [], split = [], skip = [] }: Corrections, { caller, origin }: OriginOption & { caller?: Caller | null } = {}) {
+export async function applyCorrections(conversationId: string, { join = [], split = [], skip = [], remember = [] }: Corrections, { caller, origin }: OriginOption & { caller?: Caller | null } = {}) {
   const rows = await readsOf(conversationId);
   const byN = new Map<number, PhotoReadRow>(rows.map((r) => [r.n, r]));
   const lines: string[] = [];
@@ -577,6 +577,14 @@ export async function applyCorrections(conversationId: string, { join = [], spli
     // grouped already: the corrections count from its next lot); a skipped one stays skipped
     const requeue = patch.status !== "skipped" && (r?.status === "read" || r?.status === "failed");
     await patchRead(id, { ...patch, ...(requeue ? { status: "queued", attempts: 0, lease_until: null, error: null, reported_at: null, report_lease_until: null } : {}) });
+  }
+  // "two recipes" about photos that are already apart: kept so they're never asked or joined again, with nothing read again
+  for (const pair of remember) {
+    const [a, b] = [...new Set(pair)].sort((x, y) => x - y);
+    const rb = b === undefined ? undefined : byN.get(b);
+    if (!rb || !byN.has(a) || touched.has(rb.id)) continue;
+    const splitFrom = rb.split_from ?? [];
+    if (!splitFrom.includes(a)) await patchRead(rb.id, { split_from: [...splitFrom, a] });
   }
   if (touched.size) startDrainer(conversationId, { origin });
   return lines;

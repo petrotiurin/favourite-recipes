@@ -163,9 +163,9 @@ export async function appendMessages(conversationId: string, messages: StoredMes
  * Stores a note from the site in the conversation: `content` is what the model is handed (as a user-role note), `summary` the panel's status
  * line. Returns the row id. Unhandled until a turn claims it (claimEvents).
  */
-export async function appendEvent(conversationId: string, { content, summary, kind = "photos" }: { content: string; summary: string; kind?: string }, { now = () => clock.now() }: { now?: Now } = {}): Promise<string> {
+export async function appendEvent(conversationId: string, { content, summary, kind = "photos", photos }: { content: string; summary: string; kind?: string; photos?: number[] }, { now = () => clock.now() }: { now?: Now } = {}): Promise<string> {
   const id = newId();
-  await rest("messages", { method: "POST", body: [{ id, conversation_id: conversationId, role: "event", content: { role: "event", kind, content, summary } }] });
+  await rest("messages", { method: "POST", body: [{ id, conversation_id: conversationId, role: "event", content: { role: "event", kind, content, summary, ...(photos?.length ? { photos } : {}) } }] });
   const at = new Date(now()).toISOString();
   await rest("conversations", { method: "PATCH", query: q({ id: `eq.${conversationId}` }), body: { updated_at: at, last_reply_at: at } });
   return id;
@@ -311,10 +311,11 @@ export function messagesForPanel(messages: Pick<StoredRow, "role" | "content" | 
       if (ui.question) turn.question = ui.question;
       if (ui.review) turn.review = ui.review;
       if (ui.optional) turn.optional = ui.optional;
+      if (ui.photo_groups) turn.photo_groups = ui.photo_groups;
       if (row.feedback) turn.feedback = row.feedback;
     }
   }
-  return out.filter((m) => m.role === "user" || m.role === "event" || (m.role === "assistant" && (m.content || m.cards?.length || m.question || m.review || m.optional)));
+  return out.filter((m) => m.role === "user" || m.role === "event" || (m.role === "assistant" && (m.content || m.cards?.length || m.question || m.review || m.optional || m.photo_groups)));
 }
 
 /**

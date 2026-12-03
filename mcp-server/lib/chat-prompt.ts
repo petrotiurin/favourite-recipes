@@ -94,6 +94,17 @@ export const REVIEW_DRAFTS_TOOL: ToolDefinition = {
   },
 };
 
+export const FIX_PHOTO_GROUPS_TOOL: ToolDefinition = {
+  type: "function",
+  function: {
+    name: "fix_photo_groups",
+    description:
+      "Show the correction view for the user's photos: every recipe their read photos were grouped into, with the photos; the user taps a photo that's in the wrong recipe and moves it (to another recipe, a recipe of its own, or left out), then taps Done, and the site regroups and reads those photos again itself. " +
+      "Call it when the user says photos were grouped wrong or a recipe has the wrong photos and doesn't say exactly which photo goes where. If they say exactly what to change (\"3 and 4 are one recipe\", \"skip photo 2\"), use read_recipe_photos with join, split or skip instead. Takes no arguments. End your turn after calling it.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+};
+
 export const REVIEW_OPTIONAL_TOOL: ToolDefinition = {
   type: "function",
   function: {

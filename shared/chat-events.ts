@@ -45,6 +45,14 @@ export const optionalItemSchema = z.object({
   answer: z.literal("drop").optional(),
 });
 
+/** The photo groups card (shared/photo-groups.ts): each read photo's recipe, and the pairs to ask about. */
+export const photoGroupsSchema = z.object({
+  groups: z.array(z.object({ photos: z.array(z.number().int().positive()).min(1), title: z.string(), staged: z.boolean() })),
+  questions: z.array(z.object({ a: z.number().int().positive(), b: z.number().int().positive(), kind: z.enum(["unsure", "check"]), why: z.string() })),
+  /** The correction view, opened by the model when the user says a grouping is wrong: every recipe, a photo tap opens "Belongs to". */
+  fix: z.boolean().optional(),
+});
+
 /** The data of each event, by the name that comes after `event:`. */
 export const chatEventData = {
   /** Editors only, first: the ids the client needs. */
@@ -59,6 +67,8 @@ export const chatEventData = {
   review: z.object({ drafts: z.array(draftRowSchema) }),
   /** The optional items card. */
   optional: z.object({ items: z.array(optionalItemSchema) }),
+  /** Editors only: the photo groups card, after a turn that handed over a photo report. */
+  photo_groups: photoGroupsSchema,
   /** The plan tray changed: the panel reloads it. */
   tray: z.object({ added: z.array(z.string()).optional(), /** What was staged, in a few words, for the status line. */ label: z.string().optional() }),
   cards: z.object({ cards: z.array(recipeCardSchema) }),
@@ -86,6 +96,7 @@ export const chatEventSchema = z.discriminatedUnion("type", [
   d.question.extend({ type: z.literal("question") }),
   d.review.extend({ type: z.literal("review") }),
   d.optional.extend({ type: z.literal("optional") }),
+  d.photo_groups.extend({ type: z.literal("photo_groups") }),
   d.tray.extend({ type: z.literal("tray") }),
   d.cards.extend({ type: z.literal("cards") }),
   d.navigation.extend({ type: z.literal("navigation") }),

@@ -199,6 +199,8 @@ export interface Corrections {
   join?: number[][];
   split?: number[][];
   skip?: number[];
+  /** Pairs the user said are two recipes while they're already apart: stored, nothing read again (the photo groups card). */
+  remember?: number[][];
 }
 
 /** A dry run of create_recipe: what it would warn about, or why it would be refused. */

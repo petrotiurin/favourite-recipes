@@ -14,6 +14,7 @@ import { FeedbackView } from "./Feedback.tsx";
 import { ChatIcon, CloseIcon, ListIcon } from "./icons.tsx";
 import { MessageView } from "./Message.tsx";
 import { OptionalView, ReviewView } from "./Review.tsx";
+import { GroupViewerView, PhotoGroupsView } from "./PhotoGroups.tsx";
 import { Tray } from "./Tray.tsx";
 
 /** The panel when the chat can't be used: switched off, editors only, or an account that isn't an editor. No input (CSS hides the footer). */
@@ -70,6 +71,8 @@ function EntryView({ app, e }: { app: ChatApp; e: Entry }) {
       return <ReviewView app={app} review={e.review} old={e.old} />;
     case "optional":
       return <OptionalView app={app} card={e.card} old={e.old} />;
+    case "photo_groups":
+      return <PhotoGroupsView app={app} card={e.card} old={e.old} />;
     case "chips":
       return <Chips app={app} replies={e.replies} old={e.old} />;
   }
@@ -122,6 +125,7 @@ export function ChatView({ app }: { app: ChatApp }) {
             {viewer.num && <span class="chat-photo-num" aria-hidden="true">{viewer.num}</span>}
           </button>
         )}
+        {app.groupViewer && <GroupViewerView app={app} v={app.groupViewer} />}
       </section>
       <button
         type="button"
