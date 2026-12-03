@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { parseRecipe, serializeRecipe, slugify, instructionWarnings, trailingText } from "../lib/recipe-format.ts";
+import { parseRecipe, serializeRecipe, slugify, tidyTitle, instructionWarnings, trailingText } from "../lib/recipe-format.ts";
+import { dishPrompt } from "../lib/image-generation.ts";
 import { isAllowedPath } from "../lib/github.ts";
 
 const RECIPES = new URL("../../recipes/", import.meta.url);
@@ -19,6 +20,24 @@ test("slugify matches existing slugs", () => {
   assert.equal(slugify("Mac & Cheese!"), "mac-and-cheese");
   assert.equal(slugify("Crème Brûlée"), "creme-brulee");
   assert.equal(slugify("Mum's Pie"), "mums-pie");
+});
+
+test("tidyTitle: ALL-CAPS titles become Title Case, anything already cased is kept", () => {
+  assert.equal(tidyTitle("HONEY STICKY FIG COTTAGE CHEESE TOASTS"), "Honey Sticky Fig Cottage Cheese Toasts");
+  assert.equal(tidyTitle("FISH PIE EN CROÛTE"), "Fish Pie en Croûte");
+  assert.equal(tidyTitle("AIR-FRIED SALMON WITH RICE AND A CURRY BROTH"), "Air-Fried Salmon with Rice and a Curry Broth");
+  assert.equal(tidyTitle("CHEAT'S SHAKSHUKA: THE QUICK ONE"), "Cheat's Shakshuka: The Quick One");
+  assert.equal(tidyTitle("WHAT TO DO WITH"), "What to Do With", "first and last words are always capitalised");
+  assert.equal(tidyTitle("  Spaced   Out  "), "Spaced Out");
+  assert.equal(tidyTitle("50G Protein Toasties: The BCT"), "50G Protein Toasties: The BCT");
+  assert.equal(tidyTitle("Mac & Cheese"), "Mac & Cheese");
+  assert.equal(tidyTitle("123"), "123");
+});
+
+test("dishPrompt: the user's description of the photo leads, over the house style", () => {
+  const p = dishPrompt({ title: "Flatbreads", ingredients: [], description: "on a wooden chopping board" });
+  assert.match(p, /How it looks \(follow this; where it differs from the style below, it wins\): on a wooden chopping board/);
+  assert.doesNotMatch(dishPrompt({ title: "Flatbreads", ingredients: [] }), /How it looks/);
 });
 
 test("instruction warnings flag unbolded ingredients", () => {

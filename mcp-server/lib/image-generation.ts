@@ -13,7 +13,7 @@ export function dishPrompt({ title, ingredients = [], description }: DishPromptI
   const names = [...new Set(ingredients.map((i) => i.name.trim()).filter(Boolean))].slice(0, MAX_PROMPT_INGREDIENTS);
   return [
     `A realistic, appetising food photograph of "${title}", a home-cooked dish, finished and ready to eat.`,
-    description?.trim() ? `How it looks: ${description.trim()}` : "",
+    description?.trim() ? `How it looks (follow this; where it differs from the style below, it wins): ${description.trim()}` : "",
     names.length ? `It is made with: ${names.join(", ")}. Only show ingredients from this list.` : "",
     "Style: natural daylight, shot from a 45-degree angle, plated on a simple plate or bowl on a plain wooden or stone table, " +
       "shallow depth of field, landscape 4:3 framing with the whole dish in the centre of the frame.",

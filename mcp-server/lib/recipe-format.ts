@@ -16,6 +16,27 @@ export function slugify(title: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "en", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
+
+/**
+ * A title as the site shows it: an ALL-CAPS title (as screenshots often print them, "HONEY STICKY FIG TOASTS") becomes Title Case
+ * ("Honey Sticky Fig Toasts"; small words lower case except first, last and after a colon; each part of "AIR-FRIED" capitalised).
+ * Anything with a lower-case letter is left as written, so "50G Protein Toasties: The BCT" keeps its own capitals.
+ */
+export function tidyTitle(title: string): string {
+  const t = title.trim().replace(/\s+/g, " ");
+  if (!/\p{Lu}/u.test(t) || /\p{Ll}/u.test(t)) return t;
+  const words = t.toLowerCase().split(" ");
+  return words
+    .map((word, i) => {
+      const afterColon = i > 0 && /[:–—-]$/.test(words[i - 1]);
+      const bare = word.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
+      if (i > 0 && i < words.length - 1 && !afterColon && SMALL_WORDS.has(bare)) return word;
+      return word.replace(/(^|[-/(\u201c"])(\p{L})/gu, (_m, before: string, letter: string) => before + letter.toUpperCase());
+    })
+    .join(" ");
+}
+
 // Plain YAML scalar when safe, otherwise a JSON (= YAML double-quoted) string.
 function yamlScalar(value: unknown, { inFlow = false }: { inFlow?: boolean } = {}): string {
   const s = String(value);

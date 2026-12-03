@@ -20,7 +20,7 @@ export type Book = Map<string, RecipeSummary>;
 /** A button's target: one of the site's pages, or one recipe of the book. */
 export type Target = { kind: "page"; key: string; url: string; label: string } | { kind: "recipe"; key: string; slug: string; url: string; label: string };
 
-export const MAX_CARDS = 8;
+export const MAX_CARDS = 14; // a whole week fits (src/lib/chat/clean.ts keeps the same cap)
 const MAX_LABEL = 40;
 
 /** The site pages the chat may send someone to. The key is what the model (and a chip's action) names. */

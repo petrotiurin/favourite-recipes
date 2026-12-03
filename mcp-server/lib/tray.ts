@@ -11,7 +11,7 @@ import { config } from "./config.ts";
 import { ChangeSet, assertAllowedPath, branchSnapshot } from "./github.ts";
 import type { ReadCache } from "./github.ts";
 import { errorMessage } from "./errors.ts";
-import { slugify, parseRecipe, ingredientsOf } from "./recipe-format.ts";
+import { slugify, tidyTitle, parseRecipe, ingredientsOf } from "./recipe-format.ts";
 import { ingredientText } from "../../shared/ingredient-line.ts";
 import { listRecipes, isNextWeek, isDraft, recipeSummaries, removeDraft, UserError } from "./recipes.ts";
 import { ShoppingListError, sameEdit, editLabel } from "./shopping-list.ts";
@@ -445,6 +445,8 @@ export interface StageSpec {
   reason?: string;
   imageUrl?: string;
   newPhoto?: boolean;
+  /** How a generated photo should look, in the user's words (stage_*_recipe's photo_description); kept on the photo so "New photo" remakes it the same way. */
+  photoDescription?: string;
   /** A chat upload the photo is made from (a path in the uploads bucket). */
   uploadPath?: string;
 }
@@ -462,7 +464,8 @@ type Trace = ReturnType<typeof startTrace>;
  */
 export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext = {}) {
   assertCanStage(caller);
-  const { op } = spec;
+  // the card shows the title as it will be saved (createRecipe / updateRecipe tidy it the same way)
+  const op = (spec.op.action === "create_recipe" || spec.op.action === "update_recipe") && typeof spec.op.title === "string" ? { ...spec.op, title: tidyTitle(spec.op.title) } : spec.op;
   if (!kindOf(op)) throw new UserError(`Unknown change "${op?.action}"`);
   if (op.action === "remove_draft") await removeDraft(op.slug, new ChangeSet(await warmReads()), caller); // the real rule, against the repo as it is (a draft planned for next week stays)
   if (op.action === "update_recipe" && !Object.keys(op).some(isEditField) && !spec.imageUrl && !spec.newPhoto && !spec.uploadPath) throw new UserError("Nothing to change: pass at least one field");
@@ -471,7 +474,13 @@ export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext
     // not on the site: fine if it is a recipe staged in this tray (planChange folds into it), else the dry run reports "No recipe with slug"
   }
   const reason = spec.reason || (ctx.conversationTitle ? `from the chat "${oneLine(ctx.conversationTitle, 40)}"` : "");
-  const photoSpec: TrayPhoto = { status: "pending", image_url: spec.imageUrl || null, ...(spec.uploadPath ? { upload: spec.uploadPath } : {}), started: clock.now() };
+  const photoSpec: TrayPhoto = {
+    status: "pending",
+    image_url: spec.imageUrl || null,
+    ...(spec.uploadPath ? { upload: spec.uploadPath } : {}),
+    ...(spec.photoDescription ? { description: spec.photoDescription } : {}),
+    started: clock.now(),
+  };
   const wantsPhoto = op.action === "create_recipe" || spec.imageUrl || spec.newPhoto || spec.uploadPath ? photoSpec : null;
   const reads = await warmReads();
   let outcome = null as { item: TrayItem | null; message: string; warnings: string[]; needs: boolean; state: ListState } | null;
