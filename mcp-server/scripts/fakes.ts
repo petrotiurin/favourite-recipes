@@ -85,7 +85,7 @@ const sse = (events: any, delayMs: any) => {
   );
 };
 
-const chunk = (delta: any, finish: string | null = null) => ({ id: "gen-mock", choices: [{ index: 0, delta, finish_reason: finish }] });
+const chunk = (delta: any, finish: string | null = null) => ({ id: "gen-mock", provider: "Mock", model: "mock/model", choices: [{ index: 0, delta, finish_reason: finish }] });
 
 /** Streams `text` word by word, then tool calls (arguments split in two pieces, like a real model), then usage. */
 function scriptedStream({ text = "", calls = [], delayMs = 12 }: { text?: string; calls?: any[]; delayMs?: number }) {
@@ -99,7 +99,7 @@ function scriptedStream({ text = "", calls = [], delayMs = 12 }: { text?: string
     events.push(chunk({ tool_calls: [{ index, function: { arguments: args.slice(half) } }] }));
   });
   events.push(chunk({}, calls.length ? "tool_calls" : "stop"));
-  events.push({ id: "gen-mock", choices: [] as any[], usage: { prompt_tokens: 1200, completion_tokens: 80, total_tokens: 1280, cost: 0.0004 } });
+  events.push({ id: "gen-mock", provider: "Mock", model: "mock/model", choices: [] as any[], usage: { prompt_tokens: 1200, completion_tokens: 80, total_tokens: 1280, cost: 0.0004 } });
   events.push("[DONE]");
   return sse(events, delayMs);
 }

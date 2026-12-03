@@ -15,7 +15,7 @@
 // batched and flushed when a trace finishes, through waitUntil, so the serverless function stays alive for the export without the
 // response waiting on it. Tracing never throws into the chat: failures are logged once. Callers must never put tokens, IPs or emails
 // into what they record here; the mask below is only the second line of defence.
-import { context } from "@opentelemetry/api";
+import { context, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
 import { resourceFromAttributes } from "@opentelemetry/resources";
@@ -68,7 +68,7 @@ export function mask({ data }: { data: unknown }): unknown {
 
 // --- SDK setup (lazy: config is read when tracing is first used, and again if the keys change) ----------------------------------
 
-let state: { key: string; processor: LangfuseSpanProcessor; client: LangfuseClient } | null = null;
+let state: { key: string; processor: LangfuseSpanProcessor; client: LangfuseClient; provider: BasicTracerProvider } | null = null;
 let testExporter: SpanExporter | null = null;
 let contextReady = false;
 let warned = false;
@@ -108,13 +108,16 @@ function sdk(): NonNullable<typeof state> {
   const provider = new BasicTracerProvider({ resource: resourceFromAttributes({ "service.name": "favourite-recipes-mcp" }), spanProcessors: [processor] });
   setLangfuseTracerProvider(provider); // isolated: never the global provider
   const old = state;
-  const fresh = { key, processor, client: new LangfuseClient(credentials) };
+  const fresh = { key, processor, client: new LangfuseClient(credentials), provider };
   state = fresh;
   old?.processor.shutdown().catch(() => {});
   return fresh;
 }
 
-/** Test hook: export spans to this exporter (e.g. an InMemorySpanExporter) instead of Langfuse. null goes back to the real one. */
+/**
+ * Export spans to this exporter instead of Langfuse's default one. null goes back to the default. For tests (an InMemorySpanExporter)
+ * and the evals (an exporter whose HTTP agent goes through a proxy).
+ */
 export function useTestExporter(exporter: SpanExporter | null) {
   testExporter = exporter;
   state = null;
@@ -143,6 +146,26 @@ function flushSoon() {
 
 /** Resolves when every flush started so far has finished. */
 export const idle = () => Promise.allSettled([...pending]);
+
+/**
+ * For the model evals (scripts/eval-chat.ts): sets up the Langfuse tracer provider and context manager now, so the SDK's experiment
+ * runner (which opens its span before the chat starts a trace) shares them and a turn's `chat` trace nests under its experiment item.
+ * Returns false when tracing is off.
+ */
+export function ensureTracing({ global = false }: { global?: boolean } = {}): boolean {
+  if (!langfuseEnabled()) return false;
+  const { provider } = sdk();
+  // The experiment runner only records its runs when OpenTelemetry is registered globally. Only the eval process does this: the
+  // serverless functions keep their provider isolated.
+  if (global) trace.setGlobalTracerProvider(provider);
+  return true;
+}
+
+/** Exports every finished span now (the experiment runner's spans end after the chat's own flush). */
+export async function flushTracing(): Promise<void> {
+  await idle();
+  await state?.processor.forceFlush().catch((err: unknown) => warnOnce("export", err));
+}
 
 // --- traces ------------------------------------------------------------------------------------------------------------------------
 

@@ -11,7 +11,8 @@
     "postinstall": "npm ci --prefix ../shared --omit=dev --no-audit --no-fund",
     "typecheck": "tsc -p .",
     "test": "tsc -p . && node --test test/*.test.{js,ts}",
-    "dev": "node scripts/dev.ts"
+    "dev": "node scripts/dev.ts",
+    "eval": "NODE_USE_ENV_PROXY=1 node scripts/eval-chat.ts"
   },
   "dependencies": {
     "@langfuse/client": "^6.1.1",

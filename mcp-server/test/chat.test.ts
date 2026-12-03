@@ -390,6 +390,8 @@ test("Langfuse: off by default; with keys, one nested trace per request (agent >
   assert.equal(first.usage.total_tokens, 1280);
   assert.ok(!("cost" in first.usage), "only OpenAI usage keys, so Langfuse maps them");
   assert.equal(first.cost.total, 0.0004);
+  assert.equal(first.meta.provider, "Mock", "the provider OpenRouter sent the call to");
+  assert.equal(first.meta.servedModel, "mock/model");
   assert.equal(first.input[0].role, "system", "the generation shows everything the model saw, system prompt included");
   assert.equal(first.output.role, "assistant");
   assert.match(first.meta.toolsVersion, /^[0-9a-f]{10}$/, "a hash of the tool definitions the model was offered");

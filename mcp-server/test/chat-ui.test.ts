@@ -100,6 +100,29 @@ test("show_recipes: a whole week fits (up to 14 cards, so 'what's planned' never
   assert.equal(ui.buildCards(book, slugs).cards.length, 14);
 });
 
+test("show_recipes: a slug the model rebuilt from the title finds the recipe it meant; an ambiguous or unrelated one doesn't", () => {
+  const book: any = new Map([
+    ["smoked-salmon-cream-cheese-flatbreads", { slug: "smoked-salmon-cream-cheese-flatbreads", title: "Smoked Salmon and Cream Cheese Sesame Flatbreads" }],
+    ["avocado-toast", { slug: "avocado-toast", title: "Avocado Toast" }],
+    ["chicken-curry", { slug: "chicken-curry", title: "Chicken Curry" }],
+    ["chicken-curry-pie", { slug: "chicken-curry-pie", title: "Chicken Curry Pie" }],
+  ]);
+  const real = "smoked-salmon-cream-cheese-flatbreads";
+  assert.equal(ui.resolveSlug(book, real), real);
+  assert.equal(ui.resolveSlug(book, "smoked-salmon-and-cream-cheese-sesame-flatbreads"), real, "the slugified title (seen from DeepSeek)");
+  assert.equal(ui.resolveSlug(book, "smoked-salmon-cream-cheese-sesame-flatbreads"), real, "the title's words without 'and'");
+  assert.equal(ui.resolveSlug(book, "Avocado Toast"), "avocado-toast", "the title itself");
+  assert.equal(ui.resolveSlug(book, "toast"), null, "part of a slug isn't enough");
+  assert.equal(ui.resolveSlug(book, "avocado-toast-with-egg"), null, "words the recipe doesn't have");
+  assert.equal(ui.resolveSlug(book, "the-chicken-curry"), "chicken-curry", "filler words are ignored");
+  assert.equal(ui.resolveSlug(book, "https://evil.test/x"), null);
+  const out = ui.buildCards(book, ["smoked-salmon-and-cream-cheese-sesame-flatbreads", real, "avocado-toast", "no-such-recipe"]);
+  assert.deepEqual(out.cards.map((c: any) => c.slug), [real, "avocado-toast"], "the corrected slug and the real one collapse into one card");
+  assert.deepEqual(out.corrected, { "smoked-salmon-and-cream-cheese-sesame-flatbreads": real });
+  assert.deepEqual(out.dropped, ["no-such-recipe"]);
+  assert.equal(ui.resolveTarget(book, { slug: "avocado-toast-" })?.slug, "avocado-toast", "offer_navigation and navigate chips resolve the same way");
+});
+
 test("show_recipes: a draft that is in no week is marked as a draft; when nothing is known nothing is sent", async () => {
   const book = await ui.loadBook();
   assert.deepEqual(ui.cardFor({ ...book.get("avocado-toast"), current: false, next: false, draft: true }).kicker, { kind: "draft", label: "Draft" });

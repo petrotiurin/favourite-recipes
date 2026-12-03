@@ -31,6 +31,9 @@ Settings, routes and deploys are in `README.md`; the chat's design is in `../doc
   and `lib/narrow.ts` (`asRecord`, `toList`, `isTimeoutError`) is how untrusted JSON (a model's answer, an API body, a page's JSON-LD) is read: it stays `unknown` until checked. `api/` and `lib/` have no explicit `any`; keep it that way
   (`scripts/` and `test/` are still loose where fakes and fixtures are involved). The pages the backend serves carry inline browser scripts in template literals, which `tsc` can't see into: write them as plain
   JavaScript (no type annotations); `test/inline-scripts.test.ts` parses them.
+- Model evals for the editor chat: `npm run eval` (`scripts/eval-chat.ts`, `scripts/eval/`) replays the turns in `evals/chat-editor-turns.json`
+  through the real `/chat` handler on the same fakes (only the model is real) and records each run as a Langfuse experiment; how to use and
+  extend it is in `evals/README.md`.
 - Local harness: `npm run dev` (`scripts/dev.ts`): backend on :8787 and the built site on :4000 with fake GitHub / OpenRouter /
   Supabase (`scripts/fakes.ts`) and sign-in accounts; the test accounts and ports are at the top of `scripts/dev.ts`.
 

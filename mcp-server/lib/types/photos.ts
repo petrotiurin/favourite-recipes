@@ -98,6 +98,8 @@ export interface Completion {
   toolArguments?: unknown;
   refusal?: unknown;
   usage?: ReaderUsage;
+  /** The provider OpenRouter sent the call to, when it says. */
+  provider?: string;
 }
 
 export interface ReaderResult {

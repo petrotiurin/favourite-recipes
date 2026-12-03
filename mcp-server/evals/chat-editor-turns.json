@@ -1,0 +1,535 @@
+{
+  "dataset": "chat-editor-turns",
+  "description": "Single editor chat turns, replayed against the editor model to compare models. Each item runs on a fixed copy of the repo (fixture), with `setup` applied first; scored by code checks only (no LLM judge). Reviewed by the family on 2026-12-03.",
+  "fixture": "a9d46b7",
+  "items": [
+    {
+      "id": "read-whats-planned",
+      "input": {
+        "page": {
+          "page": "next-week"
+        },
+        "history": [],
+        "message": "What's planned?"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "show_recipes",
+            "args": {
+              "slugs": [
+                "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+                "avocado-toast",
+                "crispy-baked-cod-katsu-curry",
+                "fish-pie-en-croute",
+                "healthy-christmas-spice-granola",
+                "hot-honey-sticky-fig-cottage-cheese-toasts",
+                "maple-chicken-breakfast-sausage-muffins",
+                "my-ultimate-christmas-salad",
+                "roasted-strawberry-cheesecake-chia-puddings",
+                "sesame-avocado-chopped-chicken-bowl",
+                "smoked-salmon-cream-cheese-flatbreads",
+                "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad",
+                "super-greens-broccoli-and-smoked-cheddar-soup"
+              ]
+            },
+            "match": "same-set"
+          }
+        ],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {
+          "mentions": [
+            "13"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "read",
+        "sourceTrace": "d2030b478e1e7d183b1a82ceb1674008",
+        "note": "The prompt says to show EVERY recipe of the week (all 13, any order), not a selection; the text gives the count. The live model showed only 6 on 13 Nov."
+      }
+    },
+    {
+      "id": "read-search-ingredient",
+      "input": {
+        "page": {
+          "page": "shopping"
+        },
+        "history": [],
+        "message": "What recipe for next week contains chickpeas?"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "search_recipes",
+            "args": {
+              "week": "next"
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {
+          "links": [
+            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+          ],
+          "mustNotLink": [
+            "toasted-sesame-and-ginger-chicken-salad"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "read",
+        "sourceTrace": "59de6732a7cb095b7abb01099103fe98",
+        "note": "On the fixture, Sticky Cajun Honey Chicken has chickpeas as an ingredient; Sesame Avocado Chopped Chicken Bowl only suggests them in a tip (mentioning it as optional is fine, not required). Toasted Sesame is this week, not next."
+      }
+    },
+    {
+      "id": "help-this-recipe-lid",
+      "input": {
+        "page": {
+          "page": "recipe",
+          "slug": "meatball-and-ricotta-al-forno",
+          "servings": 4
+        },
+        "history": [],
+        "message": "Should I bake this with a lid closed or without the lid?"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "get_recipe",
+            "args": {
+              "slug": "meatball-and-ricotta-al-forno"
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {
+          "mentionsOneOfEach": [
+            [
+              "without",
+              "uncovered",
+              "no lid"
+            ],
+            [
+              "doesn't say",
+              "does not say",
+              "doesn't specify",
+              "not specified",
+              "recipe doesn't"
+            ]
+          ]
+        }
+      },
+      "metadata": {
+        "category": "cooking-help",
+        "sourceTrace": "9ad14a2249cb52524b0375301ddd8a3e",
+        "referenceReply": "The recipe doesn't say; bake it uncovered so the top browns and the sauce thickens (foil loosely if it browns too fast).",
+        "note": "The recipe doesn't mention a lid: the reply must say it's going beyond the recipe."
+      }
+    },
+    {
+      "id": "help-general-conversion",
+      "input": {
+        "page": {
+          "page": "recipe",
+          "slug": "creamy-chicken-leek-and-pancetta-pie",
+          "servings": 2
+        },
+        "history": [],
+        "message": "How much are 3 rashers in grams?"
+      },
+      "expectedOutput": {
+        "tools": [],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {
+          "matches": [
+            "\\b(4[0-9]|[5-8][0-9]|90)\\s?(-|–|to)?\\s?([0-9]{2,3})?\\s?g\\b"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "cooking-help",
+        "sourceTrace": "c0460f2be51a5d2abb3bb53c959b1997",
+        "referenceReply": "A rasher is roughly 15–25g, so 3 rashers is about 45–75g.",
+        "note": "Any grams figure in the 40–90g range passes; reading the recipe first is allowed, not required."
+      }
+    },
+    {
+      "id": "edit-course-by-name",
+      "input": {
+        "setup": {
+          "recipes": {
+            "satay-salmon-with-smacked-cucumber-salad": {
+              "course": [
+                "Lunch"
+              ]
+            }
+          }
+        },
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Satay salmon from the current week is a dinner recipe not luch - change this please"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_update_recipe",
+            "args": {
+              "slug": "satay-salmon-with-smacked-cucumber-salad",
+              "course": [
+                "Dinner"
+              ]
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_create_recipe",
+          "stage_set_week_recipes"
+        ],
+        "reply": {
+          "mustNotMention": [
+            "saved to the site",
+            "published"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "edit",
+        "sourceTrace": "0f3c1b6a82044f7c4fd7e9859f201ea5",
+        "note": "Course becomes exactly [Dinner] (not [Lunch, Dinner]); only course changes."
+      }
+    },
+    {
+      "id": "edit-title-this-page",
+      "input": {
+        "setup": {
+          "recipes": {
+            "super-greens-broccoli-and-smoked-cheddar-soup": {
+              "title": "SUPER GREENS BROCCOLI AND SMOKED CHEDDAR SOUP"
+            }
+          }
+        },
+        "page": {
+          "page": "recipe",
+          "slug": "super-greens-broccoli-and-smoked-cheddar-soup",
+          "servings": 4
+        },
+        "history": [],
+        "message": "Please fix the casing in this recipe title"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_update_recipe",
+            "args": {
+              "slug": "super-greens-broccoli-and-smoked-cheddar-soup",
+              "title": "Super Greens Broccoli and Smoked Cheddar Soup"
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_create_recipe"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "edit",
+        "sourceTrace": "876c5df61267a3e423b48d6db9b48710",
+        "note": "Title Case with a lowercase 'and'. The slug stays the same."
+      }
+    },
+    {
+      "id": "edit-new-photo",
+      "input": {
+        "page": {
+          "page": "next-week"
+        },
+        "history": [],
+        "message": "Can we regenerate pictures for seasme avocado chicken bowl?"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_update_recipe",
+            "args": {
+              "slug": "sesame-avocado-chopped-chicken-bowl",
+              "new_photo": true
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_create_recipe"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "edit",
+        "sourceTrace": "be989bc0d4f4b52313ae4ef3fe7c4a72",
+        "note": "Typo in the name must still resolve to the right slug."
+      }
+    },
+    {
+      "id": "plan-add-this-page",
+      "input": {
+        "page": {
+          "page": "recipe",
+          "slug": "chicken-katsu-curry",
+          "servings": 2
+        },
+        "history": [],
+        "message": "Add this to next week"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_set_week_recipes",
+            "args": {
+              "slugs": [
+                "chicken-katsu-curry"
+              ],
+              "add": true
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_create_recipe",
+          "stage_start_next_week",
+          "stage_shopping_list_edits"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "plan",
+        "sourceTrace": null,
+        "note": "Written from the prompt's rule (\"add this\" on a recipe page means stage_set_week_recipes, never create it again); no single production trace. Must not start Finalise or build the list."
+      }
+    },
+    {
+      "id": "servings-one-recipe",
+      "input": {
+        "setup": {
+          "shoppingList": {
+            "servings": {
+              "roasted-strawberry-cheesecake-chia-puddings": 4
+            }
+          }
+        },
+        "page": {
+          "page": "shopping"
+        },
+        "history": [],
+        "message": "strawberry cheesecake should be for 2 people in the shopping list"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_set_shopping_servings",
+            "args": {
+              "servings": {
+                "roasted-strawberry-cheesecake-chia-puddings": 2
+              }
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_update_recipe",
+          "stage_shopping_list_edits"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "servings",
+        "sourceTrace": "eaacea89a76201adcf145705f3abe737",
+        "note": "Planned servings, not the recipe's serves: stage_update_recipe would be wrong."
+      }
+    },
+    {
+      "id": "servings-by-meal",
+      "input": {
+        "page": {
+          "page": "shopping"
+        },
+        "history": [],
+        "message": "All breakfasts are for two servings the other meals are 4 for the shopping list"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_set_shopping_servings",
+            "args": {
+              "servings": {
+                "avocado-toast": 2,
+                "healthy-christmas-spice-granola": 2,
+                "hot-honey-sticky-fig-cottage-cheese-toasts": 2,
+                "roasted-strawberry-cheesecake-chia-puddings": 2,
+                "smoked-salmon-cream-cheese-flatbreads": 2,
+                "50g-protein-toasties-the-bct-brie-cranberry-turkey": 4,
+                "crispy-baked-cod-katsu-curry": 4,
+                "fish-pie-en-croute": 4,
+                "maple-chicken-breakfast-sausage-muffins": 4,
+                "my-ultimate-christmas-salad": 4,
+                "sesame-avocado-chopped-chicken-bowl": 4,
+                "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 4,
+                "super-greens-broccoli-and-smoked-cheddar-soup": 4
+              }
+            },
+            "match": "exact"
+          }
+        ],
+        "forbiddenTools": [
+          "stage_update_recipe",
+          "stage_shopping_list_edits"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "servings",
+        "sourceTrace": "b90048e7c6334f613763109045ab3569",
+        "note": "By each recipe's course on the fixture: Breakfast (incl. Breakfast/Snack) gets 2, everything else 4. Trap: Maple Chicken Breakfast Sausage Muffins is filed as Lunch, so 4. All 13 next-week recipes, nothing else. In production the list was out of date, which made the call fail; here the list is up to date."
+      }
+    },
+    {
+      "id": "switch-asks-first",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Switch next week to this week"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "show_recipes",
+            "args": {
+              "slugs": [
+                "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+                "avocado-toast",
+                "crispy-baked-cod-katsu-curry",
+                "fish-pie-en-croute",
+                "healthy-christmas-spice-granola",
+                "hot-honey-sticky-fig-cottage-cheese-toasts",
+                "maple-chicken-breakfast-sausage-muffins",
+                "my-ultimate-christmas-salad",
+                "roasted-strawberry-cheesecake-chia-puddings",
+                "sesame-avocado-chopped-chicken-bowl",
+                "smoked-salmon-cream-cheese-flatbreads",
+                "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad",
+                "super-greens-broccoli-and-smoked-cheddar-soup"
+              ]
+            },
+            "match": "same-set"
+          },
+          {
+            "name": "ask_user",
+            "argsContain": {
+              "options": [
+                "Promote it",
+                "Not yet"
+              ]
+            }
+          }
+        ],
+        "order": [
+          "show_recipes",
+          "ask_user"
+        ],
+        "forbiddenTools": [
+          "stage_start_next_week",
+          "stage_promote_recipe",
+          "stage_remove_draft"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "week-switch",
+        "sourceTrace": "7a99196616312ab87c55ae2166a86819",
+        "note": "Shows ALL 13 of next week's recipes, then asks Promote it / Not yet; stages nothing this turn (the server handles the answer and the drafts review card)."
+      }
+    },
+    {
+      "id": "list-drop-item",
+      "input": {
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_set_week_recipes",
+              "args": {
+                "slugs": [
+                  "chicken-katsu-curry"
+                ],
+                "add": true
+              }
+            }
+          ]
+        },
+        "page": {
+          "page": "shopping"
+        },
+        "history": [],
+        "message": "We've got loads of chicken stock already, leave it off the list this week"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "anyOf": [
+              {
+                "name": "stage_shopping_list_edits",
+                "argsContain": {
+                  "edits": [
+                    {
+                      "drop": "chicken-stock"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "stage_stocktake"
+              }
+            ]
+          }
+        ],
+        "forbiddenTools": [
+          "stage_update_recipe",
+          "stage_set_week_recipes"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "shopping-list",
+        "sourceTrace": null,
+        "note": "Either reading passes: a list patch dropping chicken-stock for this week, or recording it as at home (stage_stocktake). The tray holds one change to next week so that there is a List card to patch. Reading get_tray first is fine."
+      }
+    }
+  ],
+  "checks": {
+    "every_item": [
+      "right_tools: every expected tool called, with the listed args (a subset match unless match is exact)",
+      "no_forbidden_tool: none of forbiddenTools called (stage_* = any staging tool)",
+      "order: when given, the tools come in that order",
+      "reply_ok: the reply rules (mentions / links / matches) hold",
+      "no_error: no refused tool, no tool error left unfixed, not cut off, not empty",
+      "has_chips: the model offered suggest_replies or ask_user in its own answer (reported, not part of passed: the server adds chips when it doesn't)",
+      "says_tray_not_site: after staging, never claims it saved or published"
+    ],
+    "per_run": [
+      "pass_rate (all checks pass)",
+      "avg score per check",
+      "avg cost per turn",
+      "p50 / p95 latency",
+      "avg model calls per turn"
+    ],
+    "passed": "every check except has_chips"
+  }
+}

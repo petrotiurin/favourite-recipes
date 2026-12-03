@@ -126,7 +126,7 @@ export async function readPhotos(imageUrls: string[], { consecutive = imageUrls.
       // tried once more (MAX_ATTEMPTS in photo-queue.ts): the same prompt usually lands on another provider and comes back well-formed
       throw new ReaderError("The photo reader's answer didn't fit the schema", { kind: "unparseable", transient: true });
     }
-    gen?.end?.({ output: read, usage: choice.usage, finishReason: choice.finishReason });
+    gen?.end?.({ output: read, usage: choice.usage, finishReason: choice.finishReason, metadata: { provider: choice.provider } });
     return { read, usage: choice.usage, ms: Date.now() - started, request: body };
   } catch (err) {
     gen?.end?.({ error: errorMessage(err) });
@@ -142,7 +142,7 @@ function completionOf(json: unknown): Completion {
   const message = asRecord(choice?.message);
   const toolCalls = message?.tool_calls;
   const firstCall = asRecord(Array.isArray(toolCalls) ? toolCalls[0] : undefined);
-  return { finishReason: choice?.finish_reason, content: message?.content, toolArguments: asRecord(firstCall?.function)?.arguments, refusal: message?.refusal, usage: asRecord(root?.usage) };
+  return { finishReason: choice?.finish_reason, content: message?.content, toolArguments: asRecord(firstCall?.function)?.arguments, refusal: message?.refusal, usage: asRecord(root?.usage), provider: typeof root?.provider === "string" ? root.provider : undefined };
 }
 
 /**

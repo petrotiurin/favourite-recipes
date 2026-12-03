@@ -63,7 +63,7 @@ started on every page (a module script in the head, `src/lib/auth-boot.ts`, plus
 `{ conversation_id?, message, page }`, never history; another user's conversation is a 404; chats are deleted 2 weeks after the last
 message (`purge_old_chats()`, run when the chats list is opened, plus pg_cron where available). Editor-only routes under `/chat`:
 `GET /chat/me`, `GET /chat/conversations`, `GET|DELETE /chat/conversations/:id`, `POST /chat/feedback` (thumbs up / down become the
-Langfuse score `user-feedback`).
+Langfuse score `user-feedback`). Model changes are checked with the eval set first (`mcp-server/evals/README.md`: `npm run eval`, results as Langfuse experiments on the dataset `chat-editor-turns`).
 
 ## Editor writes: the household plan tray
 
@@ -154,6 +154,10 @@ mid-answer is picked up on the next page). A model call cut off before it finish
 with no finish reason, e.g. a provider timeout: a half-written tool call is then usually dropped, so it looks empty) is logged with
 its finish reason, time and tokens, and an empty turn says so instead of the generic "try again" line (`cutOffLine` in `lib/chat.ts`).
 An answer without chips gets one cheap `suggest_replies`-only follow-up (else safe page chips).
+Every model call is sent once more if it has no first token after `CHAT_FIRST_TOKEN_TIMEOUT_MS` (10s; `streamCompletion` in `lib/chat.ts`;
+nothing has reached the user by then). The editor's calls carry `CHAT_EDITOR_PROVIDER` (OpenRouter provider routing) when set, and every
+generation records the `provider` and `servedModel` OpenRouter reports. `show_recipes` (and navigation targets) match a slug the model
+rebuilt from the title to the real recipe (`resolveSlug` in `lib/chat-ui.ts`; unique matches only) and tell the model the right slug.
 
 ## Off switches
 

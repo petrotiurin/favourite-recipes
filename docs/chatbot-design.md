@@ -539,7 +539,7 @@ it went wrong, and so the model trial (Q9) has real numbers.
 | User | the Supabase user id for editors; `public` plus a hashed IP for visitors (never the raw IP or email) |
 | Tags / metadata | mode (`public` / `editor`), model, page context, tray state, prompt version (the git sha of the system prompt and workflow guide) |
 | Root | an `agent` observation named `chat`: the user's message in, the answer out (that is the trace's input and output) |
-| Generations | `generate-response`, one per model call, nested under the root: every message the model saw (system prompt included, photos as media), its answer as an assistant message with its tool calls and thinking, tokens (OpenAI usage schema, so cached and reasoning tokens are split out), cost (OpenRouter returns it in `usage`), time to first token, finish reason; `suggest-replies` for the chips follow-up |
+| Generations | `generate-response`, one per model call, nested under the root: every message the model saw (system prompt included, photos as media), its answer as an assistant message with its tool calls and thinking, tokens (OpenAI usage schema, so cached and reasoning tokens are split out), cost (OpenRouter returns it in `usage`), time to first token, finish reason, the provider OpenRouter sent the call to and the model id it reports (`provider`, `servedModel` in metadata: speed and quality vary by provider); `suggest-replies` for the chips follow-up |
 | Tool calls | one per call, named after the tool, a sibling of the generation that asked for it: `retriever` for lookups (the read tools), `tool` for everything else; arguments, result, the `tool_call_id`, `access` level, and **refused** (WARNING) when 4.1's dispatcher blocks it |
 | Events | tray changes (staged, dropped, Finalise, promote question answered, clash), Save / Save now with the commit link, rate-limit hits, OpenRouter out-of-credit |
 
@@ -588,8 +588,12 @@ it went wrong, and so the model trial (Q9) has real numbers.
 **What it's for in practice:**
 
 - Cost per chat and per day, for each key, against the OpenRouter credit limits (Q10).
-- The model trial (Q9): run the same set of real questions and a full planning run on each
-  candidate model and compare in Langfuse (datasets / experiments).
+- The model trial (Q9): the Langfuse dataset `chat-editor-turns` (source: `mcp-server/evals/chat-editor-turns.json`)
+  holds single editor turns taken from real chats, each with the tools it must and mustn't call; `npm run eval` in
+  `mcp-server/` replays them through the real `/chat` handler with only the model real (GitHub and Supabase faked), scores
+  them with code checks (no LLM judge yet) and records each run as a Langfuse experiment, so a candidate model's runs are
+  compared with the current model's baseline case by case (`mcp-server/evals/README.md`). A full planning run (photos,
+  several turns) isn't in it yet.
 - Debugging: a thumbs-down or a failed Save links straight to the trace with every tool call.
 - Security: refused write attempts and failed token checks show up as events and can be filtered.
 
