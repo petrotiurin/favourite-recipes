@@ -1,5 +1,17 @@
 // All configuration comes from Vercel environment variables.
 import { COURSES } from "../../shared/recipe.ts";
+
+/** A JSON object from an environment variable, or undefined when unset. Invalid JSON is reported and ignored (the chat still works). */
+function jsonObject(name: string): Record<string, unknown> | undefined {
+  const raw = process.env[name]?.trim();
+  if (!raw) return undefined;
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (typeof v === "object" && v !== null && !Array.isArray(v)) return v as Record<string, unknown>;
+  } catch {}
+  console.error(`${name} isn't a JSON object; ignored`);
+  return undefined;
+}
 export const config = {
   githubToken: process.env.GITHUB_TOKEN,
   repo: process.env.GITHUB_REPO || "petrotiurin/favourite-recipes",
@@ -34,6 +46,13 @@ export const config = {
   chatEditorKey: process.env.OPENROUTER_CHAT_EDITOR_KEY || process.env.OPENROUTER_API_KEY,
   chatEditorModel: process.env.CHAT_EDITOR_MODEL || "qwen/qwen3.5-397b-a17b", // no Claude models through OpenRouter: we use Claude on the subscription only
   chatEditorHourlyLimit: Number(process.env.CHAT_EDITOR_HOURLY_LIMIT) || 200,
+  // OpenRouter's provider routing for the editor's model calls (sent as the request's `provider`), e.g.
+  // {"preferred_max_latency":{"p90":2},"preferred_min_throughput":{"p50":60}} to prefer providers that are fast right now, or
+  // {"ignore":["river"]}. Unset: OpenRouter's default routing. https://openrouter.ai/docs/guides/routing/provider-selection
+  chatEditorProvider: jsonObject("CHAT_EDITOR_PROVIDER"),
+  // A model call that hasn't started answering (a first token, thinking included) after this long (ms) is cancelled and sent once more:
+  // OpenRouter picks the provider again, so one stalled provider doesn't hold the turn. 0 turns it off.
+  chatFirstTokenTimeoutMs: /^\d+$/.test(process.env.CHAT_FIRST_TOKEN_TIMEOUT_MS || "") ? Number(process.env.CHAT_FIRST_TOKEN_TIMEOUT_MS) : 10_000,
   // A chat turn that has run this long (ms) stops between model calls with a clear line, however many tool rounds are left.
   chatTurnBudgetMs: Number(process.env.CHAT_TURN_BUDGET_MS) || 200_000,
   // A model call still running this long (ms) into the turn is cut short, so the turn ends cleanly (saved, tray settled) before Vercel's

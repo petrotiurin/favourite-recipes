@@ -279,93 +279,141 @@ interface StreamArgs {
   onToolProgress?: (call: ModelToolCall) => void;
   maxTokens: number;
   toolChoice?: ToolChoice;
+  /** OpenRouter's provider routing for this call (config.chatEditorProvider for editors). */
+  provider?: Record<string, unknown>;
 }
 
-async function streamCompletion({ messages, tools, model, apiKey, signal, onText, onToolProgress, maxTokens, toolChoice = "auto" }: StreamArgs): Promise<CompletionResult> {
-  const started = Date.now();
-  const request: CompletionRequest = {
-    model,
-    messages,
-    ...(tools?.length ? { tools, tool_choice: toolChoice } : {}),
-    stream: true,
-    stream_options: { include_usage: true },
-    usage: { include: true },
-    temperature: TEMPERATURE,
-    max_tokens: maxTokens,
-  };
-  let res;
-  try {
-    res = await fetch(`${config.openrouterBaseUrl}/chat/completions`, {
-      method: "POST",
-      signal,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": config.siteUrl,
-        "X-Title": "Our Favourite Recipes",
-      },
-      body: JSON.stringify(request),
-    });
-  } catch (err) {
-    if (errorName(err) === "AbortError") throw err;
-    console.error("OpenRouter request failed:", errorMessage(err));
-    throw new ChatError(GENERIC, { status: 502, kind: "upstream" });
+/** No first token in time (config.chatFirstTokenTimeoutMs): the call is sent once more. */
+class FirstTokenTimeout extends Error {
+  declare provider: string | undefined;
+  constructor(ms: number, provider: string | undefined) {
+    super(`No first token after ${ms}ms${provider ? ` from ${provider}` : ""}`);
+    this.name = "FirstTokenTimeout";
+    this.provider = provider;
   }
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    console.error(`OpenRouter answered ${res.status} (model ${model}): ${text.slice(0, 600)}`);
-    throw friendlyOpenRouterError(res.status, text);
-  }
+}
 
-  let text = "";
-  let reasoning = ""; // the model's thinking: never shown to the user, kept for the trace
-  let firstTokenAt: Date | undefined; // time to first token, for the trace
-  let usage: StreamChunk["usage"];
-  let finishReason: string | undefined;
+/**
+ * One streamed model call, sent once more if it hasn't started answering within config.chatFirstTokenTimeoutMs (a provider that stalls;
+ * OpenRouter picks again on the retry). Nothing has reached the user by then, so the retry is invisible apart from the wait.
+ */
+async function streamCompletion(args: StreamArgs): Promise<CompletionResult> {
+  const limit = config.chatFirstTokenTimeoutMs;
+  if (!limit) return streamOnce(args, 0);
+  try {
+    return await streamOnce(args, limit);
+  } catch (err) {
+    if (!(err instanceof FirstTokenTimeout) || args.signal?.aborted) throw err;
+    console.warn(`Model call (model ${args.model}): ${err.message}; sending it again`);
+    const result = await streamOnce(args, 0);
+    return { ...result, retried: { afterMs: limit, provider: err.provider } };
+  }
+}
+
+async function streamOnce({ messages, tools, model, apiKey, signal, onText, onToolProgress, maxTokens, toolChoice = "auto", provider: routing }: StreamArgs, firstTokenMs: number): Promise<CompletionResult> {
+  const started = Date.now();
+  // the first-token timer: aborts this try only (the caller's signal still ends the whole call)
+  const stall = new AbortController();
   let provider: string | undefined; // who OpenRouter sent the call to (e.g. "Together"): speed and quality vary by provider
-  let servedModel: string | undefined; // the model id OpenRouter reports, which can differ from the one asked for (a fallback, a variant)
-  const thinking = createThinkFilter();
-  const calls: ModelToolCall[] = []; // by index
-  if (!res.body) throw new TypeError("The model's answer has no body");
-  for await (const event of sseEvents(res.body)) {
-    if (event.provider) provider = event.provider;
-    if (event.model) servedModel = event.model;
-    if (event.error) {
-      console.error(`OpenRouter stream error${provider ? ` (provider ${provider})` : ""}:`, JSON.stringify(event.error).slice(0, 300));
-      throw friendlyOpenRouterError(Number(isRecord(event.error) ? event.error.code : undefined) || 500, JSON.stringify(event.error));
+  const timer = firstTokenMs ? setTimeout(() => stall.abort(new FirstTokenTimeout(firstTokenMs, provider)), firstTokenMs) : undefined;
+  const callSignal = signal ? AbortSignal.any([signal, stall.signal]) : stall.signal;
+  const stalled = () => stall.signal.aborted && !signal?.aborted;
+  try {
+    const request: CompletionRequest = {
+      model,
+      messages,
+      ...(tools?.length ? { tools, tool_choice: toolChoice } : {}),
+      stream: true,
+      stream_options: { include_usage: true },
+      usage: { include: true },
+      temperature: TEMPERATURE,
+      max_tokens: maxTokens,
+      ...(routing ? { provider: routing } : {}),
+    };
+    let res;
+    try {
+      res = await fetch(`${config.openrouterBaseUrl}/chat/completions`, {
+        method: "POST",
+        signal: callSignal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": config.siteUrl,
+          "X-Title": "Our Favourite Recipes",
+        },
+        body: JSON.stringify(request),
+      });
+    } catch (err) {
+      if (stalled()) throw stall.signal.reason;
+      if (errorName(err) === "AbortError" || errorName(err) === "TimeoutError") throw err;
+      console.error("OpenRouter request failed:", errorMessage(err));
+      throw new ChatError(GENERIC, { status: 502, kind: "upstream" });
     }
-    if (event.usage) usage = event.usage;
-    const choice = event.choices?.[0];
-    if (!choice) continue;
-    if (choice.finish_reason) finishReason = choice.finish_reason;
-    const delta = choice.delta || {};
-    // delta.reasoning / reasoning_content / reasoning_details are the model's thinking: never shown. Some models inline it as <think>…</think>.
-    const thought = typeof delta.reasoning === "string" ? delta.reasoning : typeof delta.reasoning_content === "string" ? delta.reasoning_content : "";
-    if (!firstTokenAt && (thought || delta.content || delta.tool_calls?.length)) firstTokenAt = new Date();
-    if (thought) reasoning += thought;
-    if (typeof delta.content === "string" && delta.content) {
-      const visible = thinking.push(delta.content);
-      if (visible) {
-        text += visible;
-        onText(visible);
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(`OpenRouter answered ${res.status} (model ${model}): ${text.slice(0, 600)}`);
+      throw friendlyOpenRouterError(res.status, text);
+    }
+
+    let text = "";
+    let reasoning = ""; // the model's thinking: never shown to the user, kept for the trace
+    let firstTokenAt: Date | undefined; // time to first token, for the trace
+    let usage: StreamChunk["usage"];
+    let finishReason: string | undefined;
+    let servedModel: string | undefined; // the model id OpenRouter reports, which can differ from the one asked for (a fallback, a variant)
+    const thinking = createThinkFilter();
+    const calls: ModelToolCall[] = []; // by index
+    if (!res.body) throw new TypeError("The model's answer has no body");
+    try {
+      for await (const event of sseEvents(res.body)) {
+        if (event.provider) provider = event.provider;
+        if (event.model) servedModel = event.model;
+        if (event.error) {
+          console.error(`OpenRouter stream error${provider ? ` (provider ${provider})` : ""}:`, JSON.stringify(event.error).slice(0, 300));
+          throw friendlyOpenRouterError(Number(isRecord(event.error) ? event.error.code : undefined) || 500, JSON.stringify(event.error));
+        }
+        if (event.usage) usage = event.usage;
+        const choice = event.choices?.[0];
+        if (!choice) continue;
+        if (choice.finish_reason) finishReason = choice.finish_reason;
+        const delta = choice.delta || {};
+        // delta.reasoning / reasoning_content / reasoning_details are the model's thinking: never shown. Some models inline it as <think>…</think>.
+        const thought = typeof delta.reasoning === "string" ? delta.reasoning : typeof delta.reasoning_content === "string" ? delta.reasoning_content : "";
+        if (!firstTokenAt && (thought || delta.content || delta.tool_calls?.length)) {
+          firstTokenAt = new Date();
+          clearTimeout(timer);
+        }
+        if (thought) reasoning += thought;
+        if (typeof delta.content === "string" && delta.content) {
+          const visible = thinking.push(delta.content);
+          if (visible) {
+            text += visible;
+            onText(visible);
+          }
+        }
+        for (const tc of delta.tool_calls || []) {
+          const call = (calls[tc.index ?? 0] ||= { id: "", name: "", arguments: "" });
+          if (tc.id) call.id = tc.id;
+          if (tc.function?.name) call.name += tc.function.name;
+          if (tc.function?.arguments) call.arguments += tc.function.arguments;
+          if (onToolProgress && call.name) onToolProgress(call);
+        }
       }
+    } catch (err) {
+      if (stalled()) throw stall.signal.reason;
+      throw err;
     }
-    for (const tc of delta.tool_calls || []) {
-      const call = (calls[tc.index ?? 0] ||= { id: "", name: "", arguments: "" });
-      if (tc.id) call.id = tc.id;
-      if (tc.function?.name) call.name += tc.function.name;
-      if (tc.function?.arguments) call.arguments += tc.function.arguments;
-      if (onToolProgress && call.name) onToolProgress(call);
+    const tail = thinking.flush();
+    if (tail) {
+      text += tail;
+      onText(tail);
     }
+    const toolCalls = calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}_${Math.random().toString(36).slice(2, 8)}` }));
+    const cut = finishReason === "length" ? "length" : finishReason ? null : "dropped";
+    return { text, toolCalls, usage, finishReason, cut, ms: Date.now() - started, reasoning, firstTokenAt, provider, servedModel };
+  } finally {
+    clearTimeout(timer);
   }
-  const tail = thinking.flush();
-  if (tail) {
-    text += tail;
-    onText(tail);
-  }
-  const toolCalls = calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}_${Math.random().toString(36).slice(2, 8)}` }));
-  const cut = finishReason === "length" ? "length" : finishReason ? null : "dropped";
-  return { text, toolCalls, usage, finishReason, cut, ms: Date.now() - started, reasoning, firstTokenAt, provider, servedModel };
 }
 
 /** One log line about a model call that was cut off or came back empty: enough to tell a timeout from the token cap. */
@@ -629,6 +677,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
   // The hard stop: the budget above is only checked between model calls, and one call (a thinking model writing the whole shopping list) can
   // run for minutes, past Vercel's maxDuration. Every model call of the turn is aborted at the deadline instead; `signal` is still the client's.
   const deadline = AbortSignal.timeout(Math.max(1, config.chatTurnDeadlineMs));
+  const routing = caller.role === "editor" ? config.chatEditorProvider : undefined; // OpenRouter provider routing (CHAT_EDITOR_PROVIDER)
   const callSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const pastDeadline = (err: unknown) => deadline.aborted && !signal?.aborted && (errorName(err) === "TimeoutError" || errorName(err) === "AbortError");
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
@@ -674,6 +723,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
         apiKey,
         signal: callSignal,
         maxTokens,
+        provider: routing,
         onToolProgress: (call) => {
           // the model is still writing a tool call (a recipe, the shopping list can take a while): say what it is, as it grows
           const text = statusFor(call.name, { raw: call.arguments, titles });
@@ -707,7 +757,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     }
     if (guard === "check" && held && !repeats(held)) emitText(held);
     if (guard !== "pass" && !kept) result = { ...result, text: "" }; // what was swallowed isn't part of the turn's text
-    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, servedModel: result.servedModel } });
+    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, servedModel: result.servedModel, ...(result.retried ? { retried: result.retried } : {}) } });
     if (result.cut) lastCut = result.cut;
     if (result.cut || (!result.text.trim() && !result.toolCalls.length)) logRound(`Chat round ${round + 1} ${result.cut ? "was cut off" : "came back empty"}`, model, maxTokens, result);
 
@@ -831,12 +881,12 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
         content = JSON.stringify(card ? { shown: true, recipes: card.groups.length, note: "End your turn now in a few words (e.g. tap the photo that's in the wrong recipe): the site regroups and reads the photos again when the user taps Done." } : { shown: false, error: askedUser ? "One question per turn." : "No photos have been read in this chat yet." });
         span.end({ output: content });
       } else if (call.name === "show_recipes") {
-        const { cards, dropped } = buildCards(book, isRecord(args) ? args.slugs : undefined);
+        const { cards, dropped, corrected } = buildCards(book, isRecord(args) ? args.slugs : undefined);
         if (cards.length) {
           ui.cards = [...(ui.cards || []), ...cards].slice(0, 8);
           emit({ type: "cards", cards });
         }
-        content = JSON.stringify(cards.length ? { shown: true, count: cards.length, ...(dropped.length ? { ignored_unknown_slugs: dropped } : {}) } : { shown: false, error: "None of those slugs are in our book." });
+        content = JSON.stringify(cards.length ? { shown: true, count: cards.length, ...(Object.keys(corrected).length ? { corrected_slugs: corrected } : {}), ...(dropped.length ? { ignored_unknown_slugs: dropped } : {}) } : { shown: false, error: "None of those slugs are in our book." });
         span.end({ output: content });
       } else if (call.name === "offer_navigation") {
         const nav = navigationOffered ? null : buildNavigation(book, isRecord(args) ? args : {});
@@ -914,9 +964,10 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
           apiKey,
           signal: callSignal,
           maxTokens: 200,
+          provider: routing,
           onText: () => {},
         });
-        gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt, metadata: { provider: out.provider, servedModel: out.servedModel } });
+        gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt, metadata: { provider: out.provider, servedModel: out.servedModel, ...(out.retried ? { retried: out.retried } : {}) } });
         const call = out.toolCalls.find((c) => c.name === "suggest_replies");
         if (call) {
           try {

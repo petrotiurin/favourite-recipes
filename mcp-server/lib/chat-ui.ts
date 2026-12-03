@@ -5,6 +5,7 @@
 import { config } from "./config.ts";
 import { recipeSummaries } from "./recipes.ts";
 import { errorMessage } from "./errors.ts";
+import { slugify } from "./recipe-format.ts";
 import type { RecipeSummary } from "./types/recipe.ts";
 import type { RecipeCard, Suggestion } from "./types/chat.ts";
 
@@ -55,12 +56,40 @@ export async function loadBook(): Promise<Book> {
  * that exists in the book, or { slug } / { page } of the same. URLs, other schemes and unknown names all give null.
  */
 export function resolveTarget(book: Book, target: unknown): Target | null {
-  const key = typeof target === "string" ? target : isRecord(target) ? (typeof target.slug === "string" ? target.slug : target.page) : undefined;
+  const named = typeof target === "string" ? target : isRecord(target) ? (typeof target.slug === "string" ? target.slug : target.page) : undefined;
+  const key = isRecord(target) && typeof target.slug === "string" ? resolveSlug(book, target.slug) || target.slug : typeof named === "string" && !Object.hasOwn(PAGES, named) ? resolveSlug(book, named) || named : named;
   if (typeof key !== "string") return null;
   if (Object.hasOwn(PAGES, key)) return { kind: "page", key, url: siteUrl(PAGES[key].path), label: PAGES[key].label };
   const r = book.get(key);
   if (!SLUG.test(key) || !r) return null;
   return { kind: "recipe", key, slug: key, url: siteUrl(`recipes/${key}.html`), label: `Open ${clean(r.title, MAX_LABEL - 5)}` };
+}
+
+// --- slugs the model got slightly wrong ---------------------------------------------------------------------------
+
+const FILLER = new Set(["and", "with", "the", "a", "an", "of", "in", "on", "n"]);
+const words = (s: string) => new Set(s.split("-").filter((w) => w && !FILLER.has(w)));
+const within = (a: Set<string>, b: Set<string>) => [...a].every((w) => b.has(w));
+
+/**
+ * The book's slug for what the model named, or null. An exact slug wins; otherwise a model sometimes rebuilds a slug from the title
+ * ("smoked-salmon-and-cream-cheese-sesame-flatbreads" for smoked-salmon-cream-cheese-flatbreads), so a name matches a recipe when it is
+ * its slugified title, or when its words (ignoring and/with/the...) include all of the slug's and come only from the slug and the title.
+ * Only a single match counts: an ambiguous name resolves to nothing.
+ */
+export function resolveSlug(book: Book, name: unknown): string | null {
+  if (typeof name !== "string" || !name) return null;
+  if (book.has(name)) return name;
+  const guess = slugify(name);
+  if (!guess) return null;
+  const g = words(guess);
+  if (!g.size) return null;
+  const found: string[] = [];
+  for (const [slug, r] of book) {
+    const t = slugify(String(r.title || ""));
+    if (t === guess || (within(words(slug), g) && within(g, new Set([...words(slug), ...words(t)])))) found.push(slug);
+  }
+  return found.length === 1 ? found[0] : null;
 }
 
 // --- show_recipes ---------------------------------------------------------------------------------------------------
@@ -73,20 +102,31 @@ export function cardFor(r: Pick<RecipeSummary, "slug" | "title" | "image" | "cou
   return { slug: r.slug, title: clean(r.title, 120), image, kicker, meta, url: siteUrl(`recipes/${r.slug}.html`) };
 }
 
-/** { cards, dropped }: unknown or malformed slugs are dropped, duplicates collapse, at most MAX_CARDS. */
-export function buildCards(book: Book, slugs: unknown): { cards: RecipeCard[]; dropped: string[] } {
+/**
+ * { cards, dropped, corrected }: a slug the model got slightly wrong is matched to the recipe it meant (resolveSlug; `corrected` maps what it
+ * sent to the real slug, so it can use the right one next time); anything else unknown is dropped; duplicates collapse; at most MAX_CARDS.
+ */
+export function buildCards(book: Book, slugs: unknown): { cards: RecipeCard[]; dropped: string[]; corrected: Record<string, string> } {
   const cards: RecipeCard[] = [];
   const dropped: string[] = [];
+  const corrected: Record<string, string> = {};
   const seen = new Set<string>();
   const list: unknown[] = Array.isArray(slugs) ? slugs : [];
-  for (const slug of list) {
-    if (typeof slug !== "string" || seen.has(slug)) continue;
+  for (const name of list) {
+    if (typeof name !== "string") continue;
+    const slug = resolveSlug(book, name);
+    if (!slug || !SLUG.test(slug)) {
+      if (!seen.has(name)) dropped.push(name.slice(0, 80));
+      seen.add(name);
+      continue;
+    }
+    if (slug !== name) corrected[name.slice(0, 80)] = slug;
+    if (seen.has(slug)) continue;
     seen.add(slug);
     const recipe = book.get(slug);
-    if (!SLUG.test(slug) || !recipe) dropped.push(slug.slice(0, 80));
-    else if (cards.length < MAX_CARDS) cards.push(cardFor(recipe));
+    if (recipe && cards.length < MAX_CARDS) cards.push(cardFor(recipe));
   }
-  return { cards, dropped };
+  return { cards, dropped, corrected };
 }
 
 // --- offer_navigation -----------------------------------------------------------------------------------------------

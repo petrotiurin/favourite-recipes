@@ -45,6 +45,8 @@ export interface CompletionRequest {
   usage: { include: true };
   temperature: number;
   max_tokens: number;
+  /** OpenRouter's provider routing (CHAT_EDITOR_PROVIDER). */
+  provider?: Record<string, unknown>;
 }
 
 // --- OpenRouter: the stream ------------------------------------------------------------------------------------------------
@@ -106,6 +108,8 @@ export interface CompletionResult {
   /** The provider OpenRouter sent the call to, and the model id it reports (both from the stream; undefined if it didn't say). */
   provider?: string;
   servedModel?: string;
+  /** Set when the first try gave no first token in time and the call was sent again: how long it waited, and who it was waiting on. */
+  retried?: { afterMs: number; provider?: string };
 }
 
 // --- the turn --------------------------------------------------------------------------------------------------------------

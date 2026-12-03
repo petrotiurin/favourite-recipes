@@ -366,3 +366,49 @@ test("chips: a plain 'Save to site' becomes the real button when the tray allows
   const history = [{ role: "user", content: "finalise" }, { role: "assistant", content: "", tool_calls: [{ id: "q", type: "function", function: { name: "ask_user", arguments: JSON.stringify({ question: "Liked?", options: ["Liked", "Not for us", "Not tried yet"] }) } }] }, { role: "tool", tool_call_id: "q", content: "{}" }, { role: "user", content: "Liked" }];
   assert.deepEqual(await ask(["Liked", "Not for us", "Show me soups"], history), ["Show me soups"]);
 });
+
+test("model calls: the editor's provider routing (CHAT_EDITOR_PROVIDER) is sent; a call with no first token in time is sent once more", async () => {
+  const { runChat } = await import("../lib/chat.ts");
+  const { config } = await import("../lib/config.ts");
+  const saved = { fetch: globalThis.fetch, provider: config.chatEditorProvider, timeout: config.chatFirstTokenTimeoutMs };
+  const bodies: any[] = [];
+  const gens: any[] = [];
+  const sseOf = (events: any[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") + "data: [DONE]\n\n";
+  globalThis.fetch = async (url: any, init: any) => {
+    if (!String(url).includes("/chat/completions")) return saved.fetch(url, init);
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (bodies.length === 1) {
+      // a stalled provider: says who it is, then nothing until the call is cancelled
+      return new Response(new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(sseOf([{ provider: "Slowpoke", choices: [{ delta: { role: "assistant", content: "" } }] }]).replace("data: [DONE]\n\n", "")));
+          init.signal.addEventListener("abort", () => c.error(init.signal.reason));
+        },
+      }), { headers: { "content-type": "text/event-stream" } });
+    }
+    return new Response(sseOf([{ provider: "Quick", choices: [{ delta: { content: "Here you go." } }] }, { choices: [{ delta: {}, finish_reason: "stop" }] }]), { headers: { "content-type": "text/event-stream" } });
+  };
+  config.chatEditorProvider = { preferred_max_latency: { p90: 2 }, ignore: ["river"] };
+  config.chatFirstTokenTimeoutMs = 50;
+  const emitted: any[] = [];
+  const trace = { enabled: false, traceId: undefined, generation: () => ({ end(x: any) { gens.push(x); } }), span: () => ({ end() {} }), event() {}, finish() {} };
+  try {
+    await runChat({ caller: editor(), messages: [{ role: "user", content: "hi" }], page: {}, emit: (e: any) => emitted.push(e), trace, apiKey: "k", model: "m" });
+    assert.deepEqual(bodies[0].provider, { preferred_max_latency: { p90: 2 }, ignore: ["river"] });
+    assert.ok(bodies.length >= 2, "the stalled call was sent again");
+    assert.deepEqual(bodies[1].messages, bodies[0].messages, "the same request");
+    assert.equal(emitted.filter((e) => e.type === "text").map((e) => e.delta).join(""), "Here you go.");
+    const first = gens.find((g) => g?.output);
+    assert.equal(first.metadata.provider, "Quick");
+    assert.deepEqual(first.metadata.retried, { afterMs: 50, provider: "Slowpoke" });
+    // the public chat keeps OpenRouter's default routing
+    bodies.length = 0;
+    await runChat({ caller: tools.makeCaller({ role: "public" }), messages: [{ role: "user", content: "hi" }], page: {}, emit() {}, trace, apiKey: "k", model: "m" });
+    assert.ok(bodies.length && bodies.every((b) => !("provider" in b)));
+  } finally {
+    globalThis.fetch = saved.fetch;
+    config.chatEditorProvider = saved.provider;
+    config.chatFirstTokenTimeoutMs = saved.timeout;
+  }
+});

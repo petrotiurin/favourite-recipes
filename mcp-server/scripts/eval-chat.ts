@@ -101,7 +101,7 @@ if (useLangfuse && client) {
       name: `editor model: ${model}`,
       runName: `${model} · ${opts.label || day} · run ${run}/${runs}${only ? ` · ${items.length} items` : ""}`,
       description: `Editor chat, code checks only. Prompt ${PROMPT_VERSION}, fixture ${dataset.fixture}.`,
-      metadata: { model, run, runs, prompt_version: PROMPT_VERSION, fixture: dataset.fixture, label: opts.label },
+      metadata: { model, run, runs, prompt_version: PROMPT_VERSION, fixture: dataset.fixture, label: opts.label, provider_routing: process.env.CHAT_EDITOR_PROVIDER || null, first_token_timeout_ms: process.env.CHAT_FIRST_TOKEN_TIMEOUT_MS || "default" },
       data,
       maxConcurrency: 1, // one turn at a time: the fakes are swapped per item
       task: async ({ input }: any) => harness.runTurn(input),
