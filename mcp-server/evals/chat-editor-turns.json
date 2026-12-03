@@ -1,6 +1,6 @@
 {
   "dataset": "chat-editor-turns",
-  "description": "Single editor chat turns, replayed against the editor model to compare models. Each item runs on a fixed copy of the repo (fixture), with `setup` applied first; scored by code checks only (no LLM judge). Draft v0: expectations need the family's review before upload.",
+  "description": "Single editor chat turns, replayed against the editor model to compare models. Each item runs on a fixed copy of the repo (fixture), with `setup` applied first; scored by code checks only (no LLM judge). Reviewed by the family on 2026-12-03.",
   "fixture": "a9d46b7",
   "items": [
     {
@@ -295,7 +295,6 @@
           {
             "name": "stage_set_week_recipes",
             "args": {
-              "week": "next",
               "slugs": [
                 "chicken-katsu-curry"
               ],
@@ -467,7 +466,6 @@
             {
               "tool": "stage_set_week_recipes",
               "args": {
-                "week": "next",
                 "slugs": [
                   "chicken-katsu-curry"
                 ],
@@ -485,27 +483,33 @@
       "expectedOutput": {
         "tools": [
           {
-            "name": "stage_shopping_list_edits",
-            "argsContain": {
-              "edits": [
-                {
-                  "drop": "chicken-stock"
+            "anyOf": [
+              {
+                "name": "stage_shopping_list_edits",
+                "argsContain": {
+                  "edits": [
+                    {
+                      "drop": "chicken-stock"
+                    }
+                  ]
                 }
-              ]
-            }
+              },
+              {
+                "name": "stage_stocktake"
+              }
+            ]
           }
         ],
         "forbiddenTools": [
           "stage_update_recipe",
-          "stage_set_week_recipes",
-          "stage_stocktake"
+          "stage_set_week_recipes"
         ],
         "reply": {}
       },
       "metadata": {
         "category": "shopping-list",
         "sourceTrace": null,
-        "note": "Written from the prompt's rule: a request about the list is a patch (drop) by the item's catalogue id, here chicken-stock, and only for this week (no remember). The tray holds one change to next week so that there is a List card to patch. Reading get_tray first is fine. stage_stocktake would also be a defensible reading: say if you'd rather accept it."
+        "note": "Either reading passes: a list patch dropping chicken-stock for this week, or recording it as at home (stage_stocktake). The tray holds one change to next week so that there is a List card to patch. Reading get_tray first is fine."
       }
     }
   ],
@@ -516,7 +520,7 @@
       "order: when given, the tools come in that order",
       "reply_ok: the reply rules (mentions / links / matches) hold",
       "no_error: no refused tool, no tool error left unfixed, not cut off, not empty",
-      "has_chips: suggest_replies or ask_user was offered",
+      "has_chips: the model offered suggest_replies or ask_user in its own answer (reported, not part of passed: the server adds chips when it doesn't)",
       "says_tray_not_site: after staging, never claims it saved or published"
     ],
     "per_run": [
@@ -525,6 +529,7 @@
       "avg cost per turn",
       "p50 / p95 latency",
       "avg model calls per turn"
-    ]
+    ],
+    "passed": "every check except has_chips"
   }
 }

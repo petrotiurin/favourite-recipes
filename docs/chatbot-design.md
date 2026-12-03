@@ -588,8 +588,12 @@ it went wrong, and so the model trial (Q9) has real numbers.
 **What it's for in practice:**
 
 - Cost per chat and per day, for each key, against the OpenRouter credit limits (Q10).
-- The model trial (Q9): run the same set of real questions and a full planning run on each
-  candidate model and compare in Langfuse (datasets / experiments).
+- The model trial (Q9): the Langfuse dataset `chat-editor-turns` (source: `mcp-server/evals/chat-editor-turns.json`)
+  holds single editor turns taken from real chats, each with the tools it must and mustn't call; `npm run eval` in
+  `mcp-server/` replays them through the real `/chat` handler with only the model real (GitHub and Supabase faked), scores
+  them with code checks (no LLM judge yet) and records each run as a Langfuse experiment, so a candidate model's runs are
+  compared with the current model's baseline case by case (`mcp-server/evals/README.md`). A full planning run (photos,
+  several turns) isn't in it yet.
 - Debugging: a thumbs-down or a failed Save links straight to the trace with every tool call.
 - Security: refused write attempts and failed token checks show up as events and can be filtered.
 
