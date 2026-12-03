@@ -65,7 +65,7 @@ describe("cards, navigation, action chips and starters", () => {
     expect(out[0].image, "the backend's /images/recipes/ originals stay").toBe(good.image);
     expect(out[1].image, "a photo from elsewhere is dropped, the card stays").toBe("");
     expect(out[1].kicker.kind, "unknown kicker kinds fall back to plain").toBe("");
-    expect(cleanCards(Array.from({ length: 20 }, () => good), ORIGIN).length).toBe(8);
+    expect(cleanCards(Array.from({ length: 20 }, () => good), ORIGIN).length).toBe(14);
   });
 
   it("navigation buttons and action chips only resolve to this site", () => {

@@ -92,6 +92,14 @@ test("show_recipes: cards are built from the repo, unknown slugs are dropped", a
   assert.deepEqual(result.ignored_unknown_slugs, ["no-such-recipe", "../../etc/passwd", "https://evil.test/x"]);
 });
 
+test("show_recipes: a whole week fits (up to 14 cards, so 'what's planned' never shows 6 of 9)", async () => {
+  const book = await ui.loadBook();
+  const slugs = [...book.keys()];
+  assert.ok(slugs.length > 14, "the fixture book is big enough");
+  assert.equal(ui.buildCards(book, slugs.slice(0, 9)).cards.length, 9);
+  assert.equal(ui.buildCards(book, slugs).cards.length, 14);
+});
+
 test("show_recipes: a draft that is in no week is marked as a draft; when nothing is known nothing is sent", async () => {
   const book = await ui.loadBook();
   assert.deepEqual(ui.cardFor({ ...book.get("avocado-toast"), current: false, next: false, draft: true }).kicker, { kind: "draft", label: "Draft" });

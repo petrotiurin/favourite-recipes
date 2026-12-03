@@ -439,6 +439,16 @@ const asAttachment = (n: number | undefined, ctx: ToolContext): { uploadPath: st
 };
 
 const { image: _createImage, week: _createWeek, ...createFields } = createShape;
+const photoDescriptionSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(300)
+  .optional()
+  .describe(
+    'How the generated photo should look, in the user\'s words: plating, surface, props, doneness (e.g. "on a wooden chopping board, the flatbreads a bit charred"). ' +
+      "Only for a generated photo; on stage_update_recipe it implies new_photo. Leave out when the user asked for nothing in particular.",
+  );
 const stageCreateShape = {
   from_photo: z
     .string()
@@ -448,6 +458,7 @@ const stageCreateShape = {
   keep_both: z.boolean().optional().describe("With from_photo: stage it even though it looks like a recipe already in the tray or the book. Only when the user said to add theirs anyway."),
   ...z.object(createFields).partial().shape,
   image_url: z.string().url().optional().describe("A link to the recipe's page or straight to its photo (http/https). Its photo (og:image) is used; leave out to have a photo generated."),
+  photo_description: photoDescriptionSchema,
   photo_from_attachment: attachmentSchema,
   next_week: z.boolean().optional().describe("Default true: the recipe is planned for next week. false only to add it to the book without planning it."),
   reason: reasonSchema,
@@ -457,6 +468,7 @@ const stageUpdateShape = {
   ...updateFields,
   image_url: z.string().url().optional().describe("A link to a page or photo to take a new photo from."),
   new_photo: z.boolean().optional().describe("true: make a new generated photo for it."),
+  photo_description: photoDescriptionSchema,
   photo_from_attachment: attachmentSchema,
   reason: reasonSchema,
 };
@@ -530,7 +542,7 @@ const STAGE_TOOLS: ToolDef[] = [
       "It goes into next week unless next_week is false. A photo is made at once in the background: pass image_url (the recipe's page or photo) if the user gave a link, else it is generated. Staging the same title again replaces it.",
     inputSchema: stageCreateShape,
     access: "stage",
-    handler: safe(async ({ from_photo, keep_both, image_url, photo_from_attachment, next_week, reason, ...given }, ctx) => {
+    handler: safe(async ({ from_photo, keep_both, image_url, photo_description, photo_from_attachment, next_week, reason, ...given }, ctx) => {
       needChat(ctx);
       let merged: Record<string, unknown> = given;
       let fromRows: PhotoReadRow[] | null = null;
@@ -565,7 +577,7 @@ const STAGE_TOOLS: ToolDef[] = [
       }
       const op: TrayOp = { action: "create_recipe", ...fields, ...(next_week === false ? {} : { week: "next" as const }) };
       const attachment = asAttachment(photo_from_attachment, ctx);
-      return staged({ op, imageUrl: image_url, ...attachment, notes: [...(attachment.notes || []), ...notes], reason }, ctx, async (out) => {
+      return staged({ op, imageUrl: image_url, photoDescription: photo_description, ...attachment, notes: [...(attachment.notes || []), ...notes], reason }, ctx, async (out) => {
         if (fromRows && out.item) await markStaged(fromRows, out.item.id).catch((e) => console.error("Remembering the staged card failed:", errorMessage(e)));
       });
     }),
@@ -576,7 +588,9 @@ const STAGE_TOOLS: ToolDef[] = [
     description: "Stage an edit of an existing recipe (only the fields you pass change; ingredients and instructions replace the whole list). Call get_recipe first so you edit the current version. A second edit of the same recipe merges into the first card; editing a recipe that is new in the tray edits that card.",
     inputSchema: stageUpdateShape,
     access: "stage",
-    handler: safe(async ({ image_url, new_photo, photo_from_attachment, reason, ...fields }, ctx) => staged({ op: { action: "update_recipe", ...fields }, imageUrl: image_url, newPhoto: new_photo, ...asAttachment(photo_from_attachment, ctx), reason }, ctx)),
+    handler: safe(async ({ image_url, new_photo, photo_description, photo_from_attachment, reason, ...fields }, ctx) =>
+      staged({ op: { action: "update_recipe", ...fields }, imageUrl: image_url, newPhoto: new_photo || !!photo_description, photoDescription: photo_description, ...asAttachment(photo_from_attachment, ctx), reason }, ctx),
+    ),
   }),
   defineTool({
     name: "stage_promote_recipe",

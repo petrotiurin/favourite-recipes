@@ -98,11 +98,11 @@ export function cleanReplyItems(list: unknown, origin?: string): Reply[] {
   return out;
 }
 
-/** Recipe cards from the server: strings only, links and photos only on this site's origin, at most 8. */
+/** Recipe cards from the server: strings only, links and photos only on this site's origin, at most 14 (a whole week; mcp-server/lib/chat-ui.ts MAX_CARDS). */
 export function cleanCards(list: unknown, origin: string): Card[] {
   const out: Card[] = [];
   (Array.isArray(list) ? list : []).forEach((c: unknown) => {
-    if (out.length >= 8 || !isObj(c) || typeof c.title !== "string" || !c.title) return;
+    if (out.length >= 14 || !isObj(c) || typeof c.title !== "string" || !c.title) return;
     const url = safeHref(c.url, origin);
     if (!url) return;
     const kicker = isObj(c.kicker) ? c.kicker : null;

@@ -639,6 +639,32 @@ test("dropping an item removes it and its photo; dropping the last item empties 
   assert.equal((await call("DELETE", "/chat/plan/items/not-an-id", { token: "owner-token" })).status, 404);
 });
 
+test("a new photo can be steered: photo_description goes into the image prompt, implies new_photo, and New photo remakes it the same way", async () => {
+  const slug = anySlug(1);
+  const ed = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
+  const out = await tools.dispatch("stage_update_recipe", { slug, photo_description: "on a wooden chopping board, a bit charred" }, ed, { chat: { emit() {} } });
+  assert.match(out.content[0].text, /photo is being made/);
+  await background.backgroundIdle();
+  let t = await plan();
+  assert.equal(t.items[0].kind, "edit");
+  assert.equal(t.items[0].photo.status, "ready");
+  assert.equal(images.requests.length, 1);
+  assert.match(images.requests[0].prompt, /How it looks \(follow this[^)]*\): on a wooden chopping board, a bit charred/);
+  assert.equal((await call("POST", `/chat/plan/items/${t.items[0].id}/photo`, { token: "owner-token" })).status, 200);
+  await background.backgroundIdle();
+  assert.equal(images.requests.length, 2);
+  assert.match(images.requests[1].prompt, /wooden chopping board/, "the card's New photo keeps what was asked for");
+});
+
+test("an ALL-CAPS title (as screenshots print them) is staged and saved in Title Case; a title with its own capitals is left alone", async () => {
+  const ed = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
+  const slug = anySlug(1);
+  await tools.dispatch("stage_update_recipe", { slug, title: "SUPER GREENS BROCCOLI AND SMOKED CHEDDAR SOUP" }, ed, { chat: { emit() {} } });
+  assert.equal(trayRow().items[0].op.title, "Super Greens Broccoli and Smoked Cheddar Soup");
+  await tools.dispatch("stage_update_recipe", { slug, title: "50G Protein Toasties: The BCT" }, ed, { chat: { emit() {} } });
+  assert.equal(trayRow().items[0].op.title, "50G Protein Toasties: The BCT");
+});
+
 test("both editors see and add to the same tray", async () => {
   await say("add a new recipe: test pasta", { token: "owner-token" });
   await say("add a new recipe: second pasta", { token: "partner-token" });

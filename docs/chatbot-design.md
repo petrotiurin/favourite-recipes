@@ -299,7 +299,7 @@ tray (§7). One `apply_plan` turns the tray into a single `batch_changes` commit
 
 | Tool | Renders |
 | --- | --- |
-| `show_recipes({ slugs, reason? })` | A row of recipe cards (photo, kicker, name, "20 min · 412 kcal"), each linking to its page. |
+| `show_recipes({ slugs, reason? })` | A row of recipe cards (photo, kicker, name, "20 min · 412 kcal"), each linking to its page. Up to 6 for a recommendation; a whole week when showing one (at most 14). |
 | `offer_navigation({ slug \| page, label })` | A button "Open Steamed rice". Never navigates by itself. |
 | `suggest_replies({ replies[] })` | Tappable suggested replies under the bot's message (see 6.1). |
 | `ask_user({ question, options[], multi? })` | A question that needs an answer before going on; the chat version of `AskUserQuestion`, which the plan-recipes guide relies on ("Photos 4 and 5 may be one recipe: Same recipe / Two recipes"). |
@@ -378,7 +378,9 @@ soon as it's staged, not at Save:
 - Staged photos live in a private **Supabase Storage** bucket (`tray-photos/<tray>/<slug>.jpg`),
   shown to editors through short-lived signed URLs. Not in git: committing them would deploy
   (the upload page uses `[skip ci]` for this today) and leave orphans when an item is dropped.
-- Don't like it? "New photo" on the card regenerates; an upload link stays the fallback.
+- Don't like it? "New photo" on the card regenerates; an upload link stays the fallback. To steer it ("on a wooden board,
+  a bit charred"), the model passes `photo_description` to `stage_create_recipe` / `stage_update_recipe`: it leads the image
+  prompt over the house style and stays on the card, so "New photo" remakes it the same way.
 - At Save the photo bytes go into the same commit as the recipe (`images/recipes/<slug>.jpg`),
   then the staged copy is deleted. Dropping an item or the tray expiring deletes its photo too.
 

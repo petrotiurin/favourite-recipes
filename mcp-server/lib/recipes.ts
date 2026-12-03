@@ -6,6 +6,7 @@ import { errorMessage } from "./errors.ts";
 import { normalizeImage, downloadImage, decodeBase64Image } from "./images.ts";
 import { generateDishImage } from "./image-generation.ts";
 import {
+  tidyTitle,
   slugify,
   parseRecipe,
   serializeRecipe,
@@ -363,7 +364,7 @@ function tidyTags(tags: string[] | undefined): string[] {
 export async function createRecipe(input: CreateRecipeInput, batch: ChangeSet | null | undefined, caller: Caller | null | undefined): Promise<CreateRecipeResult> {
   assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
   const cs = batch || new ChangeSet();
-  const title = input.title.trim();
+  const title = tidyTitle(input.title);
   const slug = slugify(title);
   if (!slug) throw new UserError("Title must contain letters or numbers");
   validateCommon(input);
@@ -538,7 +539,7 @@ export async function updateRecipe(input: UpdateRecipeInput, batch: ChangeSet | 
   const changes: FileChange[] = [];
   const summary: string[] = [];
 
-  if (input.title !== undefined) { data.title = input.title.trim(); summary.push("title"); }
+  if (input.title !== undefined) { data.title = tidyTitle(input.title); summary.push("title"); }
   if (input.course !== undefined) { data.course = input.course; summary.push("course"); }
   if (input.tags !== undefined) { data.tags = tidyTags(input.tags); summary.push("tags"); }
   if (input.total_mins !== undefined) { data.total_mins = input.total_mins; summary.push("time"); }
