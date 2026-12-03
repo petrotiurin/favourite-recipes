@@ -47,20 +47,14 @@ export interface ReadRecipe {
   notes: string;
 }
 
-/** What the reader made of one photo (or of a joined group), normalised: the schema's shape with sane bounds. */
+/** What the reader made of the photos of one group (one photo, or several read together), normalised: the schema's shape with sane bounds. */
 export interface PhotoRead {
   kind: ReadKind;
   has_title: boolean;
   has_ingredients: boolean;
   has_method: boolean;
-  first_step: number | null;
-  last_step: number | null;
-  cut_off_at_bottom: boolean;
-  starts_mid_recipe: boolean;
-  ingredient_names: string[];
-  step_ingredients: string[];
-  top_lines: string[];
-  bottom_lines: string[];
+  /** The photos show parts of two or more different recipes: the grouping joined photos it shouldn't have. */
+  mixed_recipes: boolean;
   recipe: ReadRecipe;
   dish_description: string;
   unreadable: string;
@@ -113,18 +107,14 @@ export interface ReaderResult {
   request: ReaderRequest;
 }
 
-/** The grouping signals for photo A and its neighbour B. */
-export interface PairSignals {
-  overlap: boolean;
-  signals: string[];
-  newTitle: boolean;
-}
-export type PairDecisionName = "joined" | "unsure" | "separate" | "split_by_user" | "joined_by_user";
-export interface PhotoPair extends PairSignals {
+/** How a pair of photos was decided (lib/photo-grouper.ts). "conflict": joined through other photos, though the model said these two differ. */
+export type PairDecisionName = "joined" | "unsure" | "separate" | "split_by_user" | "joined_by_user" | "conflict";
+/** One pair of photos (a < b) and the decision model's probability that they are one recipe (null: not asked, e.g. a user's join). */
+export interface PhotoPair {
   a: number;
   b: number;
+  p: number | null;
   decision: PairDecisionName;
-  why: string;
 }
 export interface PhotoGroup {
   id: string;
@@ -216,19 +206,11 @@ export type DryRun = string | { warnings: string[]; error?: undefined } | { erro
 
 /** What the report found out about the photos' groups and pairs, for the trace. */
 export interface ReportMeta {
-  pairs: Pick<PhotoPair, "a" | "b" | "overlap" | "signals" | "decision">[];
+  pairs: PhotoPair[];
   duplicates: { photos: string; checks: DuplicateCheck[]; match: DuplicateMatch | null }[];
-  groups: { photos: string; pass: number; status: string; estimated: string[] }[];
+  groups: { photos: string; status: string; estimated: string[] }[];
 }
 
-/** The recipe a group of photos makes: the first pass for one photo; the second pass (all photos in one call) for a joined group. */
-export interface GroupRead {
-  read: PhotoRead;
-  pass: 1 | 2;
-  cached?: true;
-  fresh?: true;
-  glued?: true;
-}
 
 // --- the page reader (lib/page-reader.ts) -----------------------------------------------------------------------------------------------
 

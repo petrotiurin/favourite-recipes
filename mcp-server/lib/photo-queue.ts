@@ -2,18 +2,21 @@
 // photo, supabase/migrations/*_photo_reads.sql) drained by short-lived "drainers" started with background() (Vercel waitUntil). No new service
 // and no long-running worker:
 //   enqueue      one row per photo, then a drainer
-//   drain        claims queued photos (claim_photo_reads: lowest n first, at most CHAT_VISION_CONCURRENCY reading across the household), reads them
-//                in parallel, stores what was read; when the conversation is idle (nothing queued or reading) and the quiet period has passed, it
-//                claims the report (claim_photo_report: exactly one drainer gets it) and reports
-//   report       groups neighbouring photos, reads joined groups again together (the second pass), runs the checks (a dry run of create_recipe,
-//                duplicates in the household tray and the book), stores a note from the site (an `event` message) and starts the follow-up turn
+//   drain        once the quiet period has passed, claims every queued photo of the conversation as one lot (claim_photo_reads) and processes it:
+//                the decision model groups the lot's photos (with the conversation's recent earlier photos, for continuations) into recipes
+//                (lib/photo-grouper.ts), then the reader reads each changed group ONCE, at most CHAT_VISION_CONCURRENCY at a time, and every
+//                photo stores its group's read. When the conversation is idle (nothing queued or reading) it claims the report
+//                (claim_photo_report: exactly one drainer gets it) and reports
+//   report       runs the checks (a dry run of create_recipe, duplicates in the household tray and the book), lists the pairs to ask the user
+//                about, stores a note from the site (an `event` message) and starts the follow-up turn
 //   kick         from the panel's polling: restarts work an instance left behind (an expired lease, a report never made, a follow-up never run)
 // Everything here is server-side; the main chat model only ever sees the text report.
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { config } from "./config.ts";
 import { rest, q, clock, appendEvent, unhandledEvents, conversationById, lockHeld } from "./chat-store.ts";
 import { downloadUpload, dataUrl } from "./chat-uploads.ts";
-import { readPhotos, groupPhotos, fieldsFromRead, findDuplicate, photoLabel, ReaderError, readerConfigured } from "./photo-reader.ts";
+import { readPhotos, fieldsFromRead, findDuplicate, photoLabel, lacks, ReaderError, readerConfigured } from "./photo-reader.ts";
+import { askSame, groupingImage, groupPhotos, pairsToAsk, GroupingError, ASK_FROM } from "./photo-grouper.ts";
 import type { ReaderErrorKind } from "./types/photos.ts";
 import { PHOTO_READER_PROMPT_VERSION } from "./photo-reader-prompt.ts";
 import { background } from "./background.ts";
@@ -23,17 +26,21 @@ import { errorMessage } from "./errors.ts";
 import type { Caller } from "./types/common.ts";
 import type { PhotoReadRow, PhotoNumber } from "./types/rows.ts";
 import type { TrayItemOf } from "./types/tray.ts";
-import type { Corrections, DryRun, EnqueueInput, GroupRead, OriginOption, PhotoGroup, PhotoRead, PhotoStatus, ReadFields, ReadingEntry, ReportMeta, TrayRecipe, BookRecipeNames, Trace } from "./types/photos.ts";
+import type { Corrections, DryRun, EnqueueInput, OriginOption, PhotoGroup, PhotoPair, PhotoRead, PhotoStatus, ReadFields, ReadingEntry, ReportMeta, TrayRecipe, BookRecipeNames } from "./types/photos.ts";
 
 export const MAX_UNREPORTED = 30; // photos per conversation not reported yet
 export const MAX_ATTEMPTS = 2;
 export const DRAIN_BUDGET_MS = 200_000; // a drainer stops claiming after this and hands over to a fresh one (Vercel stops a function at 300s)
-const SLOT_WAIT_MS = 1500; // the household cap is full: try again after this
+const SLOT_WAIT_MS = 1500; // queued photos another drainer is about to take: look again after this
+/** Earlier photos (already read) sent to the grouping model with a lot, so a new photo can carry on an older recipe. Their groups come whole. */
+export const CONTEXT_PHOTOS = 8;
+const CLAIM_CAP = 10_000; // a lot is every queued photo of the conversation; reads are limited per drainer instead (CHAT_VISION_CONCURRENCY)
 const KICK_THROTTLE_MS = 10_000;
-// A lease must outlast the work it covers, or a kick hands the same work to a second drainer (double spend, a second note): a read can take two
-// calls (no structured output -> forced tool) of CHAT_VISION_TIMEOUT_MS each; a report runs its second passes side by side, plus the checks.
-const readLeaseMs = () => Math.max(config.chatVisionLeaseMs, 2 * config.chatVisionTimeoutMs + 30_000);
-const reportLeaseMs = () => Math.max(config.chatVisionLeaseMs, 2 * config.chatVisionTimeoutMs + 120_000);
+// A lease must outlast the work it covers, or a kick hands the same work to a second drainer (double spend, a second note): a lot is one
+// grouping call plus reads of up to two calls each (no structured output -> forced tool), in rounds of CHAT_VISION_CONCURRENCY; a report runs
+// the checks.
+const lotLeaseMs = () => Math.max(config.chatVisionLeaseMs, config.chatGroupingTimeoutMs + 4 * config.chatVisionTimeoutMs + 30_000);
+const reportLeaseMs = () => Math.max(config.chatVisionLeaseMs, 120_000);
 export const deps = { sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) }; // tests can make waiting instant
 
 // --- the table ----------------------------------------------------------------------------------------------------------------------
@@ -135,17 +142,28 @@ export async function drain(conversationId: string, { origin, startedAt = clock.
         startDrainer(conversationId, { origin, fresh: true });
         return;
       }
-      const claimed = (await rest<PhotoReadRow[]>("rpc/claim_photo_reads", { method: "POST", body: { p_conversation: conversationId, p_max: config.chatVisionConcurrency, p_cap: config.chatVisionConcurrency, p_lease_ms: readLeaseMs(), p_max_attempts: MAX_ATTEMPTS } })) || [];
-      if (claimed.length) {
-        await Promise.all(claimed.map((row) => readOne(row)));
-        continue;
-      }
       const st = await photoStatus(conversationId);
       if (st.queued) {
-        await deps.sleep(SLOT_WAIT_MS); // the household cap is full: wait for a slot
+        // the quiet period: photos sent a few seconds apart, in one message or several, are grouped together
+        const settle = st.newestAt + config.chatVisionSettleMs - clock.now();
+        if (settle > 0) {
+          await deps.sleep(Math.min(settle, 5000));
+          continue;
+        }
+        const lot = (await rest<PhotoReadRow[]>("rpc/claim_photo_reads", { method: "POST", body: { p_conversation: conversationId, p_max: MAX_UNREPORTED, p_cap: CLAIM_CAP, p_lease_ms: lotLeaseMs(), p_max_attempts: MAX_ATTEMPTS } })) || [];
+        if (lot.length) await processLot(conversationId, lot);
+        else await deps.sleep(SLOT_WAIT_MS);
         continue;
       }
-      if (st.reading || !st.unreported) return; // another drainer is reading (it reports), or there is nothing to report
+      if (st.reading) {
+        // a lot is being processed, or its drainer died: a claim of nothing puts expired leases back on the queue (or fails them)
+        await rest("rpc/claim_photo_reads", { method: "POST", body: { p_conversation: conversationId, p_max: 0, p_cap: CLAIM_CAP, p_lease_ms: lotLeaseMs(), p_max_attempts: MAX_ATTEMPTS } });
+        const after = await photoStatus(conversationId);
+        if (after.queued) continue;
+        if (after.reading) return; // another drainer is working on it (it reports)
+        st.unreported = after.unreported;
+      }
+      if (!st.unreported) return; // nothing to report
       const wait = st.newestAt + config.chatVisionSettleMs - clock.now();
       // a turn of this chat is running (usually the one that sent the photos): report after it, so the note comes after its reply and the
       // follow-up isn't refused by the lock
@@ -173,22 +191,123 @@ export async function drain(conversationId: string, { origin, startedAt = clock.
 const FRIENDLY: Partial<Record<ReaderErrorKind, string>> = { timeout: "it took too long to read", unparseable: "the reader's answer didn't make sense", refused: "the reader refused it", missing: "the photo is gone", "out-of-credit": "the photo reader is out of credit", "not-configured": "photo reading isn't set up" };
 const friendly = (err: unknown): string => (err instanceof ReaderError ? FRIENDLY[err.kind] || "the reader failed" : "something went wrong reading it");
 
-/** Reads one claimed photo (the first pass) and stores the result; a transient failure goes back on the queue once. */
-export async function readOne(row: PhotoReadRow) {
-  const trace = startTrace({ name: `photo read photo-${row.n}`, sessionId: row.conversation_id, userId: row.user_id, tags: ["editor", "photos"], version: PHOTO_READER_PROMPT_VERSION, metadata: { photo: `chat-uploads/${row.path}`, attempt: row.attempts, model: config.chatVisionModel }, input: `photo-${row.n}` });
-  try {
-    const bytes = await downloadUpload(row.path);
-    if (!bytes) throw new ReaderError("The photo is gone", { kind: "missing" });
-    const { read } = await readPhotos([dataUrl(bytes)], { consecutive: false, trace, name: `photo read photo-${row.n}` });
-    await patchRead(row.id, { status: "read", result: read, lease_until: null, read_at: new Date(clock.now()).toISOString(), error: null }, { status: "eq.reading" });
-    trace.finish(read.kind === "recipe" ? read.recipe.title || "(recipe, no title)" : read.kind);
-  } catch (err) {
-    const retry = err instanceof ReaderError ? err.transient && row.attempts < MAX_ATTEMPTS : row.attempts < MAX_ATTEMPTS;
-    if (!(err instanceof ReaderError)) console.error(`Reading photo-${row.n} failed: ${errorMessage(err)}`);
-    else console.warn(`Reading photo-${row.n} failed (${err.kind}${retry ? ", will retry" : ""}): ${err.message}`);
-    await patchRead(row.id, { status: retry ? "queued" : "failed", error: friendly(err), lease_until: null }, { status: "eq.reading" }).catch((e: unknown) => console.error("Storing a failed read failed:", errorMessage(e)));
-    trace.finish(`failed: ${friendly(err)}`);
+const friendlyGrouping = (err: unknown): string =>
+  err instanceof GroupingError ? (err.kind === "out-of-credit" ? "the photo grouping model is out of credit" : err.kind === "timeout" ? "grouping the photos took too long" : "the photo grouping model failed") : "something went wrong grouping it";
+
+/** Runs fn over items with at most `limit` at a time; resolves the results in order (each a value or the error it threw). */
+async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<({ ok: true; value: R } | { ok: false; error: unknown })[]> {
+  const out: ({ ok: true; value: R } | { ok: false; error: unknown })[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        out[i] = { ok: true, value: await fn(items[i]) };
+      } catch (error) {
+        out[i] = { ok: false, error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return out;
+}
+
+/** Back on the queue for one more try (a transient failure, attempts left), else failed with a reason the report can give. */
+async function failLot(rows: PhotoReadRow[], err: unknown, reason: string) {
+  for (const row of rows) {
+    const retry = (err instanceof ReaderError || err instanceof GroupingError ? err.transient : true) && row.attempts < MAX_ATTEMPTS;
+    await patchRead(row.id, { status: retry ? "queued" : "failed", error: reason, lease_until: null }, { status: "eq.reading" }).catch((e: unknown) => console.error("Storing a failed read failed:", errorMessage(e)));
   }
+}
+
+/**
+ * Processes a claimed lot (docs/parallel-photo-reading.md 2.2): the decision model groups the lot's photos, together with the conversation's
+ * recent earlier photos, into recipes; each group with a photo of the lot is read once (all its photos in one call), and every member stores
+ * the group's read. A photo the grouping or its read fails is retried once, then reported as unreadable. Never throws. Exported for tests.
+ */
+export async function processLot(conversationId: string, lot: PhotoReadRow[]) {
+  const lotIds = new Set(lot.map((r) => r.id));
+  const rows = await readsOf(conversationId);
+  const fresh = rows.filter((r) => lotIds.has(r.id) && r.status === "reading");
+  if (!fresh.length) return;
+  const trace = startTrace({ name: "photo lot", sessionId: conversationId, userId: fresh[0].user_id, tags: ["editor", "photos"], version: PHOTO_READER_PROMPT_VERSION, metadata: { model: config.chatVisionModel, grouping: config.chatGroupingModel }, input: `photos ${fresh.map((r) => r.n).join(", ")}` });
+  // earlier photos already read: the latest CONTEXT_PHOTOS of them, each with its whole group
+  const earlier = rows.filter((r) => !lotIds.has(r.id) && r.status === "read" && r.result);
+  const recent = new Set(earlier.slice(-CONTEXT_PHOTOS).map((r) => r.n));
+  const keep = new Set<number>();
+  for (const r of earlier) if (recent.has(r.n)) for (const m of r.group_id ? r.group_id.split("+").map(Number) : [r.n]) keep.add(m);
+  let context = earlier.filter((r) => keep.has(r.n));
+  // the photos themselves
+  const bytes = new Map<number, Buffer>();
+  const gone: PhotoReadRow[] = [];
+  try {
+    await Promise.all(
+      [...context, ...fresh].map(async (r) => {
+        const b = await downloadUpload(r.path);
+        if (b) bytes.set(r.n, b);
+        else if (lotIds.has(r.id)) gone.push(r);
+      })
+    );
+  } catch (err) {
+    console.warn(`Downloading photos failed: ${errorMessage(err)}`);
+    await failLot(fresh, err, "something went wrong reading it");
+    trace.finish("failed: download");
+    return;
+  }
+  for (const r of gone) await patchRead(r.id, { status: "failed", error: FRIENDLY.missing, lease_until: null }, { status: "eq.reading" });
+  context = context.filter((r) => bytes.has(r.n));
+  // a context group missing a photo can't be re-read whole: leave such groups out
+  context = context.filter((r) => (r.group_id ? r.group_id.split("+").map(Number) : [r.n]).every((m) => bytes.has(m)));
+  const live = fresh.filter((r) => bytes.has(r.n));
+  if (!live.length) return trace.finish("failed: photos gone");
+  const all = [...context, ...live].sort((x, y) => x.n - y.n);
+  const freshNs = new Set(live.map((r) => r.n));
+
+  // 1. group: one decision call, a question for every pair with a photo of the lot in it
+  const positions: [number, number][] = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (freshNs.has(all[i].n) || freshNs.has(all[j].n)) positions.push([i + 1, j + 1]);
+  const same = new Map<number, Record<string, number>>(all.map((r) => [r.n, { ...(freshNs.has(r.n) ? {} : r.same || {}) }]));
+  try {
+    const images = await Promise.all(all.map((r) => groupingImage(bytes.get(r.n)!))); // every photo in `all` has its bytes
+    const probs = await askSame(images, positions, { trace });
+    for (const [i, j] of positions) same.get(all[j - 1].n)![String(all[i - 1].n)] = probs.get(`${i}_${j}`)!; // askSame answers every pair or throws
+  } catch (err) {
+    console.warn(`Grouping photos ${[...freshNs].join(", ")} failed (${err instanceof GroupingError ? err.kind : "error"}): ${errorMessage(err)}`);
+    await failLot(live, err, friendlyGrouping(err));
+    return trace.finish(`failed: ${friendlyGrouping(err)}`);
+  }
+  const { groups, pairs } = groupPhotos(all.map((r) => ({ n: r.n, fresh: freshNs.has(r.n), group_id: r.group_id, same: same.get(r.n) ?? null, joined_to: r.joined_to, split_from: r.split_from, split_from_prev: r.split_from_prev })));
+  trace.event({ name: "photo-groups", metadata: { groups: groups.map((g) => g.id), pairs } });
+
+  // 2. read each group that has a photo of the lot: once, all its photos in one call
+  const changed = groups.filter((g) => g.members.some((n) => freshNs.has(n)));
+  const byN = new Map(all.map((r) => [r.n, r]));
+  const results = await pool(changed, config.chatVisionConcurrency, (g) =>
+    readPhotos(g.members.map((n) => dataUrl(bytes.get(n)!)), { consecutive: g.members.length > 1, trace, name: `photo read ${g.id}` }) // members are photos of `all`
+  );
+  const now = new Date(clock.now()).toISOString();
+  const done = new Set<number>();
+  for (const [gi, g] of changed.entries()) {
+    const out = results[gi];
+    if (!out.ok) {
+      const err = out.error;
+      if (!(err instanceof ReaderError)) console.error(`Reading photos ${g.id} failed: ${errorMessage(err)}`);
+      else console.warn(`Reading photos ${g.id} failed (${err.kind}): ${err.message}`);
+      await failLot(g.members.flatMap((n) => (freshNs.has(n) ? (byN.get(n) ?? []) : [])), err, friendly(err));
+      continue;
+    }
+    for (const n of g.members) {
+      const r = byN.get(n);
+      if (!r) continue;
+      done.add(n);
+      const patch: Partial<PhotoReadRow> = { result: out.value.read, group_id: g.id, recipe: null, same: same.get(n) ?? null };
+      if (freshNs.has(n)) await patchRead(r.id, { ...patch, status: "read", lease_until: null, read_at: now, error: null }, { status: "eq.reading" });
+      else await patchRead(r.id, patch); // an earlier recipe a new photo carries on: read again with it (the report says so)
+    }
+  }
+  // earlier photos whose answers changed but whose group didn't (a fresh photo before them in picked order, after a correction)
+  for (const r of context) if (!done.has(r.n) && JSON.stringify(same.get(r.n) || {}) !== JSON.stringify(r.same || {})) await patchRead(r.id, { same: same.get(r.n) ?? null });
+  trace.finish(changed.map((g, i) => `${photoLabel(g.members)}: ${results[i].ok ? "read" : "failed"}`).join("; "));
 }
 
 // --- the report ---------------------------------------------------------------------------------------------------------------------
@@ -228,37 +347,9 @@ export async function dryRunCheck(fields: ReadFields, caller: Caller): Promise<D
 
 const hasRead = (r: PhotoReadRow | undefined): r is PhotoReadRow & { result: PhotoRead } => !!r?.result;
 
-/** The recipe a group of photos makes: the first pass for one photo; the second pass (all photos in one call) for a joined group. */
-async function groupRead(group: PhotoGroup, byN: Map<number, PhotoReadRow>, trace: Trace): Promise<GroupRead> {
-  const rows = group.members.map((n) => byN.get(n)).filter(hasRead); // a group is made of photos that were read: they all have a result
-  if (rows.length === 1) return { read: rows[0].result, pass: 1 };
-  const first = rows[0];
-  if (first.group_id === group.id && first.recipe) return { read: first.recipe, pass: 2, cached: true };
-  try {
-    const urls: string[] = [];
-    for (const r of rows) {
-      const bytes = await downloadUpload(r.path);
-      if (!bytes) throw new ReaderError("The photo is gone", { kind: "missing" });
-      urls.push(dataUrl(bytes));
-    }
-    const { read } = await readPhotos(urls, { consecutive: true, trace, name: `photo read ${group.id}` });
-    return { read, pass: 2, fresh: true };
-  } catch (err) {
-    // the second pass failed: glue the first-pass reads together (title from the first, lists in order)
-    console.warn(`Second pass for photos ${group.id} failed (${err instanceof ReaderError ? err.kind : errorMessage(err)}): joining the first reads`);
-    const merged = structuredClone(rows[0].result);
-    for (const r of rows.slice(1)) {
-      merged.recipe.ingredients.push(...r.result.recipe.ingredients.filter((i) => !merged.recipe.ingredients.some((x) => x.name.toLowerCase() === i.name.toLowerCase())));
-      merged.recipe.instructions.push(...r.result.recipe.instructions.filter((s) => !merged.recipe.instructions.includes(s)));
-      merged.recipe.title ||= r.result.recipe.title;
-    }
-    return { read: merged, pass: 1, glued: true };
-  }
-}
-
 /**
- * Builds and stores the report for the claimed photos (`lot`): groups (with their neighbours already reported), second pass, checks, the note.
- * Then sets reported_at and starts the follow-up turn. Exported for tests.
+ * Builds and stores the report for the claimed photos (`lot`, read already): each group with a photo of the lot (and the earlier photos it
+ * carries on), the checks, the pairs to ask about, the note. Then sets reported_at and starts the follow-up turn. Exported for tests.
  */
 export async function report(conversationId: string, lot: PhotoReadRow[], { origin }: OriginOption = {}) {
   const rows = await readsOf(conversationId);
@@ -273,33 +364,41 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
   const caller = convo && editor ? makeCaller({ role: "editor", email, userId: convo.user_id, ip: "server" }) : null;
   const trace = startTrace({ name: "photo report", sessionId: conversationId, userId: owner, tags: ["editor", "photos"], version: PHOTO_READER_PROMPT_VERSION, input: `photos ${lot.map((r) => r.n).join(", ")}` });
 
-  const { groups, pairs } = groupPhotos(rows);
+  // the groups as they were read; only those with a photo of this lot are reported (the rest is unchanged and reported already)
+  const live = rows.filter(hasRead).filter((r) => r.status === "read");
+  const groupMap = new Map<string, number[]>();
+  for (const r of live) {
+    const id = r.group_id || String(r.n);
+    groupMap.set(id, [...(groupMap.get(id) ?? []), r.n]);
+  }
+  const groups: PhotoGroup[] = [...groupMap.entries()].map(([id, members]) => ({ id, members: members.sort((x, y) => x - y) })).sort((x, y) => x.members[0] - y.members[0]);
+  const groupLabel = (n: number) => photoLabel(groups.find((g) => g.members.includes(n))?.members ?? [n]);
+  const asks = pairsToAsk(live.map((r) => ({ n: r.n, group_id: r.group_id, same: r.same, joined_to: r.joined_to, split_from: r.split_from, split_from_prev: r.split_from_prev, isNew: isNew(r.n) })));
+  const pairs: PhotoPair[] = [];
+  for (const r of live) {
+    for (const [an, p] of Object.entries(r.same || {})) {
+      const a = Number(an);
+      if (!byN.has(a) || !(isNew(a) || isNew(r.n))) continue;
+      const together = groupLabel(a) === groupLabel(r.n);
+      pairs.push({ a, b: r.n, p, decision: together ? (p < ASK_FROM ? "conflict" : "joined") : p >= ASK_FROM ? "unsure" : "separate" });
+    }
+  }
   const [tray, book] = await Promise.all([trayRecipes(), bookRecipes()]);
   const lines: string[] = [];
-  const meta: ReportMeta = { pairs: pairs.map(({ a, b, overlap, signals, decision }) => ({ a, b, overlap, signals, decision })), duplicates: [], groups: [] };
+  const meta: ReportMeta = { pairs, duplicates: [], groups: [] };
   const counts = { ok: 0, check: 0 };
-  const why = { duplicate: 0, unsure: 0, unreadable: 0, incomplete: 0 };
+  const why = { duplicate: 0, unsure: 0, unreadable: 0, incomplete: 0, mixed: 0 };
   const dupTitles: string[] = [];
   const newNs = lot.map((r) => r.n).sort((a, b) => a - b);
   lines.push(`new since last time: ${newNs.length === 1 ? `photo-${newNs[0]}` : `photo-${newNs[0]} to photo-${newNs[newNs.length - 1]}`}${newNs.length > 1 && newNs[newNs.length - 1] - newNs[0] + 1 !== newNs.length ? ` (${newNs.map((n) => `photo-${n}`).join(", ")})` : ""}`);
   const seenThisLot: { label: string; title: string; ingredients: string[] }[] = [];
-  const updates: [string, Partial<PhotoReadRow>][] = []; // [id, patch]
-  const changed = groups.filter((g) => g.members.some(isNew) || !g.members.every((n) => byN.get(n)?.group_id === g.id)); // the rest is unchanged and already reported
-  const groupReads = await Promise.all(changed.map((g) => groupRead(g, byN, trace))); // second passes side by side
-  for (const [gi, g] of changed.entries()) {
+  const changed = groups.filter((g) => g.members.some(isNew));
+  for (const g of changed) {
     const members = g.members;
     const label = photoLabel(members);
-    const { read, pass, fresh, glued } = groupReads[gi];
-    for (const n of members) {
-      const r = byN.get(n);
-      if (!r) continue; // a group is made of this conversation's photos
-      const patch: Partial<PhotoReadRow> = { group_id: g.id };
-      // a joined group's recipe is kept on its first photo, whether the second pass read it or it was pieced together (from_photo stages from it)
-      if (n === members[0] && members.length > 1 && (fresh || glued)) patch.recipe = read;
-      if (r.group_id !== g.id || patch.recipe) updates.push([r.id, patch]);
-    }
+    const read = byN.get(members[0])?.result as PhotoRead; // every member of a group is a read row
     const carries = members.length > 1 && members.some((n) => !isNew(n)) ? ` (${members.filter(isNew).map((n) => `photo-${n}`).join(", ")} carries on ${members.filter((n) => !isNew(n)).map((n) => `photo-${n}`).join(", ")})` : "";
-    const together = members.length > 1 ? `: read together${glued ? " (pieced together from the separate reads)" : ""}` : "";
+    const together = members.length > 1 ? ": read together" : "";
     const stagedIds = [...new Set(members.map((n) => byN.get(n)?.tray_item_id).filter((id): id is string => !!id))];
     if (read.kind === "dish") {
       lines.push(`${label}: a photo of a dish, not a recipe${read.dish_description ? ` (${quote(read.dish_description, 120)})` : ""}. You can't see it, so don't guess which recipe it belongs to and don't offer that as a chip; mention it once, and use it as a recipe's photo (photo_from_attachment: ${members[0]}) only when the user names the recipe.`);
@@ -314,7 +413,8 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     const { fields, estimated, missing } = fieldsFromRead(read);
     const bits = [`${quote(fields.title || "(no title)")}`, `serves ${fields.serves}${estimated.includes("serves") ? " (estimated)" : ""}`, `${fields.calories} kcal${estimated.includes("calories") ? " (estimated)" : ""}`, `${fields.total_mins} min${estimated.includes("total_mins") ? " (estimated)" : ""}`];
     let status = "ok";
-    if (missing.length) status = `incomplete: no ${missing.join(", no ")}`;
+    if (read.mixed_recipes) status = "may mix two recipes: ask the user which of these photos belong together (then join or split)";
+    else if (missing.length) status = `incomplete: no ${missing.join(", no ")}`;
     else if (caller) {
       const check = await dryRunCheck(fields, caller);
       if (typeof check !== "string" && check.error) status = `problem: ${check.error}`;
@@ -335,20 +435,24 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
         dupTitles.push(fields.title || label);
       }
       else if (status.startsWith("incomplete")) why.incomplete++;
+      else if (status.startsWith("may mix")) why.mixed++;
       else why.unreadable++;
     }
     seenThisLot.push({ label, title: fields.title, ingredients: ingNames(fields) });
-    meta.groups.push({ photos: label, pass, status, estimated });
+    meta.groups.push({ photos: label, status, estimated });
   }
   for (const r of lot.filter((x) => x.status === "failed")) {
     lines.push(`photo-${r.n}: couldn't be read (${r.error || "the reader failed"}). Ask the user for a clearer photo or the text.`);
     counts.check++;
     why.unreadable++;
   }
-  const unsure = pairs.filter((p) => p.decision === "unsure" && (isNew(p.a) || isNew(p.b)));
-  lines.push(`unsure: ${unsure.length ? unsure.map((p) => `photo-${p.a} and photo-${p.b} may be one recipe (${p.why})`).join("; ") : "none"}`);
-  counts.check += unsure.length;
-  why.unsure += unsure.length;
+  const unsure = asks.filter((x) => x.kind === "unsure");
+  const conflicts = asks.filter((x) => x.kind === "conflict");
+  const readOf = (n: number) => byN.get(n)?.result;
+  lines.push(`unsure: ${unsure.length ? unsure.map((x) => `photo-${x.a} and photo-${x.b} may be one recipe (${lacks(readOf(x.a), groupLabel(x.a))}; ${lacks(readOf(x.b), groupLabel(x.b))})`).join("; ") : "none"}`);
+  if (conflicts.length) lines.push(`check: ${conflicts.map((x) => `photo-${x.a} and photo-${x.b} were read as one recipe (${groupLabel(x.a)}) but may be different recipes`).join("; ")}`);
+  counts.check += unsure.length + conflicts.length;
+  why.unsure += unsure.length + conflicts.length;
   const earlier = rows.filter((r) => r.reported_at && !newIds.has(r.id) && r.status !== "skipped");
   if (earlier.length) {
     const staged = earlier.filter((r) => r.tray_item_id).length;
@@ -356,7 +460,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     lines.push(`earlier: ${earlier.length} photo${earlier.length === 1 ? "" : "s"} (photo-${earlier[0].n} to photo-${earlier[earlier.length - 1].n}), ${staged} staged${failed.length ? `, unreadable: ${failed.join(", ")}` : ""}`);
   }
   lines.push(
-    "What to do now: stage every recipe marked ok straight away with stage_create_recipe({ from_photo: \"photo-N\" }) (one call each; pass only fields the user changed). Don't stage likely duplicates: say who already added them (stage with keep_both: true only if the user says to add theirs anyway). Ask about the unsure pairs and the unreadable or incomplete photos with ask_user (\"Same recipe\" / \"Two recipes\" for a pair). Then one short line on what was added."
+    "What to do now: stage every recipe marked ok straight away with stage_create_recipe({ from_photo: \"photo-N\" }) (one call each; pass only fields the user changed). Don't stage likely duplicates: say who already added them (stage with keep_both: true only if the user says to add theirs anyway). Ask about the unsure pairs, the ones to check and the unreadable, incomplete or mixed photos with ask_user (\"Same recipe\" / \"Two recipes\" for a pair: then read_recipe_photos with join or split). Then one short line on what was added."
   );
   const recipes = meta.groups.length;
   // the panel's status line says what "to check" is, in plain words
@@ -365,14 +469,13 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     why.duplicate && `${dupTitles.slice(0, 2).join(", ")}${dupTitles.length > 2 ? ` and ${dupTitles.length - 2} more` : ""} already added`,
     why.unsure && plural(why.unsure, "pair that may be one recipe", "pairs that may be one recipe"),
     why.incomplete && plural(why.incomplete, "incomplete", "incomplete"),
+    why.mixed && plural(why.mixed, "may mix two recipes", "may mix two recipes"),
     why.unreadable && plural(why.unreadable, "unreadable", "unreadable"),
   ].filter(Boolean);
-  const again = lot.every((r) => r.group_id || r.status === "failed") && lot.some((r) => r.group_id); // only photos reported before: a correction
-  const summary = `${again ? "Photos read again" : "Photos read"}: ${plural(recipes, "recipe", "recipes")}${checks.length ? ` · ${checks.join(" · ")}` : ""}`;
+  const summary = `Photos read: ${plural(recipes, "recipe", "recipes")}${checks.length ? ` · ${checks.join(" · ")}` : ""}`;
   const content = `photos read.\n${lines.join("\n")}`;
 
   const eventId = await appendEvent(conversationId, { content, summary, kind: "photos" });
-  for (const [id, patch] of updates) await patchRead(id, patch).catch((e: unknown) => console.error("Storing a group failed:", errorMessage(e)));
   // only rows still holding this report's lease: a correction made meanwhile cleared it, and that photo comes back in the next report
   await rest("photo_reads", { method: "PATCH", query: q({ id: `in.(${[...newIds].join(",")})`, report_lease_until: "not.is.null" }), body: { reported_at: new Date(clock.now()).toISOString(), report_lease_until: null } });
   trace.event({ name: "photo-report", metadata: meta });
@@ -385,15 +488,16 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
 // --- corrections: join, split, skip -------------------------------------------------------------------------------------------------
 
 /**
- * The user's corrections ("3 and 4 are one recipe", "2 and 3 are different", "skip photo 4"): stored on the rows, the affected photos are
- * reported again (and joined groups read again together). Returns lines for the model.
+ * The user's corrections ("3 and 4 are one recipe", "2 and 5 are different", "skip photo 4"): stored on the rows, and the photos of every group
+ * they touch go back on the queue, so they are grouped (the user's word wins) and read again, and come back in the next report. Returns lines
+ * for the model.
  */
 export async function applyCorrections(conversationId: string, { join = [], split = [], skip = [] }: Corrections, { caller, origin }: OriginOption & { caller?: Caller | null } = {}) {
   const rows = await readsOf(conversationId);
   const byN = new Map<number, PhotoReadRow>(rows.map((r) => [r.n, r]));
   const lines: string[] = [];
   const touched = new Map<string, Partial<PhotoReadRow>>(); // id -> patch
-  const touch = (r: PhotoReadRow, patch: Partial<PhotoReadRow> = {}) => touched.set(r.id, { ...(touched.get(r.id) || {}), reported_at: null, report_lease_until: null, ...patch });
+  const touch = (r: PhotoReadRow, patch: Partial<PhotoReadRow> = {}) => touched.set(r.id, { ...(touched.get(r.id) || {}), ...patch });
   const groupOf = (r: PhotoReadRow): number[] => (r.group_id ? r.group_id.split("+").map(Number) : [r.n]);
   const regrouped = new Set<PhotoReadRow>(); // rows whose grouping the user changed: their old cards no longer match what they are
   for (const g of join) {
@@ -404,7 +508,7 @@ export async function applyCorrections(conversationId: string, { join = [], spli
       continue;
     }
     const joined = ns.flatMap((n) => byN.get(n) ?? []); // none is missing here
-    joined.forEach((r, i) => touch(r, i ? { joined_to: ns[i - 1], split_from_prev: false } : {}));
+    joined.forEach((r, i) => touch(r, i ? { joined_to: ns[i - 1], split_from_prev: false, split_from: (touched.get(r.id)?.split_from ?? r.split_from ?? []).filter((m) => !ns.includes(m)) } : {}));
     for (const r of joined) {
       for (const m of groupOf(r)) {
         const x = byN.get(m);
@@ -429,13 +533,15 @@ export async function applyCorrections(conversationId: string, { join = [], spli
       const r = byN.get(n);
       if (r) touch(r);
     }
-    touch(rb, { ...(rb.joined_to === a ? { joined_to: null } : {}), ...(b === a + 1 ? { split_from_prev: true } : {}) });
+    const splitFrom = touched.get(rb.id)?.split_from ?? rb.split_from ?? [];
+    touch(rb, { ...(rb.joined_to === a ? { joined_to: null } : {}), split_from: [...new Set([...splitFrom, a])] });
     for (const n of [...groupOf(ra), ...groupOf(rb)]) {
       const r = byN.get(n);
       if (r) regrouped.add(r);
     }
     lines.push(`photo-${a} and photo-${b} are now separate recipes.`);
   }
+  for (const r of regrouped) touch(r); // every photo of a group the user changed is grouped and read again
   const { dropItem, loadTray } = await import("./tray.ts");
   const trayIds = new Set(((await loadTray().catch(() => null))?.items || []).map((i) => i.id));
   // A join or split makes the cards staged from those photos wrong (two halves of one recipe, or one card for two): they come out of the tray now,
@@ -452,12 +558,12 @@ export async function applyCorrections(conversationId: string, { join = [], spli
       lines.push(`There is no photo-${n} in this chat.`);
       continue;
     }
-    // only photos read together with it come back into a report (its neighbours can't be joined across it anyway)
+    // the photos read together with it are grouped and read again without it
     for (const m of groupOf(r)) {
       const neighbour = byN.get(m);
       if (neighbour && m !== n) touch(neighbour);
     }
-    touch(r, { status: "skipped", lease_until: null, group_id: null });
+    touch(r, { status: "skipped", lease_until: null, group_id: null, reported_at: null });
     let dropped = "";
     if (r.tray_item_id && trayIds.has(r.tray_item_id) && caller) {
       await dropItem(r.tray_item_id, caller).catch(() => null);
@@ -467,10 +573,10 @@ export async function applyCorrections(conversationId: string, { join = [], spli
   }
   for (const [id, patch] of touched) {
     const r = rows.find((x) => x.id === id);
-    // a skipped photo isn't reported; a read photo comes back into the next report; a queued one stays queued
-    const p = { ...patch };
-    if (r?.status === "skipped" && p.status !== "skipped") delete p.reported_at;
-    await patchRead(id, p);
+    // a read (or failed) photo goes back on the queue, to be grouped and read again; a queued or reading one keeps its status (it is being
+    // grouped already: the corrections count from its next lot); a skipped one stays skipped
+    const requeue = patch.status !== "skipped" && (r?.status === "read" || r?.status === "failed");
+    await patchRead(id, { ...patch, ...(requeue ? { status: "queued", attempts: 0, lease_until: null, error: null, reported_at: null, report_lease_until: null } : {}) });
   }
   if (touched.size) startDrainer(conversationId, { origin });
   return lines;

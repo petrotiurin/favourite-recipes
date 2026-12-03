@@ -517,7 +517,8 @@ async function photoRecipe(id: string, ctx: ToolContext): Promise<PhotoRecipe> {
     const actual = members[0].group_id;
     throw new UserError(actual && actual !== ns.join("+") ? `photo-${ns[0]} is read as part of "photo-${actual}": use that id. To read photos together or apart differently, call read_recipe_photos with join or split first.` : `${label} were read as separate recipes. If they are one recipe, call read_recipe_photos({ join: [[${ns.join(", ")}]] }) first.`);
   }
-  const read = ns.length > 1 ? members[0].recipe : members[0].result;
+  // every member holds its group's read; rows from before grouping came first kept a joined group's read in `recipe`
+  const read = ns.length > 1 ? (members[0].recipe ?? members[0].result) : members[0].result;
   if (!read) throw new UserError(`${label} hasn't been read together yet: wait for the site's note.`);
   if (read.kind === "dish") throw new UserError(`${label} is a photo of a dish, not a recipe. It can be a recipe's photo (photo_from_attachment) if the user asks.`);
   if (read.kind !== "recipe") throw new UserError(`${label} isn't a recipe.`);
@@ -766,7 +767,7 @@ export const TOOLS: ToolDef[] = [
     title: "Read the user's photos",
     description:
       "Send the photos the user attached to their latest message to the photo reader (a separate model reads them in the background; you never see the photos). It returns at once: tell the user the photos are being read and end your turn. The result arrives later as a note from the site (\"photos read\"), with an id per recipe to stage with stage_create_recipe({ from_photo }). " +
-      "Also takes the user's corrections: join ([[3, 4]]: these photos are one recipe, read them again together), split ([[2, 3]]: these are different recipes), skip ([4]: leave this photo out). Photo numbers are the ones on the photos in the chat.",
+      "Also takes the user's corrections: join ([[3, 4]]: these photos are one recipe, read them again together), split ([[2, 5]]: these are different recipes, neighbours or not), skip ([4]: leave this photo out). Photo numbers are the ones on the photos in the chat.",
     inputSchema: {
       join: z.array(z.array(photoNums).min(2).max(8)).max(6).optional().describe('Groups of photos that are one recipe, e.g. [[3, 4]]'),
       split: z.union([z.array(photoNums).length(2), z.array(z.array(photoNums).length(2)).max(6)]).optional().describe('Pairs of photos that are different recipes, e.g. [[2, 3]]'),

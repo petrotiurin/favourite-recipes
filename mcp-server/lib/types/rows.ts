@@ -148,13 +148,20 @@ export interface PhotoReadRow {
   status: PhotoReadStatus;
   attempts: number;
   lease_until: string | null;
-  /** What the photo reader made of it (lib/photo-reader.ts): `kind` says what is in the photo. */
+  /** What the photo reader made of the photos of its group, read together (lib/photo-reader.ts): `kind` says what is in them. Every member of
+   *  a group holds the same read. */
   result: PhotoRead | null;
-  /** The photos read together as one recipe, e.g. "3+4". */
+  /** The photos read together as one recipe, e.g. "3+4" or "1+3+7" (not always neighbours). */
   group_id: string | null;
-  /** The recipe a joined group makes, read again from all its photos together (kept on the group's first photo). */
+  /** No longer written (the old second pass kept a joined group's read here); rows made before grouping came first may have it. */
   recipe: PhotoRead | null;
+  /** The decision model's answers for the pairs where this photo is the later one: { "<earlier n>": probability they are one recipe }. */
+  same: Record<string, number> | null;
+  /** The user said this photo carries on photo n (a correction). */
   joined_to: number | null;
+  /** The user said this photo is NOT the same recipe as these earlier photos (a correction). */
+  split_from: number[];
+  /** No longer written (neighbours-only splits); rows made before split_from may have it. */
   split_from_prev: boolean;
   /** The tray item it was staged as. */
   tray_item_id: string | null;

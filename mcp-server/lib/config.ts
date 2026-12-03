@@ -50,7 +50,11 @@ export const config = {
   // Thinking for the photo reader: "off" (default: reading a screenshot is transcription, and a thinking model can spend its whole budget
   // thinking and never answer), "low" | "medium" | "high", or "model" to leave it to the model's own default.
   chatVisionReasoning: (process.env.CHAT_VISION_REASONING || "off").toLowerCase(),
-  chatVisionConcurrency: Number(process.env.CHAT_VISION_CONCURRENCY) || 8, // reads at the same time, across the household
+  chatVisionConcurrency: Number(process.env.CHAT_VISION_CONCURRENCY) || 8, // reads at the same time, per drainer
+  // Grouping the photos before they are read (docs/parallel-photo-reading.md 2.2): a decision model on OpenRouter's decisions endpoint is asked,
+  // for every pair, whether two photos are one recipe. Same key as the reader. If it fails, the photos fail with a clear error (no fallback).
+  chatGroupingModel: process.env.CHAT_GROUPING_MODEL || "typesafe/jev-1.14",
+  chatGroupingTimeoutMs: Number(process.env.CHAT_GROUPING_TIMEOUT_MS) || 30_000,
   chatVisionLeaseMs: Number(process.env.CHAT_VISION_LEASE_MS) || 90_000,
   chatVisionSettleMs: /^\d+$/.test(process.env.CHAT_VISION_SETTLE_MS || "") ? Number(process.env.CHAT_VISION_SETTLE_MS) : 10_000, // 0 is allowed (tests)
   // Authenticates the server's own internal routes (/chat/internal/continue, /chat/internal/drain). Without it those routes refuse

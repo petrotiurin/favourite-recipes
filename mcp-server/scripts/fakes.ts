@@ -319,8 +319,7 @@ export function fakeRead(title: any, over: any = {}) {
   const words = title.toLowerCase().split(" ");
   const main = words[words.length - 1];
   const read = {
-    kind: "recipe", has_title: true, has_ingredients: true, has_method: true, first_step: 1, last_step: 3, cut_off_at_bottom: false, starts_mid_recipe: false,
-    ingredient_names: [main, "onion", "olive oil"], step_ingredients: [main, "onion", "olive oil"], top_lines: [title], bottom_lines: [`Serve the ${title.toLowerCase()} hot.`],
+    kind: "recipe", has_title: true, has_ingredients: true, has_method: true, mixed_recipes: false,
     recipe: {
       title, course: ["Dinner"], tags: [] as any[], total_mins: 30, total_mins_estimated: false, serves: 4, serves_estimated: false, calories: 450, calories_estimated: true,
       ingredients: [{ amount: 400, amount_max: null, unit: "g", name: main, note: "", optional: false }, { amount: 1, amount_max: null, unit: null, name: "onion", note: "chopped", optional: false }, { amount: 1, amount_max: null, unit: "tbsp", name: "olive oil", note: "", optional: false }],
@@ -376,14 +375,33 @@ const userText = (m: any) => contentText(m).replace(/\n\n\[Note from the site[\s
 export function createMockOpenRouter({ delayMs = 12, readDelayMs = 0 }: any = {}) {
   const requests: any[] = [];
   const readerRequests: any[] = [];
+  const decisionRequests: any[] = [];
   // The photo reader: `mock.readerFor({ colours, consecutive })` may return a reader answer, { status, body } for an HTTP error, or { throws } to
   // fail the connection; by default every photo is a whole recipe picked by its colour.
-  const mock: any = { requests, readerRequests, readerFor: null, fetch };
+  // The grouping model (OpenRouter's decisions endpoint): `mock.sameFor({ a, b })` (a and b are the two photos' colours) may return the
+  // probability that they are one recipe, or `mock.decisionsFail` = { status, body } / { throws }; by default photos of the same colour are one
+  // recipe (0.95) and any others are not (0.03).
+  const mock: any = { requests, readerRequests, decisionRequests, readerFor: null, sameFor: null, decisionsFail: null, fetch };
+  async function decisions(body: any) {
+    decisionRequests.push(body);
+    const fail = mock.decisionsFail;
+    if (fail?.throws) throw new TypeError(fail.throws);
+    if (fail?.status) return new Response(fail.body || "error", { status: fail.status });
+    const colours = await Promise.all((body.state || []).filter((p: any) => p.type === "image_url").map((p: any) => colourOf(p.image_url.url)));
+    const answers: any = {};
+    for (const k of Object.keys(body.questions || {})) {
+      const [i, j] = k.slice(1).split("_").map(Number);
+      const given = mock.sameFor ? await mock.sameFor({ a: colours[i - 1], b: colours[j - 1], i, j }) : null;
+      const same = typeof given === "number" ? given : colours[i - 1] === colours[j - 1] ? 0.95 : 0.03;
+      answers[k] = { type: "choice", choice: same >= 0.5 ? "same" : "different", probabilities: { same, different: Math.round((1 - same) * 1000) / 1000 }, confidence: Math.abs(2 * same - 1) };
+    }
+    return Response.json({ model: `${body.model}-fake`, answers, usage: { input_tokens: 1000 * colours.length, output_tokens: 20, cost: 0.0001 } });
+  }
   async function reader(body: any, init: any) {
     readerRequests.push({ ...body, auth: init.headers.Authorization });
     const urls = body.messages.flatMap((m: any) => (Array.isArray(m.content) ? m.content.filter((p: any) => p.type === "image_url").map((p: any) => p.image_url.url) : []));
     const colours = await Promise.all(urls.map(colourOf));
-    const consecutive = /consecutive screenshots/.test(JSON.stringify(body.messages[1]?.content?.[0] || ""));
+    const consecutive = /screenshots of ONE recipe/.test(JSON.stringify(body.messages[1]?.content?.[0] || ""));
     if (readDelayMs) await new Promise((r) => setTimeout(r, readDelayMs));
     let out = mock.readerFor ? await mock.readerFor({ colours, consecutive, body }) : null;
     if (out?.throws) throw new TypeError(out.throws);
@@ -399,6 +417,7 @@ export function createMockOpenRouter({ delayMs = 12, readDelayMs = 0 }: any = {}
   }
   async function fetch(url: any, init: any) {
     const body = JSON.parse(init.body);
+    if (String(url).endsWith("/alpha/decisions")) return decisions(body);
     if (body.response_format?.json_schema?.name === "recipe_read" || body.tools?.some((t: any) => t.function?.name === "recipe_read")) return reader(body, init);
     requests.push({ ...body, auth: init.headers.Authorization, url: String(url) });
     // the loop may add a "you already told the user" note to the last tool result; the mock reads results without it
@@ -607,7 +626,7 @@ export function createFakeSupabase({ url = "http://supabase.fake", anonKey = "de
   const COLUMNS: Record<string, any> = {
     conversations: () => ({ id: UUID_V4(), title: null, created_at: new Date(now()).toISOString(), updated_at: new Date(now()).toISOString(), archived: false, turn_lock_until: null, turn_lock_id: null, last_reply_at: null }),
     messages: () => ({ id: UUID_V4(), seq: ++seq, turn_id: null, trace_id: null, feedback: null, created_at: new Date(now()).toISOString(), handled_at: null }),
-    photo_reads: () => ({ id: UUID_V4(), name: null, status: "queued", attempts: 0, lease_until: null, result: null, group_id: null, recipe: null, joined_to: null, split_from_prev: false, tray_item_id: null, error: null, created_at: new Date(now()).toISOString(), read_at: null, report_lease_until: null, reported_at: null }),
+    photo_reads: () => ({ id: UUID_V4(), name: null, status: "queued", attempts: 0, lease_until: null, result: null, group_id: null, recipe: null, same: null, joined_to: null, split_from: [], split_from_prev: false, tray_item_id: null, error: null, created_at: new Date(now()).toISOString(), read_at: null, report_lease_until: null, reported_at: null }),
     trays: () => ({ id: UUID_V4(), status: "collecting", items: [] as any[], list_hash: null, version: 0, created_at: new Date(now()).toISOString(), expires_at: new Date(now() + 7 * 24 * HOUR * 1000).toISOString(), updated_at: new Date(now()).toISOString(), updated_by: null }),
   };
   function matches(row: any, params: any) {

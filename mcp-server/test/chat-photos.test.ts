@@ -21,7 +21,7 @@ before(async () => {
   globalThis.fetch = async (url: any, init: any) => {
     const s = String(url);
     if (s.startsWith("https://api.github.com/")) return github.fetch(s, init);
-    if (s === "https://openrouter.ai/api/v1/chat/completions") return openrouter.fetch(s, init);
+    if (s === "https://openrouter.ai/api/v1/chat/completions" || s === "https://openrouter.ai/api/alpha/decisions") return openrouter.fetch(s, init);
     if (s === "https://openrouter.ai/api/v1/images") return images.fetch(s, init);
     if (s.startsWith("https://sb.test/")) return supabase.fetch(s, init);
     return realFetch(url, init);
@@ -201,6 +201,7 @@ test("photo validation: not an image, too big, too many, malformed", async () =>
 
 test("an attached photo is re-encoded, stored privately, NEVER sent to the main model (only its number), read by the reader, and shown again on reload", async () => {
   const withExif = await sharp(await jpegOf(3000, 2000)).withMetadata({ exif: { IFD0: { Copyright: "secret-gps-ish" } } }).jpeg().toBuffer();
+  openrouter.sameFor = () => 0.03; // two different recipes
   const { evs, conversation_id } = await say("here is a recipe", { images: [asUrl(withExif), asUrl(photo, "image/png")] });
   assert.equal(chatObjects().length, 2);
   const stored = supabase.objects.get(chatObjects()[0]);
@@ -213,7 +214,8 @@ test("an attached photo is re-encoded, stored privately, NEVER sent to the main 
   const user = openrouter.requests[0].messages.findLast((m: any) => m.role === "user");
   assert.equal(typeof user.content, "string");
   assert.match(user.content, /here is a recipe[\s\S]*attached 2 photos to this message: photo-1 to photo-2/);
-  assert.equal(openrouter.readerRequests.length, 2, "the reader read each photo on its own");
+  assert.equal(openrouter.decisionRequests.length, 1, "one grouping call for both photos");
+  assert.equal(openrouter.readerRequests.length, 2, "two recipes: the reader read each photo on its own");
   assert.ok(evs.some((e) => e.name === "photos" && JSON.stringify(e.data.numbers) === "[1,2]"), "the panel learns the numbers");
   // the stored row keeps paths, not bytes
   const row = supabase.tables.messages.find((m: any) => m.role === "user");

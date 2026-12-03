@@ -1,6 +1,6 @@
 // The photo reader (docs/parallel-photo-reading.md 2.1-2.3, 2.6): a separate vision model reads recipe screenshots into a fixed schema, one
-// call per photo (or per group of consecutive screenshots), with no tools, no conversation and nothing private in its prompt. Everything here
-// apart from readPhotos() is pure: normalising what the model returned, grouping neighbouring photos, turning a read into a create_recipe
+// call per group of photos that lib/photo-grouper.ts decided are one recipe, with no tools, no conversation and nothing private in its prompt. Everything here
+// apart from readPhotos() is pure: normalising what the model returned, turning a read into a create_recipe
 // operation and matching it against the tray and the book.
 import { UNITS } from "../../shared/ingredient-line.ts";
 import { config, COURSES } from "./config.ts";
@@ -13,10 +13,6 @@ import type {
   DuplicateResult,
   FieldsFromRead,
   FindDuplicateOptions,
-  PairDecisionName,
-  PairSignals,
-  PhotoGroup,
-  PhotoPair,
   PhotoRead,
   ReadFields,
   ReadIngredient,
@@ -31,7 +27,6 @@ import type {
   Unit,
 } from "./types/photos.ts";
 import type { Course } from "./types/common.ts";
-import type { PhotoReadRow } from "./types/rows.ts";
 
 export class ReaderError extends Error {
   declare kind: ReaderErrorKind;
@@ -216,14 +211,7 @@ export function normaliseRead(value: unknown): PhotoRead | null {
     has_title: bool(raw.has_title),
     has_ingredients: bool(raw.has_ingredients),
     has_method: bool(raw.has_method),
-    first_step: posInt(raw.first_step, 200),
-    last_step: posInt(raw.last_step, 200),
-    cut_off_at_bottom: bool(raw.cut_off_at_bottom),
-    starts_mid_recipe: bool(raw.starts_mid_recipe),
-    ingredient_names: strList(raw.ingredient_names, 60, 100),
-    step_ingredients: strList(raw.step_ingredients, 60, 100),
-    top_lines: strList(raw.top_lines, 3, 200),
-    bottom_lines: strList(raw.bottom_lines, 3, 200),
+    mixed_recipes: bool(raw.mixed_recipes),
     recipe: {
       title: clean(r.title, 120),
       course: strList(r.course, 5, 20).filter(isCourse),
@@ -243,82 +231,19 @@ export function normaliseRead(value: unknown): PhotoRead | null {
   };
 }
 
-// --- grouping neighbouring photos (2.2) ------------------------------------------------------------------------------------------------
+// --- photo ids ---------------------------------------------------------------------------------------------------------------------
 
 const norm = (s: unknown): string => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const singular = (w: string): string => (w.length > 3 ? w.replace(/(ch|sh|ss|x|z|o)es$/, "$1").replace(/ies$/, "y").replace(/([^s])s$/, "$1") : w);
 const nameSet = (list: readonly unknown[] | null | undefined): Set<string> => new Set((list || []).map((x) => norm(x).split(" ").map(singular).join(" ")).filter(Boolean));
 const shared = (a: Set<string>, b: Set<string>): number => [...a].filter((x) => b.has(x)).length;
 
-/** Text that carries on from one screenshot to the next: a line at the top of B that is also at the bottom of A. */
-function overlaps(a: PhotoRead, b: PhotoRead): boolean {
-  const bottoms = (a.bottom_lines || []).map(norm).filter((l) => l.length >= 12);
-  // the same line on both (a screenshot's last line cut in half still matches when the shorter part is long enough to be telling)
-  const part = (x: string, y: string) => x.length >= 30 && y.includes(x);
-  return (b.top_lines || []).map(norm).filter((l) => l.length >= 12).some((top) => bottoms.some((bot) => bot === top || part(top, bot) || part(bot, top)));
-}
-
-/** The grouping signals for neighbours A (photo n) and B (photo n+1), both read as recipes. */
-export function pairSignals(a: PhotoRead, b: PhotoRead): PairSignals {
-  const signals: string[] = [];
-  if (a.cut_off_at_bottom) signals.push("cut_off");
-  if (b.starts_mid_recipe) signals.push("starts_mid_recipe");
-  if (a.last_step && b.first_step === a.last_step + 1) signals.push("next_step");
-  if (b.has_method && !b.has_ingredients && !b.has_title && shared(nameSet(b.step_ingredients), nameSet(a.ingredient_names)) > 0) signals.push("method_uses_ingredients");
-  return { overlap: overlaps(a, b), signals, newTitle: b.has_title };
-}
-
-/** joined (overlap, or two signs), unsure (one sign), separate. A title on B makes signs alone at most "unsure". */
-export function pairDecision({ overlap, signals, newTitle }: PairSignals): "joined" | "unsure" | "separate" {
-  if (overlap) return "joined";
-  if (newTitle) return signals.length >= 2 ? "unsure" : "separate";
-  return signals.length >= 2 ? "joined" : signals.length === 1 ? "unsure" : "separate";
-}
-
-const lacks = (r: PhotoRead, n: number): string => {
+/** What a read lacks, in words, for an unsure pair's question: "photo-4 has no method". */
+export const lacks = (r: PhotoRead | null | undefined, label: string): string => {
+  if (!r || r.kind !== "recipe") return `${label} is ${r?.kind === "dish" ? "a photo of a dish" : "not a recipe on its own"}`;
   const missing = [!r.has_title && "no title", !r.has_ingredients && "no ingredients", !r.has_method && "no method"].filter(Boolean);
-  return missing.length ? `${n} has ${missing.join(", ")}` : `${n} looks like a whole recipe`;
+  return missing.length ? `${label} has ${missing.join(", ")}` : `${label} looks like a whole recipe`;
 };
-
-/**
- * Groups a conversation's photos (rows: { n, status, result, joined_to, split_from_prev }) into recipes: only photo n and n + 1 are ever
- * joined automatically (and only two read recipes), plus the user's own corrections (joined_to links a photo to an earlier one; split_from_prev
- * keeps it apart from the one before). Returns { groups: [{ id: "3+4", members: [3, 4] }], pairs: [{ a, b, overlap, signals, decision, why }] }.
- */
-export function groupPhotos(rows: GroupableRow[]): { groups: PhotoGroup[]; pairs: PhotoPair[] } {
-  const live = rows.filter((r): r is LiveRow => r.status === "read" && !!r.result).sort((x, y) => x.n - y.n);
-  const byN = new Map<number, LiveRow>(live.map((r) => [r.n, r]));
-  const parent = new Map<number, number>(live.map((r) => [r.n, r.n]));
-  const find = (n: number): number => {
-    const p = parent.get(n);
-    return p === undefined || p === n ? n : find(p);
-  };
-  const union = (a: number, b: number) => parent.set(find(Math.max(a, b)), find(Math.min(a, b)));
-  const pairs: PhotoPair[] = [];
-  for (const b of live) {
-    const a = byN.get(b.n - 1);
-    if (a && a.result.kind === "recipe" && b.result.kind === "recipe" && b.joined_to !== a.n) {
-      const s = pairSignals(a.result, b.result);
-      let decision: PairDecisionName = pairDecision(s);
-      if (b.split_from_prev) decision = "split_by_user";
-      pairs.push({ a: a.n, b: b.n, ...s, decision, why: decision === "unsure" ? `${lacks(a.result, a.n)}, ${lacks(b.result, b.n)}` : "" });
-      if (decision === "joined") union(a.n, b.n);
-    }
-    // the user's word wins, neighbours or not, whatever each photo was read as on its own (a step list can read as "other")
-    if (b.joined_to && byN.has(b.joined_to)) {
-      union(b.joined_to, b.n);
-      pairs.push({ a: b.joined_to, b: b.n, overlap: false, signals: [], newTitle: false, decision: "joined_by_user", why: "" });
-    }
-  }
-  const groups = new Map<number, number[]>();
-  for (const r of live) {
-    const root = find(r.n);
-    const members = groups.get(root) ?? [];
-    members.push(r.n);
-    groups.set(root, members);
-  }
-  return { groups: [...groups.values()].map((members) => ({ id: members.join("+"), members })), pairs };
-}
 
 /** "photo-3+4" (also "3+4", "photo-3+photo-4", "photo 3") -> [3, 4], or null. */
 export function parsePhotoId(id: unknown): number[] | null {
@@ -368,9 +293,6 @@ export function fieldsFromRead(read: PhotoRead | null | undefined): FieldsFromRe
 
 const STOP = new Set(["the", "a", "an", "and", "with", "of", "in", "on", "for", "recipe", "easy", "best", "ever", "quick", "my", "our", "simple", "perfect", "ultimate", "homemade", "style"]);
 const titleWords = (t: unknown): Set<string> => new Set(norm(t).split(" ").filter((w) => w && !STOP.has(w)).map(singular));
-/** The photo_reads columns grouping looks at. */
-type GroupableRow = Pick<PhotoReadRow, "n" | "status" | "result" | "joined_to" | "split_from_prev">;
-type LiveRow = GroupableRow & { result: PhotoRead };
 
 export const TITLE_MATCH = 0.6;
 export const INGREDIENT_MATCH = 0.6;
