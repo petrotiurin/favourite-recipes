@@ -123,8 +123,8 @@ globalThis.fetch = async (input: any, init: any) => {
   const url = String(input instanceof Request ? input.url : input);
   if (new URL(url).hostname === "example.test") return exampleSite(url);
   if (url.startsWith("https://api.github.com/")) return github.fetch(url, init);
-  if (process.env.REAL_MODELS === "1" && url.startsWith("https://openrouter.ai/api/v1/chat/completions")) return realFetch(input, init);
-  if (url.startsWith(process.env.OPENROUTER_BASE_URL || "http://openrouter.fake/") || url.startsWith("https://openrouter.ai/api/v1/chat/completions")) return openrouter.fetch(url, init);
+  if (process.env.REAL_MODELS === "1" && (url.startsWith("https://openrouter.ai/api/v1/chat/completions") || url.startsWith("https://openrouter.ai/api/alpha/decisions"))) return realFetch(input, init);
+  if (url.startsWith("http://openrouter.fake/") || url.startsWith("https://openrouter.ai/api/v1/chat/completions") || url.startsWith("https://openrouter.ai/api/alpha/decisions")) return openrouter.fetch(url, init);
   if (url.startsWith("https://openrouter.ai/api/v1/images")) return images.fetch(url, init);
   if (url.startsWith(process.env.SUPABASE_URL!)) return supabase.fetch(url, init);
   return realFetch(input, init);

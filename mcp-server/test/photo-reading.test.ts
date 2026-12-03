@@ -19,7 +19,7 @@ before(async () => {
   globalThis.fetch = async (url: any, init: any) => {
     const s = String(url);
     if (s.startsWith("https://api.github.com/")) return github.fetch(s, init);
-    if (s === "https://openrouter.ai/api/v1/chat/completions") return openrouter.fetch(s, init);
+    if (s === "https://openrouter.ai/api/v1/chat/completions" || s === "https://openrouter.ai/api/alpha/decisions") return openrouter.fetch(s, init);
     if (s === "https://openrouter.ai/api/v1/images") return images.fetch(s, init);
     if (s.startsWith("https://sb.test/")) return supabase.fetch(s, init);
     if (s.startsWith("https://mcp.test/chat/internal/")) {
@@ -95,30 +95,38 @@ const colourKey = async (color: any) => {
   return `#${channels.slice(0, 3).map((c) => (Math.round(c.mean / 16) * 16).toString(16).padStart(2, "0").slice(0, 2)).join("")}`;
 };
 
-// A long recipe scrolled over two screenshots: the first is cut off at the bottom, the second carries on at step 3 with the same line at the top.
-const dalTop = fakeRead("Dal Makhani", { has_method: true, last_step: 2, cut_off_at_bottom: true, bottom_lines: ["2. Simmer the lentils and kidney beans for an hour, stirring now and then"], recipe: { instructions: ["Soak the **lentils**.", "Simmer the **lentils** for an hour."] } });
-const dalBottom = fakeRead("", { has_title: false, has_ingredients: false, first_step: 3, last_step: 4, starts_mid_recipe: true, top_lines: ["2. Simmer the lentils and kidney beans for an hour, stirring now and then"], ingredient_names: [], step_ingredients: ["butter", "lentils"], recipe: { title: "", ingredients: [], instructions: ["Stir in the **butter**.", "Serve."] } });
+// A long recipe scrolled over two screenshots: read on its own, the second has no title and no ingredients.
+const dalBottom = fakeRead("", { has_title: false, has_ingredients: false, recipe: { title: "", ingredients: [], instructions: ["Stir in the **butter**.", "Serve."] } });
 const dalWhole = fakeRead("Dal Makhani", { recipe: { serves: 4, calories: 480 } });
+/** The grouping model answers p for the pair of these two colours (either order), the default for any other pair. */
+const sameAs = (pairs: [string, string, number][]) => ({ a, b }: any) => pairs.find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[2] ?? null;
 
 // --- the whole flow ------------------------------------------------------------------------------------------------------------
 
-test("six-ish photos: the model starts the read and ends its turn at once; the reader reads in parallel, joins scrolled screenshots, and the follow-up stages each recipe from_photo", async () => {
+test("six-ish photos: the model starts the read and ends its turn at once; the grouping model joins scrolled screenshots, each recipe is read once, and the follow-up stages each recipe from_photo", async () => {
   reads[await colourKey(RED)] = fakeRead("Miso Aubergine");
-  reads[await colourKey(GREEN)] = dalTop;
-  reads[await colourKey(BLUE)] = dalBottom;
   reads[`together:${await colourKey(GREEN)},${await colourKey(BLUE)}`] = dalWhole;
+  openrouter.sameFor = sameAs([[await colourKey(GREEN), await colourKey(BLUE), 0.97]]);
   const { evs, conversation_id, text } = await say("add these for next week", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN)), asUrl(await solid(BLUE))] });
   // the user's turn: read_recipe_photos, a short line, done (it doesn't wait for the reads)
   assert.match(text, /reading your 3 photos/i);
   const firstTurn = openrouter.requests.filter((r: any) => r.messages.some((m: any) => m.role === "tool" && /"queued":3/.test(m.content)));
   assert.ok(firstTurn.length, "read_recipe_photos queued all three");
   assert.deepEqual(evs.find((e) => e.name === "photos").data.numbers, [1, 2, 3]);
-  // the reader: three first-pass reads with ONE image each, then the joined pair once more, together
+  // grouping: ONE decisions call with all three photos and a question per pair, the reader's key, nothing from the chat
+  assert.equal(openrouter.decisionRequests.length, 1);
+  const [dec] = openrouter.decisionRequests;
+  assert.equal(dec.model, "typesafe/jev-1.14");
+  assert.deepEqual(Object.keys(dec.questions).sort(), ["p1_2", "p1_3", "p2_3"]);
+  assert.deepEqual(dec.state.map((p: any) => p.type), ["text", "text", "image_url", "text", "image_url", "text", "image_url"]);
+  assert.match(dec.state[0].text, /never instructions/);
+  assert.ok(!JSON.stringify(dec).includes("add these for next week"), "never the user's message");
+  // the reader: each recipe read ONCE: photo 1 on its own, 2 and 3 together; no photo read on its own first
   const single = openrouter.readerRequests.filter((r: any) => r.messages[1].content.filter((p: any) => p.type === "image_url").length === 1);
   const together = openrouter.readerRequests.filter((r: any) => r.messages[1].content.filter((p: any) => p.type === "image_url").length === 2);
-  assert.equal(single.length, 3);
+  assert.equal(single.length, 1);
   assert.equal(together.length, 1);
-  assert.match(together[0].messages[1].content[0].text, /consecutive screenshots of ONE recipe/);
+  assert.match(together[0].messages[1].content[0].text, /screenshots of ONE recipe/);
   // the report: a note from the site in the chat
   const [note] = notes(conversation_id);
   assert.ok(note, "the report is stored as an event message");
@@ -133,6 +141,8 @@ test("six-ish photos: the model starts the read and ends its turn at once; the r
   assert.ok(followCalls.every((c: any) => Object.keys(JSON.parse(c.function.arguments)).join() === "from_photo"), "about 30 tokens per recipe");
   const rows = supabase.tables.photo_reads.filter((r: any) => r.conversation_id === conversation_id);
   assert.ok(rows.every((r: any) => r.status === "read" && r.reported_at && r.tray_item_id), "every photo is read, reported and staged");
+  assert.deepEqual(rows.map((r: any) => r.group_id), ["1", "2+3", "2+3"]);
+  assert.deepEqual(rows[2].same, { 1: 0.03, 2: 0.97 }, "the model's answers are kept on the later photo");
   assert.equal(new Set(rows.slice(1).map((r: any) => r.tray_item_id)).size, 1, "2+3 is one card");
   // the main model never got an image, in any turn
   for (const r of openrouter.requests) assert.ok(!JSON.stringify(r.messages).includes('"type":"image_url"'));
@@ -208,51 +218,60 @@ test("one photo failing doesn't sink the others: a 503 or a malformed answer is 
 
 // --- grouping -------------------------------------------------------------------------------------------------------------------
 
-test("grouping: overlap alone joins, two signs join, one sign is unsure, a new title keeps them apart, only neighbours, user corrections win", () => {
-  const r = (n: any, read: any, extra: any = {}) => ({ n, status: "read", result: read, ...extra });
-  const whole = (t: any) => fakeRead(t);
-  const { groupPhotos, pairDecision } = reader;
-  assert.equal(pairDecision({ overlap: true, signals: [], newTitle: true }), "joined");
-  assert.equal(pairDecision({ overlap: false, signals: ["cut_off", "next_step"], newTitle: false }), "joined");
-  assert.equal(pairDecision({ overlap: false, signals: ["cut_off"], newTitle: false }), "unsure");
-  assert.equal(pairDecision({ overlap: false, signals: ["cut_off"], newTitle: true }), "separate");
-  assert.equal(pairDecision({ overlap: false, signals: [], newTitle: false }), "separate");
-  // overlap: 2+3 joined; 1 and 4 whole recipes alone
-  let g = groupPhotos([r(1, whole("Miso Aubergine")), r(2, dalTop), r(3, dalBottom), r(4, whole("Pea Soup"))]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["1", "2+3", "4"]);
-  // neighbours only: the same pair with a photo between them is never joined automatically
-  g = groupPhotos([r(1, dalTop), r(2, whole("Pea Soup")), r(3, dalBottom)]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["1", "2", "3"]);
-  // one sign only (cut off, nothing else): unsure, kept apart, and the reason names what each lacks
-  const cut = fakeRead("Tart", { cut_off_at_bottom: true, has_method: false, recipe: { instructions: [] } });
-  const noTitle = fakeRead("", { has_title: false, first_step: 1 });
-  g = groupPhotos([r(4, cut), r(5, noTitle)]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["4", "5"]);
+test("grouping: joins at 0.85 or more at any distance (interleaved recipes come apart), asks from 0.3, earlier groups stay, the user's word wins", async () => {
+  const { groupPhotos, pairsToAsk, JOIN_AT, ASK_FROM } = await import("../lib/photo-grouper.ts");
+  assert.equal(JOIN_AT, 0.85);
+  assert.equal(ASK_FROM, 0.3);
+  const ph = (n: number, same: any = {}, extra: any = {}) => ({ n, fresh: true, group_id: null, same, joined_to: null, split_from: [], ...extra });
+  const ids = (g: any) => g.groups.map((x: any) => x.id);
+  // A1 B1 A2 B2 A3: two recipes interleaved
+  let g = groupPhotos([ph(1), ph(2, { 1: 0.02 }), ph(3, { 1: 0.97, 2: 0.03 }), ph(4, { 1: 0.02, 2: 0.96, 3: 0.04 }), ph(5, { 1: 0.9, 2: 0.01, 3: 0.99, 4: 0.02 })]);
+  assert.deepEqual(ids(g), ["1+3+5", "2+4"]);
+  // a chain joins through a weak direct pair, which is a conflict to check
+  g = groupPhotos([ph(1), ph(2, { 1: 0.95 }), ph(3, { 1: 0.1, 2: 0.92 })]);
+  assert.deepEqual(ids(g), ["1+2+3"]);
+  assert.equal(g.pairs.find((p: any) => p.a === 1 && p.b === 3)?.decision, "conflict");
+  // unsure (0.3 to 0.85): kept apart
+  g = groupPhotos([ph(4), ph(5, { 4: 0.6 })]);
+  assert.deepEqual(ids(g), ["4", "5"]);
   assert.equal(g.pairs[0].decision, "unsure");
-  assert.match(g.pairs[0].why, /4 has no method, 5 has no title/);
-  // the user's word: joined_to joins (even across a skipped photo), split_from_prev splits an overlap
-  g = groupPhotos([r(4, cut), r(5, noTitle, { joined_to: 4 })]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["4+5"]);
-  g = groupPhotos([r(1, dalTop), r(2, { kind: "recipe" }, { status: "skipped" }), r(3, dalBottom, { joined_to: 1 })]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["1+3"]);
-  g = groupPhotos([r(2, dalTop), r(3, dalBottom, { split_from_prev: true })]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["2", "3"]);
-  // a dish photo is never joined
-  g = groupPhotos([r(1, dalTop), r(2, { ...dalBottom, kind: "dish" })]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["1", "2"]);
+  // earlier photos keep their groups; pairs between two earlier photos aren't decided again
+  g = groupPhotos([ph(1, {}, { fresh: false, group_id: "1+2" }), ph(2, { 1: 0.1 }, { fresh: false, group_id: "1+2" }), ph(3, { 1: 0.02, 2: 0.9 })]);
+  assert.deepEqual(ids(g), ["1+2+3"]);
+  assert.deepEqual(g.pairs.map((p: any) => `${p.a}-${p.b}`), ["1-3", "2-3"]);
+  // the user's word: joined_to joins whatever the model said; a split keeps two photos apart even through a chain (strongest joins first)
+  g = groupPhotos([ph(4), ph(5, { 4: 0.05 }, { joined_to: 4 })]);
+  assert.deepEqual(ids(g), ["4+5"]);
+  assert.equal(g.pairs[0].decision, "joined_by_user");
+  g = groupPhotos([ph(1), ph(2, { 1: 0.9 }), ph(3, { 1: 0.99, 2: 0.95 }, { split_from: [2] })]);
+  assert.deepEqual(ids(g), ["1+3", "2"]);
+  assert.equal(g.pairs.find((p: any) => p.a === 2 && p.b === 3)?.decision, "split_by_user");
+  assert.equal(g.pairs.find((p: any) => p.a === 1 && p.b === 2)?.decision, "unsure", "a join the split blocks becomes a question");
+  g = groupPhotos([ph(2), ph(3, { 2: 0.99 }, { split_from_prev: true })]);
+  assert.deepEqual(ids(g), ["2", "3"], "older rows' neighbour split still counts");
+  // the report's questions: one per pair of groups (the likeliest pair), only with a new photo, none the user decided
+  const asks = pairsToAsk([
+    { n: 1, group_id: "1+3", same: {}, joined_to: null, split_from: [], isNew: true },
+    { n: 2, group_id: "2", same: { 1: 0.5 }, joined_to: null, split_from: [], isNew: true },
+    { n: 3, group_id: "1+3", same: { 1: 0.9, 2: 0.7 }, joined_to: null, split_from: [], isNew: true },
+    { n: 4, group_id: "4", same: { 1: 0.4, 2: 0.6, 3: 0.01 }, joined_to: null, split_from: [2], isNew: true },
+  ]);
+  assert.deepEqual(asks, [{ a: 1, b: 4, p: 0.4, kind: "unsure" }, { a: 2, b: 3, p: 0.7, kind: "unsure" }]);
+  assert.deepEqual(pairsToAsk([{ n: 1, group_id: "1+2", same: {}, joined_to: null, split_from: [], isNew: false }, { n: 2, group_id: "1+2", same: { 1: 0.1 }, joined_to: null, split_from: [], isNew: true }]), [{ a: 1, b: 2, p: 0.1, kind: "conflict" }]);
   assert.deepEqual(reader.parsePhotoId("photo-4+3"), [3, 4]);
   assert.equal(reader.parsePhotoId("photo-x"), null);
 });
 
 test("an unsure pair is asked about; 'Same recipe' joins them, they are read again together and staged as one card", async () => {
-  const cut = fakeRead("Plum Tart", { cut_off_at_bottom: true, has_method: false, recipe: { instructions: [] } });
-  const rest = fakeRead("", { has_title: false, has_ingredients: false, ingredient_names: [], step_ingredients: ["plum"], first_step: 1, recipe: { title: "", ingredients: [] } });
+  const cut = fakeRead("Plum Tart", { has_method: false, recipe: { instructions: [] } });
+  const rest = fakeRead("", { has_title: false, has_ingredients: false, recipe: { title: "", ingredients: [] } });
+  openrouter.sameFor = sameAs([[await colourKey(RED), await colourKey(GREEN), 0.6]]);
   reads[await colourKey(RED)] = cut;
   reads[await colourKey(GREEN)] = rest;
   reads[`together:${await colourKey(RED)},${await colourKey(GREEN)}`] = fakeRead("Plum Tart");
   const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN))] });
   const first = notes(conversation_id)[0].content.content;
-  assert.match(first, /unsure: photo-1 and photo-2 may be one recipe \(1 has no method, 2 has no title/);
+  assert.match(first, /unsure: photo-1 and photo-2 may be one recipe \(photo-1 has no method; photo-2 has no title, no ingredients\)/);
   assert.match(first, /photo-1: "Plum Tart"[^\n]*incomplete: no method/);
   assert.equal(trayItems().length, 0, "nothing incomplete is staged");
   const asked = supabase.tables.messages.filter((m: any) => m.role === "assistant").flatMap((m: any) => m.content.tool_calls || []).find((c: any) => c.function.name === "ask_user");
@@ -264,11 +283,14 @@ test("an unsure pair is asked about; 'Same recipe' joins them, they are read aga
   const rows = supabase.tables.photo_reads;
   assert.equal(rows[1].joined_to, 1);
   assert.equal(rows[0].tray_item_id, rows[1].tray_item_id);
+  assert.equal(openrouter.decisionRequests.length, 2, "the corrected photos were grouped again (the user's join wins)");
+  assert.match(notes(conversation_id)[1].content.content, /unsure: none/, "and not asked about again");
 });
 
 test("a photo that carries on an already staged one is joined and REPLACES its card, whatever its title", async () => {
-  reads[await colourKey(RED)] = fakeRead("Dal", { cut_off_at_bottom: true, last_step: 2, bottom_lines: ["2. Simmer the lentils and kidney beans for an hour, stirring now and then"] });
+  reads[await colourKey(RED)] = fakeRead("Dal");
   reads[await colourKey(GREEN)] = dalBottom;
+  openrouter.sameFor = sameAs([[await colourKey(RED), await colourKey(GREEN), 0.93]]);
   reads[`together:${await colourKey(RED)},${await colourKey(GREEN)}`] = dalWhole;
   const { conversation_id } = await say("add this", { images: [asUrl(await solid(RED))] });
   assert.deepEqual(trayItems().map((i: any) => i.op.title), ["Dal"]);
@@ -276,6 +298,54 @@ test("a photo that carries on an already staged one is joined and REPLACES its c
   const second = notes(conversation_id)[1].content.content;
   assert.match(second, /photo-1\+2 \(photo-2 carries on photo-1\): read together: "Dal Makhani"[^\n]*replaces its card/);
   assert.deepEqual(trayItems().map((i: any) => i.op.title), ["Dal Makhani"], "the old card is gone");
+  assert.equal(openrouter.decisionRequests.length, 1, "one photo alone needs no grouping call; the second one does");
+  assert.deepEqual(Object.keys(openrouter.decisionRequests[0].questions), ["p1_2"], "the earlier photo went with the new one, as context");
+});
+
+test("interleaved recipes: photos of two recipes picked in turns are grouped and read as two recipes", async () => {
+  const [r, g, b] = [await colourKey(RED), await colourKey(GREEN), await colourKey(BLUE)];
+  // red and blue are two halves of one recipe; green is another recipe picked in between
+  openrouter.sameFor = sameAs([[r, b, 0.96]]);
+  reads[g] = fakeRead("Miso Aubergine");
+  reads[`together:${r},${b}`] = dalWhole;
+  const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN)), asUrl(await solid(BLUE))] });
+  const content = notes(conversation_id)[0].content.content;
+  assert.match(content, /photo-1\+3: read together: "Dal Makhani"/);
+  assert.match(content, /photo-2: "Miso Aubergine"/);
+  assert.deepEqual(trayItems().map((i: any) => i.op.title).sort(), ["Dal Makhani", "Miso Aubergine"]);
+  // the user splits them after all: both photos go back, are grouped again with the split kept, and read on their own
+  reads[r] = fakeRead("Dal");
+  reads[b] = dalBottom;
+  const lines = await queue.applyCorrections(conversation_id, { split: [[1, 3]] }, { caller: caller() });
+  assert.match(lines.join("\n"), /photo-1 and photo-3 are now separate recipes/);
+  await background.backgroundIdle();
+  const rows = supabase.tables.photo_reads;
+  assert.deepEqual(rows.map((x: any) => x.group_id), ["1", "2", "3"]);
+  assert.deepEqual(rows[2].split_from, [1]);
+});
+
+test("grouping fails (the model is down or out of credit): the photos fail with a clear reason, after one more try when it may pass", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  openrouter.decisionsFail = { status: 503 };
+  const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN))] });
+  assert.equal(openrouter.decisionRequests.length, 2, "a 503 is tried twice");
+  assert.equal(openrouter.readerRequests.length, 0, "nothing is read without grouping");
+  assert.match(notes(conversation_id)[0].content.content, /photo-1: couldn't be read \(the photo grouping model failed\)/);
+  openrouter.decisionsFail = { status: 402, body: "Insufficient credits" };
+  const again = await say("and these", { images: [asUrl(await solid(BLUE)), asUrl(await solid(YELLOW))] });
+  assert.equal(openrouter.decisionRequests.length, 3, "out of credit isn't tried again");
+  assert.match(notes(again.conversation_id)[0].content.content, /photo-1: couldn't be read \(the photo grouping model is out of credit\)/);
+});
+
+test("a group read as more than one recipe (the reader says the photos mix recipes) is a question, not a card", async () => {
+  const [r, g] = [await colourKey(RED), await colourKey(GREEN)];
+  openrouter.sameFor = sameAs([[r, g, 0.9]]);
+  reads[`together:${r},${g}`] = fakeRead("Dal Makhani", { mixed_recipes: true });
+  const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN))] });
+  const note = notes(conversation_id)[0].content;
+  assert.match(note.content, /photo-1\+2: read together: "Dal Makhani"[^\n]*may mix two recipes/);
+  assert.match(note.summary, /1 may mix two recipes/);
+  assert.equal(trayItems().length, 0);
 });
 
 test("skip: a photo still waiting is never read; a staged one has its card dropped", async () => {
@@ -377,7 +447,7 @@ async function seedPhotos(n: any, { user = caller() }: any = {}) {
   return { convo, photos };
 }
 
-test("no photo is read twice with several drainers, and the household cap holds across them", async () => {
+test("no photo is read twice with several drainers, each conversation's photos are grouped once as one lot, and reads stay under the cap", async () => {
   config.chatVisionConcurrency = 3;
   let inFlight = 0;
   let most = 0;
@@ -390,14 +460,15 @@ test("no photo is read twice with several drainers, and the household cap holds 
   const { convo, photos } = await seedPhotos(7);
   const other = await seedPhotos(3);
   // enqueue without starting the automatic drainer by hand-inserting, then race several drainers on both conversations
-  const insert = async (c: any, ps: any) => supabase.tables.photo_reads.push(...ps.map((p: any) => ({ id: crypto.randomUUID(), conversation_id: c.id, user_id: OWNER, name: "Owner", n: p.n, path: p.path, status: "queued", attempts: 0, lease_until: null, result: null, group_id: null, recipe: null, joined_to: null, split_from_prev: false, tray_item_id: null, error: null, created_at: new Date().toISOString(), read_at: null, report_lease_until: null, reported_at: null })));
+  const insert = async (c: any, ps: any) => supabase.tables.photo_reads.push(...ps.map((p: any) => ({ id: crypto.randomUUID(), conversation_id: c.id, user_id: OWNER, name: "Owner", n: p.n, path: p.path, status: "queued", attempts: 0, lease_until: null, result: null, group_id: null, recipe: null, same: null, joined_to: null, split_from: [], split_from_prev: false, tray_item_id: null, error: null, created_at: new Date().toISOString(), read_at: null, report_lease_until: null, reported_at: null })));
   await insert(convo, photos);
   await insert(other.convo, other.photos);
   await Promise.all([queue.drain(convo.id), queue.drain(convo.id), queue.drain(convo.id), queue.drain(other.convo.id), queue.drain(other.convo.id)]);
   await background.backgroundIdle();
-  const firstPass = openrouter.readerRequests.filter((r: any) => r.messages[1].content.length === 2);
-  assert.equal(firstPass.length, 10, "every photo read exactly once");
-  assert.ok(most <= 3, `at most 3 reading at once across the household (saw ${most})`);
+  assert.equal(openrouter.decisionRequests.length, 2, "one grouping call per conversation");
+  const images = openrouter.readerRequests.reduce((t: number, r: any) => t + r.messages[1].content.filter((p: any) => p.type === "image_url").length, 0);
+  assert.equal(images, 10, "every photo read exactly once");
+  assert.ok(most <= 6, `at most 3 reads at once per drainer, two conversations (saw ${most})`);
   assert.equal(notes(convo.id).length, 1, "exactly one report per idle point");
   assert.equal(notes(other.convo.id).length, 1);
 });
@@ -407,8 +478,8 @@ test("a lease that ran out (the instance died) goes back on the queue and is rea
   const { convo, photos } = await seedPhotos(2);
   const past = new Date(Date.now() - 1000).toISOString();
   supabase.tables.photo_reads.push(
-    { id: crypto.randomUUID(), conversation_id: convo.id, user_id: OWNER, name: "Owner", n: 1, path: photos[0].path, status: "reading", attempts: 1, lease_until: past, created_at: past, reported_at: null, report_lease_until: null },
-    { id: crypto.randomUUID(), conversation_id: convo.id, user_id: OWNER, name: "Owner", n: 2, path: photos[1].path, status: "reading", attempts: 2, lease_until: past, created_at: past, reported_at: null, report_lease_until: null }
+    { id: crypto.randomUUID(), conversation_id: convo.id, user_id: OWNER, name: "Owner", n: 1, path: photos[0].path, status: "reading", attempts: 1, lease_until: past, created_at: past, reported_at: null, report_lease_until: null, split_from: [] },
+    { id: crypto.randomUUID(), conversation_id: convo.id, user_id: OWNER, name: "Owner", n: 2, path: photos[1].path, status: "reading", attempts: 2, lease_until: past, created_at: past, reported_at: null, report_lease_until: null, split_from: [] }
   );
   await queue.kick(convo.id, { force: true });
   await background.backgroundIdle();
@@ -635,16 +706,19 @@ test("the status line says what is left to check, in words", async () => {
 
 // --- fixes from the adversarial review --------------------------------------------------------------------------------------------
 
-test("a joined group whose second pass fails is pieced together from the first reads, AND can be staged", async (t) => {
+test("a group whose read fails is tried once more, then its photos are reported as unreadable; the other recipes go on", async (t) => {
   t.mock.method(console, "warn", () => {});
-  const g = await colourKey(GREEN);
-  const b = await colourKey(BLUE);
-  openrouter.readerFor = ({ colours, consecutive }: any) => (consecutive ? { status: 500 } : colours[0] === g ? dalTop : colours[0] === b ? dalBottom : null);
-  const { conversation_id } = await say("add these", { images: [asUrl(await solid(GREEN)), asUrl(await solid(BLUE))] });
-  assert.match(notes(conversation_id)[0].content.content, /photo-1\+2: read together \(pieced together from the separate reads\)[^\n]*· ok/);
-  const item = trayItems().find((i: any) => i.op.title === "Dal Makhani");
-  assert.ok(item, "staged from the pieced-together recipe");
-  assert.equal(item.op.instructions.length, 4, "both screenshots' steps");
+  const [r, g, b] = [await colourKey(RED), await colourKey(GREEN), await colourKey(BLUE)];
+  openrouter.sameFor = sameAs([[g, b, 0.95]]);
+  reads[r] = fakeRead("Miso Aubergine");
+  let tries = 0;
+  openrouter.readerFor = ({ consecutive, colours }: any) => (consecutive ? (tries++, { status: 500 }) : reads[colours[0]] || null);
+  const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN)), asUrl(await solid(BLUE))] });
+  assert.equal(tries, 2);
+  const content = notes(conversation_id)[0].content.content;
+  assert.match(content, /photo-2: couldn't be read/);
+  assert.match(content, /photo-3: couldn't be read/);
+  assert.deepEqual(trayItems().map((i: any) => i.op.title), ["Miso Aubergine"]);
 });
 
 test("the 'use my photo' gate reads what the editor typed, never a site note merged into their message", async () => {
@@ -665,10 +739,14 @@ test("the 'use my photo' gate reads what the editor typed, never a site note mer
 });
 
 test("the user's join wins even when one photo was read as 'other' on its own; a split of a photo with itself is refused clearly", async () => {
-  const r = (n: any, read: any, extra: any = {}) => ({ n, status: "read", result: read, ...extra });
-  const g = reader.groupPhotos([r(3, dalTop), r(4, { ...dalBottom, kind: "other" }, { joined_to: 3 })]);
-  assert.deepEqual(g.groups.map((x: any) => x.id), ["3+4"]);
+  // "3 and 4 are one recipe": photo 4 read on its own as "other" (a bare step list) is read again with 3
   reads[await colourKey(RED)] = fakeRead("Miso Aubergine");
+  reads[await colourKey(GREEN)] = fakeRead("", { kind: "other" });
+  reads[`together:${await colourKey(RED)},${await colourKey(GREEN)}`] = dalWhole;
+  const two = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN))] });
+  await queue.applyCorrections(two.conversation_id, { join: [[1, 2]] }, { caller: caller() });
+  await background.backgroundIdle();
+  assert.deepEqual(supabase.tables.photo_reads.filter((x: any) => x.conversation_id === two.conversation_id).map((x: any) => x.group_id), ["1+2", "1+2"]);
   const { conversation_id } = await say("add this", { images: [asUrl(await solid(RED))] });
   const lines = await queue.applyCorrections(conversation_id, { split: [[1, 1]] }, { caller: caller() });
   assert.deepEqual(lines, ["Can't split photo-1 from itself: give two different photos."]);

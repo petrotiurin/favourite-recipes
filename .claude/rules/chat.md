@@ -118,10 +118,11 @@ Editors attach up to 8 photos per message, each uploaded on pick (`POST /chat/up
 JPEG; `lib/chat-uploads.ts` validates and re-encodes with sharp and stores them in the private `chat-uploads` bucket; public requests
 with `images` get a 403) and numbered on through the chat (badges in the panel; `photoList()` in `lib/chat-store.ts`). The main chat
 model never sees photos (`docs/parallel-photo-reading.md`). It calls the editor-only read tool `read_recipe_photos`, which queues them
-in Supabase `photo_reads` and returns at once; drainers (`lib/photo-queue.ts`, under `background()`) read them in parallel with a
-separate vision model (`CHAT_VISION_MODEL`, required, no fallback; its own prompt in `lib/photo-reader-prompt.ts` with the recipe rules
-cut from `workflows/plan-recipes.md`, no tools, nothing from the chat), join neighbouring screenshots of one recipe (`groupPhotos` in
-`lib/photo-reader.ts`) and read joined groups again together, check each recipe (dry run, duplicates in the household tray and the
+in Supabase `photo_reads` and returns at once; drainers (`lib/photo-queue.ts`, under `background()`) first group each lot of photos with a decision model
+(`CHAT_GROUPING_MODEL`, Jev 1.14 through OpenRouter's decisions API: one call asking about every pair, so interleaved recipes group too;
+joins at p ≥ 0.85, asks the user from 0.3; `lib/photo-grouper.ts`; no fallback, a failure fails the photos), then read each recipe once,
+in parallel, with a separate vision model (`CHAT_VISION_MODEL`, required, no fallback; its own prompt in `lib/photo-reader-prompt.ts` with
+the recipe rules cut from `workflows/plan-recipes.md`, no tools, nothing from the chat; it flags `mixed_recipes`), check each recipe (dry run, duplicates in the household tray and the
 book) and store a report as an `event` message (a note from the site). A follow-up turn (`lib/follow-up.ts`, run through
 `POST /chat/internal/continue` with `CHAT_INTERNAL_SECRET`) hands it to the model, which stages with
 `stage_create_recipe({ from_photo: "photo-3+4" })`; whoever claims the note first (the follow-up or the user's next turn) hands it
