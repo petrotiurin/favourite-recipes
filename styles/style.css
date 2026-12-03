@@ -3620,6 +3620,7 @@ button.chat-attachment-state {
 .is-grouped > .chat-photo-num {
   background: var(--gc);
   color: var(--on-group);
+  box-shadow: 0 0 0 1.5px var(--surface), var(--shadow); /* a ring, so the badge still shows on a photo of its own hue */
 }
 .chat-photo-letter {
   font-weight: 500;
@@ -3722,7 +3723,7 @@ button.chat-attachment-state {
   width: 100%;
 }
 .chat-gshot.is-large .chat-gshot-img {
-  aspect-ratio: 9 / 14;
+  aspect-ratio: 4 / 5; /* the top of each screenshot; low enough that the answers stay on a phone's screen (tap to see it whole) */
 }
 .chat-gshot.is-large .chat-photo-num {
   left: 0.35rem;
@@ -3892,7 +3893,7 @@ button.chat-attachment-state {
   z-index: 5;
   display: flex;
   flex-direction: column;
-  background: rgba(0, 0, 0, 0.93);
+  background: rgb(17, 17, 17); /* opaque: the panel header would show through behind the caption */
   color: #f3f1ec;
 }
 .chat-gview-top {

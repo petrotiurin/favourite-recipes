@@ -38,6 +38,7 @@
 //              recipe (the fake photo reader picks one of a few by the photo's colour, after FAKE_READ_DELAY_MS, 2500 by default). The chat says it's reading,
 //              the panel shows "Reading photos…", then the note "Photos read" and the follow-up turn stage them. Send more photos while it reads (no words:
 //              no model call), or say "3 and 4 are one recipe" / "skip photo 2". Photos are stored in the fake private bucket chat-uploads.
+//              FAKE_UNSURE=1 npm run dev makes neighbouring photos of different colours "unsure", so the photo groups card asks about them.
 //
 // Switches (try them: they are read per request, the site build var CHAT_PUBLIC is read when the site is built, so restart the harness):
 //   CHAT_ENABLED=false npm run dev                         every /chat route answers 503 { disabled: true }: the panel says it is switched off
@@ -85,6 +86,8 @@ for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
 
 const github = createFakeGitHub();
 const openrouter = createMockOpenRouter({ delayMs: Number(process.env.FAKE_MODEL_DELAY_MS) || 12, readDelayMs: Number(process.env.FAKE_READ_DELAY_MS ?? 2500) }); // FAKE_MODEL_DELAY_MS=300: a slow model (e.g. to drop the connection mid-turn)
+// FAKE_UNSURE=1: the grouping model isn't sure about neighbouring photos of different colours (0.6), so the photo groups card asks about them
+if (process.env.FAKE_UNSURE === "1") openrouter.sameFor = ({ a, b, i, j }: { a: string; b: string; i: number; j: number }) => (a === b ? 0.95 : j === i + 1 ? 0.6 : 0.03);
 const images = createFakeImageApi();
 const supabase = createFakeSupabase({
   url: process.env.SUPABASE_URL,
