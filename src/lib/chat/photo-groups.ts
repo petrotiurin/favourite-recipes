@@ -1,5 +1,5 @@
-// The photo groups card (docs/parallel-photo-reading.md 2.8): each recipe the read photos made gets a letter (A, B, C…) and a hue, carried on the
-// card, on the badges of the photos in the user's own message, and in the enlarged view. Answers and moves are kept on the card (so a redraw
+// The photo groups card (docs/parallel-photo-reading.md 2.8): each recipe the read photos made gets a hue, drawn only as an outline round its
+// photos, on the card, on the photos in the user's own message, and in the enlarged view. Answers and moves are kept on the card (so a redraw
 // keeps them) and previewed at once with the same logic the server applies (shared/photo-groups.ts); nothing is sent until Done, as one
 // message with fixed words.
 //
@@ -7,12 +7,11 @@
 // the "Belongs to" sheet: another recipe, a recipe of its own, or left out.
 import type { ChatApp } from "./app.ts";
 import type { Message, PhotoGroups } from "./clean.ts";
-import { GROUP_LETTERS, answersText, cardPhotos, changedGroups, groupsAfter, pairKey, rereadCount, type GroupAfter, type MoveTarget, type PairAnswer } from "../../../shared/photo-groups.ts";
+import { answersText, cardPhotos, changedGroups, groupsAfter, pairKey, rereadCount, type GroupAfter, type MoveTarget, type PairAnswer } from "../../../shared/photo-groups.ts";
 import { send } from "./turn.ts";
 
-/** How many hues the groups cycle through (design.md: --group-1 … --group-6); the letter always goes with it. */
+/** How many hues the groups cycle through (design.md: --group-1 … --group-6, drawn only as outlines). */
 export const GROUP_HUES = 6;
-export const letterOf = (id: number): string => GROUP_LETTERS[id % GROUP_LETTERS.length];
 export const hueOf = (id: number): number => (id % GROUP_HUES) + 1;
 
 export interface GroupViewer {
@@ -49,6 +48,12 @@ export function groupOfPhoto(app: ChatApp, n: number): number | null {
 /** A recipe's name on the card: its title as read, or "Photo 5 on its own" for one the user made. */
 export function titleOf(card: PhotoGroups, g: GroupAfter): string {
   return g.id < card.groups.length ? card.groups[g.id].title : `Photo ${g.photos[0]} on its own`;
+}
+
+/** The name of photo n's recipe with the answers so far ("Miso Aubergine"), or "left out": what a screen reader hears instead of the hue. */
+export function titleOfPhoto(card: PhotoGroups, n: number): string {
+  const g = preview(card).groups.find((x) => x.photos.indexOf(n) !== -1);
+  return g ? titleOf(card, g) : "left out";
 }
 
 /** The address of photo n in this chat (from the user's messages), or "". */

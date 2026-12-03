@@ -340,14 +340,15 @@ people's turns behind each other and blurs whose sign-in a turn runs under.
 Phone first. Asking one pair at a time with chips made "photos 4 and 5" hard to follow (the photos were far up the chat and
 small), and a wrong join or split could only be fixed by typing. So the turn that hands a photo report to the model (the
 follow-up, or the user's own next turn) ends with **one card the server builds from `photo_reads`**, never from the model, **only when
-there is a pair to ask about** (a sure grouping shows no card, no letters, no colours)
+there is a pair to ask about** (a sure grouping shows no card and no outlines)
 (`mcp-server/lib/photo-groups.ts`, `buildCard`): every recipe the report's photos went into (title as read, photo numbers,
 already in the tray or not) and the pairs to ask about (`pairsToAsk`: unsure, and "check" for a chain join the model doubted),
 each with what the reader saw. It is stored on an assistant row (`ui.photo_groups`) and streamed as a `photo_groups` event.
 
-- **Letters and hues.** Each recipe gets a letter (A, B, C…) and one of six group hues (design.md's exception), shown on the
-  card, on the badges of the photos in the user's own message ("3 · B") and in the enlarged view. The letter is always there,
-  so the hue is never the only cue.
+- **Hues as outlines.** Each recipe gets one of six group hues (design.md's exception), drawn only as an outline round its
+  photos: on the card, on the photos in the user's own message and in the enlarged view. Number badges and rows stay neutral;
+  the recipe's name is written beside it (and is what a screen reader hears). Letters and tinted rows were tried first and
+  dropped as too busy.
 - **Questions first, one at a time:** both photos large and side by side, tappable, with "Photo 2 has no method. Photo 3 has
   no title or ingredients."; *Same recipe* / *Two recipes*. An answered one folds to a line with Change.
 - **Live preview.** The recipe list below redraws as the user answers, with the logic the server applies

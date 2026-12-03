@@ -129,7 +129,7 @@ book) and store a report as an `event` message (a note from the site). A follow-
 `stage_create_recipe({ from_photo: "photo-3+4" })`; whoever claims the note first (the follow-up or the user's next turn) hands it
 over, exactly once. The pairs the grouping model wasn't sure about are not asked by the model: when there are any (only then), the turn ends with the **photo groups card**
 (`lib/photo-groups.ts` builds it from `photo_reads`; `src/islands/chat/PhotoGroups.tsx` and `src/lib/chat/photo-groups.ts` draw it; logic shared
-in `shared/photo-groups.ts`; docs/parallel-photo-reading.md 2.8): each recipe a letter and a group hue (also on the sent photos' badges), the
+in `shared/photo-groups.ts`; docs/parallel-photo-reading.md 2.8): each recipe's photos outlined in a group hue (also the sent photos), the
 pairs one at a time side by side, a live preview, any photo enlarged with a quiet "Wrong recipe?" sheet, and one Done
 (`POST /chat { action: "photo_groups", answers: { pairs, moves } }`, once only, no model call). When the user says a grouping is wrong, the
 model's UI tool `fix_photo_groups` shows the same card as the correction view (`fix: true`, every recipe, fixing mode, `correctionCard`); exact

@@ -1,28 +1,29 @@
 // The photo groups card (docs/parallel-photo-reading.md 2.8) and its enlarged view. The card: the pairs the grouping model wasn't sure about, one
-// at a time, with both photos side by side and what the reader saw; then every recipe the photos made (letter, hue, title, photos), a live preview
+// at a time, with both photos side by side and what the reader saw; then every recipe the photos made (title, photos outlined in its hue), a live preview
 // of the answers; then one Done with fixed words and a quiet "Fix a grouping". A tap on any photo enlarges it (the group viewer): flick through
 // the card's photos, and a quiet "Wrong recipe?" opens the "Belongs to" sheet. Once answered the card fades and stops (`old`).
 import type { ChatApp } from "../../lib/chat/app.ts";
 import type { PhotoGroups } from "../../lib/chat/clean.ts";
 import {
-  allAnswered, changedIds, clearPair, closeGroupViewer, doneText, hasMoves, hueOf, letterOf, movePhoto, openGroupViewer, pendingCount, photoSrc, preview, sendAnswers,
-  setPair, showPicker, stepGroupViewer, titleOf, undoMoves, type GroupViewer,
+  allAnswered, changedIds, clearPair, closeGroupViewer, doneText, hasMoves, hueOf, movePhoto, openGroupViewer, pendingCount, photoSrc, preview, sendAnswers,
+  setPair, showPicker, stepGroupViewer, titleOf, titleOfPhoto, undoMoves, type GroupViewer,
 } from "../../lib/chat/photo-groups.ts";
 import { cardPhotos, pairKey, type PhotoQuestion } from "../../../shared/photo-groups.ts";
 import { CloseIcon, ExpandIcon, NextIcon, PrevIcon } from "./icons.tsx";
 
 const tf = (b: boolean): "true" | "false" => (b ? "true" : "false");
 
-/** A recipe's letter on its hue (design.md: the letter always goes with the hue). */
-export function GroupChip({ id, big }: { id: number; big?: boolean }) {
-  return (
-    <span class={`chat-group-chip group-hue-${hueOf(id)}${big ? " is-big" : ""}`} aria-hidden="true">
-      {letterOf(id)}
-    </span>
+/** A recipe in the "Belongs to" sheet: a small thumbnail of one of its photos, outlined in its hue (design.md: the hue is only ever an outline). */
+function GroupThumb({ app, id, n }: { app: ChatApp; id: number; n: number }) {
+  const src = photoSrc(app.chat.messages, n);
+  return src ? (
+    <img class={`chat-group-thumb group-hue-${hueOf(id)}`} src={src} alt="" aria-hidden="true" decoding="async" />
+  ) : (
+    <span class={`chat-group-thumb group-hue-${hueOf(id)}`} aria-hidden="true" />
   );
 }
 
-/** One of the card's photos: a button that enlarges it, with its number and (when it's in a recipe) the recipe's letter and hue. */
+/** One of the card's photos: a button that enlarges it, with its number and (when it's in a recipe) an outline in the recipe's hue. */
 function Shot({ app, card, n, idOf, cls = "", zoom }: { app: ChatApp; card: PhotoGroups; n: number; idOf: Map<number, number>; cls?: string; zoom?: boolean }) {
   const src = photoSrc(app.chat.messages, n);
   const id = idOf.get(n);
@@ -31,14 +32,13 @@ function Shot({ app, card, n, idOf, cls = "", zoom }: { app: ChatApp; card: Phot
       type="button"
       class={`chat-gshot${id === undefined ? "" : ` group-hue-${hueOf(id)} is-grouped`}${cls ? ` ${cls}` : ""}`}
       data-photo={n}
-      aria-label={`Enlarge photo ${n}${id === undefined ? "" : `, recipe ${letterOf(id)}`}`}
+      aria-label={`Enlarge photo ${n}${id === undefined ? "" : `, ${titleOfPhoto(card, n)}`}`}
       onClick={() => openGroupViewer(app, card, n, app.fixingGroups === card || !!card.fix)}
     >
       {src ? <img class="chat-gshot-img" src={src} alt="" loading="lazy" decoding="async" /> : <span class="chat-gshot-img" />}
       {zoom && <span class="chat-gshot-zoom" aria-hidden="true"><ExpandIcon /></span>}
       <span class="chat-photo-num" aria-hidden="true">
         {String(n)}
-        {id !== undefined && <span class="chat-photo-letter">{` · ${letterOf(id)}`}</span>}
       </span>
     </button>
   );
@@ -120,7 +120,6 @@ export function PhotoGroupsView({ app, card, old }: { app: ChatApp; card: PhotoG
             const staged = g.id < card.groups.length && card.groups[g.id].staged && !changed.has(g.id);
             return (
               <li key={g.id} class={`chat-group group-hue-${hueOf(g.id)}`}>
-                <GroupChip id={g.id} />
                 <div class="chat-group-body">
                   <span class="chat-group-name">
                     {titleOf(card, g)}
@@ -184,7 +183,7 @@ function BelongsSheet({ app, v }: { app: ChatApp; v: GroupViewer }) {
         const staged = g !== here && g.id < card.groups.length && card.groups[g.id].staged;
         return (
           <button key={g.id} type="button" role="radio" class="chat-belongs-opt" aria-checked={tf(g === here)} onClick={() => movePhoto(app, card, n, rest[0] ?? n)}>
-            <GroupChip id={g.id} />
+            <GroupThumb app={app} id={g.id} n={rest[0] ?? n} />
             <span class="chat-belongs-words">
               <strong>{titleOf(card, g)}</strong>
               <small>{staged ? `${sub}. Already in the plan: it will be updated.` : sub}</small>
@@ -239,7 +238,6 @@ export function GroupViewerView({ app, v }: { app: ChatApp; v: GroupViewer }) {
     >
       <div class="chat-gview-top">
         <p class="chat-gview-cap">
-          {g && <GroupChip id={g.id} big />}
           <span class="chat-gview-title">{`Photo ${n} · ${g ? titleOf(card, g) : "left out"}`}</span>
         </p>
         <button type="button" class="chat-gview-close" aria-label="Back to the chat" onClick={() => closeGroupViewer(app, true)}>

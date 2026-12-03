@@ -3,7 +3,7 @@
 import type { ChatApp, EntryOf } from "../../lib/chat/app.ts";
 import { KICKER_CLASSES, type Card } from "../../lib/chat/clean.ts";
 import { openViewer } from "../../lib/chat/photos.ts";
-import { groupOfPhoto, hueOf, latestCard, letterOf, openGroupViewer } from "../../lib/chat/photo-groups.ts";
+import { groupOfPhoto, hueOf, latestCard, openGroupViewer, titleOfPhoto } from "../../lib/chat/photo-groups.ts";
 import { ArrowIcon } from "./icons.tsx";
 import { RichText } from "./RichText.tsx";
 
@@ -55,7 +55,7 @@ export function MessageView({ app, e }: { app: ChatApp; e: EntryOf<"message"> })
                       key={i}
                       type="button"
                       class={`chat-shot${gid === null ? "" : ` group-hue-${hueOf(gid)} is-grouped`}`}
-                      aria-label={n ? `Enlarge photo ${n}${gid === null ? "" : `, recipe ${letterOf(gid)}`}` : "Enlarge photo"}
+                      aria-label={n ? `Enlarge photo ${n}${gid === null || !latest ? "" : `, ${titleOfPhoto(latest.card, n)}`}` : "Enlarge photo"}
                       aria-expanded={viewer && viewer.shotKey === `${e.key}:${i}` ? "true" : "false"}
                       onClick={(ev) => (onCard && latest && n ? openGroupViewer(app, latest.card, n) : openViewer(app, e, i, ev.currentTarget))}
                     >
@@ -63,7 +63,6 @@ export function MessageView({ app, e }: { app: ChatApp; e: EntryOf<"message"> })
                       {n ? (
                         <span class="chat-photo-num" aria-hidden="true">
                           {String(n)}
-                          {gid !== null && <span class="chat-photo-letter">{` · ${letterOf(gid)}`}</span>}
                         </span>
                       ) : null}
                     </button>

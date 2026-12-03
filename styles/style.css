@@ -35,13 +35,6 @@
   --group-4: #86680d;
   --group-5: #4f5d6e;
   --group-6: #7a4d2e;
-  --group-1-soft: #edf2f9;
-  --group-2-soft: #eef4ea;
-  --group-3-soft: #f9edf2;
-  --group-4-soft: #f7f2e1;
-  --group-5-soft: #eff1f3;
-  --group-6-soft: #f5eee9;
-  --on-group: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -75,13 +68,6 @@
     --group-4: #dfc15a;
     --group-5: #a9b6c6;
     --group-6: #d6a483;
-    --group-1-soft: #1c2533;
-    --group-2-soft: #1d281a;
-    --group-3-soft: #2e1c24;
-    --group-4-soft: #2b2513;
-    --group-5-soft: #22262b;
-    --group-6-soft: #2c221b;
-    --on-group: #12110f;
   }
 }
 
@@ -3604,43 +3590,33 @@ button.chat-attachment-state {
 }
 
 /* --- The photo groups card (src/islands/chat/PhotoGroups.tsx; docs/parallel-photo-reading.md 2.8) ---
-   Each recipe the read photos made has a letter and a hue (--group-n), carried on the card, on the badges of the photos in the user's own
-   message, and in the enlarged view. The hue only helps; the letter is always there. */
-.group-hue-1 { --gc: var(--group-1); --gs: var(--group-1-soft); }
-.group-hue-2 { --gc: var(--group-2); --gs: var(--group-2-soft); }
-.group-hue-3 { --gc: var(--group-3); --gs: var(--group-3-soft); }
-.group-hue-4 { --gc: var(--group-4); --gs: var(--group-4-soft); }
-.group-hue-5 { --gc: var(--group-5); --gs: var(--group-5-soft); }
-.group-hue-6 { --gc: var(--group-6); --gs: var(--group-6-soft); }
+   Each recipe the read photos made has a hue (--group-n), drawn only as an outline round its photos: on the card, on the photos in the user's
+   own message and in the enlarged view. Badges, rows and chips stay neutral (design.md: outline only). */
+.group-hue-1 { --gc: var(--group-1); }
+.group-hue-2 { --gc: var(--group-2); }
+.group-hue-3 { --gc: var(--group-3); }
+.group-hue-4 { --gc: var(--group-4); }
+.group-hue-5 { --gc: var(--group-5); }
+.group-hue-6 { --gc: var(--group-6); }
 
-/* a sent photo in a recipe: its number badge takes the recipe's hue and letter ("5 · B"), and the photo a thin ring */
+/* a sent photo in a recipe: an outline in the recipe's hue; the number badge stays as it is */
 .chat-shot.is-grouped .chat-photo {
-  box-shadow: 0 0 0 2px var(--gc);
-}
-.is-grouped > .chat-photo-num {
-  background: var(--gc);
-  color: var(--on-group);
-  box-shadow: 0 0 0 1.5px var(--surface), var(--shadow); /* a ring, so the badge still shows on a photo of its own hue */
-}
-.chat-photo-letter {
-  font-weight: 500;
+  outline: 2px solid var(--gc);
+  outline-offset: 1px;
 }
 
-.chat-group-chip {
-  display: inline-grid;
-  place-items: center;
+/* a recipe in the "Belongs to" sheet: a small thumbnail of one of its photos, with the same outline as everywhere else */
+.chat-group-thumb {
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 7px;
-  background: var(--gc);
-  color: var(--on-group);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-.chat-group-chip.is-big {
-  width: 1.85rem;
-  height: 1.85rem;
+  display: block;
+  width: 1.9rem;
+  height: 2.4rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 5px;
+  background: var(--track);
+  outline: 2px solid var(--gc);
+  outline-offset: 1px;
 }
 
 .chat-groups {
@@ -3706,7 +3682,8 @@ button.chat-attachment-state {
   border: 1px solid var(--border);
 }
 .chat-gshot.is-grouped .chat-gshot-img {
-  border: 2px solid var(--gc);
+  outline: 2px solid var(--gc);
+  outline-offset: 1px;
 }
 .chat-gshot .chat-photo-num {
   left: 0.2rem;
@@ -3715,9 +3692,6 @@ button.chat-attachment-state {
   height: 1.15rem;
   line-height: 1.15rem;
   font-size: 0.68rem;
-}
-.chat-gshot:not(.is-large) .chat-photo-letter {
-  display: none; /* the row's chip already names the recipe */
 }
 .chat-gshot.is-large {
   width: 100%;
@@ -3749,10 +3723,6 @@ button.chat-attachment-state {
 .chat-gshot-zoom .icon {
   width: 0.85rem;
   height: 0.85rem;
-}
-.chat-groups.is-fixing .chat-group-shots .chat-gshot-img {
-  outline: 2px dashed var(--border);
-  outline-offset: 2px;
 }
 .chat-groups.is-fixing .chat-gshot {
   cursor: pointer;
@@ -3817,7 +3787,7 @@ button.chat-attachment-state {
 .chat-groups-list {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3826,9 +3796,10 @@ button.chat-attachment-state {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  padding: 0.55rem;
-  border-radius: 10px;
-  background: var(--gs);
+  padding: 0.55rem 0;
+}
+.chat-group + .chat-group {
+  border-top: 1px solid var(--line);
 }
 .chat-group-body {
   flex: 1;
@@ -3941,7 +3912,8 @@ button.chat-attachment-state {
   padding: 0 0.6rem;
 }
 .chat-gview-stage.is-grouped .chat-viewer-img {
-  box-shadow: 0 0 0 3px var(--gc);
+  outline: 3px solid var(--gc);
+  outline-offset: 2px;
 }
 .chat-gview-missing {
   color: #cfcac2;
@@ -3987,11 +3959,11 @@ button.chat-attachment-state {
   cursor: pointer;
 }
 .chat-gview-dot.is-grouped {
-  background: var(--gc);
-  color: var(--on-group);
+  border-color: var(--gc);
 }
 .chat-gview-dot[aria-current="true"] {
-  border-color: #fff;
+  background: #f3f1ec;
+  color: #161514;
 }
 .chat-gview-bottom {
   display: flex;

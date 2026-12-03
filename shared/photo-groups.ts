@@ -38,7 +38,6 @@ export interface PhotoGroupAnswers {
 
 export const pairKey = (a: number, b: number): string => `${a}-${b}`;
 export const MAX_CARD_PHOTOS = 30; // a report covers at most this many photos (MAX_UNREPORTED)
-export const GROUP_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /** A recipe after the answers: `id` is the card group it grew from (an index into card.groups), or a number past them for a new one. */
 export interface GroupAfter {

@@ -910,7 +910,12 @@ describe("the photo groups card (editors)", () => {
 
   it("draws the recipes with letters, asks the pair, and Done sends the answers as one message in fixed words", async () => {
     expect($(".chat-groups")).not.toBeNull();
-    expect($$(".chat-shot .chat-photo-letter").map((b) => b.textContent)).toEqual([" · A", " · A", " · B"]); // the sent photos carry their recipe
+    expect($$(".chat-shot").map((b) => [b.className, b.getAttribute("aria-label")])).toEqual([
+      ["chat-shot group-hue-1 is-grouped", "Enlarge photo 1, Plum Tart"],
+      ["chat-shot group-hue-1 is-grouped", "Enlarge photo 2, Plum Tart"],
+      ["chat-shot group-hue-2 is-grouped", "Enlarge photo 3, No title"],
+    ]); // the sent photos carry their recipe's outline; a screen reader hears its name
+    expect($(".chat-photo-letter")).toBeNull();
     expect($$(".chat-group-name").map((e) => e.textContent)).toEqual(["Plum Tartto check", "No titleto check"]);
     expect(text(".chat-pair-why")).toBe("Photo 2 has no method. Photo 3 has no title or ingredients.");
     expect(text(".chat-groups-count")).toBe("0 of 1 answered");
