@@ -35,6 +35,7 @@ const SAMPLES: Record<ChatEventName, Record<string, unknown>> = {
   question: { question: "Ready?", options: ["Promote it", "Not yet"], multi: false },
   review: { drafts: [{ slug: "pea-soup", title: "Pea Soup", image: "", url: "https://site.test/favourite-recipes/recipes/pea-soup.html", meta: "20 min", also_next: false }] },
   optional: { items: [{ item: "sesame-seeds", name: "Sesame seeds", quantity: "", recipes: [{ slug: "satay-salmon", title: "Satay Salmon", image: "" }] }] },
+  photo_groups: { groups: [{ photos: [1, 2], title: "Plum Tart", staged: false }, { photos: [3], title: "No title", staged: false }], questions: [{ a: 2, b: 3, kind: "unsure", why: "Photo 3 has no title." }] },
   tray: { added: ["abcdef12"], label: "Test Pasta" },
   cards: { cards: [{ slug: "soup", title: "Soup", image: "", kicker: { kind: "this", label: "This week" }, meta: "10 min", url: "https://site.test/favourite-recipes/recipes/soup.html" }] },
   navigation: { label: "Open Soup", url: "https://site.test/favourite-recipes/recipes/soup.html" },

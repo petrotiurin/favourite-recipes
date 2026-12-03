@@ -881,3 +881,76 @@ describe("photos (editors)", () => {
     expect(text(".chat-event")).toBe("Photos read: 1 recipe");
   });
 });
+
+describe("the photo groups card (editors)", () => {
+  const shots = [1, 2, 3].map((n) => `${SB}/storage/v1/object/sign/chat-uploads/${n}.jpg?token=t`);
+  const card = {
+    groups: [{ photos: [1, 2], title: "Plum Tart", staged: true }, { photos: [3], title: "No title", staged: false }],
+    questions: [{ a: 2, b: 3, kind: "unsure", why: "Photo 2 has no method. Photo 3 has no title or ingredients." }],
+  };
+  const escape = async () => {
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await settle();
+  };
+  beforeEach(async () => {
+    signedIn();
+    sessionStorage.setItem("recipes-chat-visit", "1");
+    localStorage.setItem("recipes-chat-editor", JSON.stringify({ email: "owner@example.com", id: CONV }));
+    route("GET", `${API}/me`, json({ signedIn: true, email: "owner@example.com", role: "editor" }));
+    route("GET", `${API}/plan`, json({ tray: null, reading: [] }));
+    const messages = [
+      { role: "user", content: "", images: shots, photo_numbers: [1, 2, 3] },
+      { role: "assistant", content: "I've read your photos. A couple of photos need a look on the card below.", turn_id: "t1" },
+      { role: "assistant", content: "", photo_groups: card },
+    ];
+    route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, messages, photos: null }));
+    await mount();
+    await click($(".chat-bubble"));
+  });
+
+  it("draws the recipes with letters, asks the pair, and Done sends the answers as one message in fixed words", async () => {
+    expect($(".chat-groups")).not.toBeNull();
+    expect($$(".chat-shot .chat-photo-letter").map((b) => b.textContent)).toEqual([" · A", " · A", " · B"]); // the sent photos carry their recipe
+    expect($$(".chat-group-name").map((e) => e.textContent)).toEqual(["Plum Tartto check", "No titleto check"]);
+    expect(text(".chat-pair-why")).toBe("Photo 2 has no method. Photo 3 has no title or ingredients.");
+    expect(text(".chat-groups-count")).toBe("0 of 1 answered");
+    expect(($(".chat-groups-done") as HTMLButtonElement).disabled).toBe(true);
+    await click($$(".chat-pair-answers .chat-chip")[0]); // Same recipe
+    expect(text(".chat-groups-title")).toBe("Thanks, that's all of them");
+    expect($$(".chat-group").length).toBe(1);
+    expect(text(".chat-group-tag")).toBe("changed");
+    expect(text(".chat-groups-will")).toBe("Photos 2 and 3: same recipe.");
+    expect(text(".chat-groups-done")).toBe("Done · read 3 photos again");
+    const reply = sse([["meta", { conversation_id: CONV, turn_id: "t2" }], ["text", { delta: "Reading photos 1, 2 and 3 again." }], ["done", { suggestions: false }]]);
+    route("POST", API, ({ body }) => (body.action === "photo_groups" ? reply : undefined));
+    await click($(".chat-groups-done"));
+    expect(lastSent().body).toMatchObject({ conversation_id: CONV, message: "Photos 2 and 3: same recipe.", action: "photo_groups", answers: { pairs: { "2-3": "same" }, moves: {} } });
+    expect($(".chat-groups")!.className).toContain("is-old");
+    expect(($(".chat-groups-done") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a tap enlarges a photo; the viewer steps through the card and 'Wrong recipe?' moves it; Escape closes the sheet, then the viewer", async () => {
+    await click($('.chat-group [data-photo="2"]'));
+    expect(text(".chat-gview-title")).toBe("Photo 2 · Plum Tart");
+    await click($(".chat-gview-nav.is-next"));
+    expect(text(".chat-gview-title")).toBe("Photo 3 · No title");
+    expect(($(".chat-gview-nav.is-next") as HTMLButtonElement).disabled).toBe(true);
+    await click($(".chat-gview-wrong"));
+    expect(text(".chat-belongs-title")).toBe("Photo 3 belongs to");
+    await escape();
+    expect($(".chat-belongs")).toBeNull();
+    expect($(".chat-gview")).not.toBeNull();
+    await click($(".chat-gview-wrong"));
+    const opts = $$(".chat-belongs-opt");
+    expect(opts.map((o) => o.querySelector("small")!.textContent)).toEqual(["With photo 1, 2. Already in the plan: it will be updated.", "Now, on its own", "Leave this photo out"]);
+    await click(opts[0]);
+    expect(text(".chat-gview-title")).toBe("Photo 3 · Plum Tart");
+    await escape();
+    expect($(".chat-gview")).toBeNull();
+    expect(text(".chat-groups-will")).toBe("Photo 3 goes with photo 1.");
+    await click($$(".chat-pair-answers .chat-chip")[1]); // Two recipes, but moved together after all
+    expect(text(".chat-groups-will")).toBe("Photos 2 and 3: two recipes. Photo 3 goes with photo 1.");
+    await click($$(".chat-groups-quiet .text-button")[1]); // Undo moves
+    expect($$(".chat-group").length).toBe(2);
+  });
+});

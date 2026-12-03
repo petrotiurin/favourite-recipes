@@ -2,6 +2,7 @@
 // strings cut to size, links and photos only on this site's origin (staged photos only from Supabase's signed-URL path). The panel draws only
 // these, never what came over the wire. The wire's shapes are the zod schemas in shared/chat-events.ts (types only here: no zod in the browser).
 import type { Suggestion } from "../../../shared/chat-events.ts";
+import { MAX_CARD_PHOTOS, pairKey, type PhotoGroupAnswers, type PhotoGroupsCard, type PhotoQuestion } from "../../../shared/photo-groups.ts";
 import { safeHref } from "./render.ts";
 
 export type PlanAction = "apply_plan" | "finalise_plan";
@@ -50,6 +51,10 @@ export interface OptionalItem {
 export interface OptionalCard {
   items: OptionalItem[];
 }
+/** The photo groups card, with the user's answers kept on it (so a redraw of the panel keeps them, like the review card's thumbs). */
+export interface PhotoGroups extends PhotoGroupsCard {
+  answers: PhotoGroupAnswers;
+}
 export interface Feedback {
   value: 0 | 1;
   reasons: string[];
@@ -65,6 +70,7 @@ export interface Message {
   question?: Question | null;
   review?: Review | null;
   optional?: OptionalCard | null;
+  photoGroups?: PhotoGroups | null;
   /** An editor's photos (signed URLs, or the local previews of the ones just sent) and their numbers in the chat (photo-7 is 7). */
   images?: string[];
   numbers?: number[];
@@ -118,6 +124,36 @@ export function cleanCards(list: unknown, origin: string): Card[] {
     });
   });
   return out;
+}
+
+const photoNum = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 10000;
+/**
+ * The photo groups card (shared/photo-groups.ts): recipes of whole photo numbers, each photo in one recipe only, at most MAX_CARD_PHOTOS photos;
+ * questions only about two different photos on the card, once each. Plain strings, cut to size. Null when there is no recipe.
+ */
+export function cleanPhotoGroups(raw: unknown): PhotoGroups | null {
+  if (!isObj(raw) || !Array.isArray(raw.groups)) return null;
+  const seen = new Set<number>();
+  const groups: PhotoGroups["groups"] = [];
+  for (const g of raw.groups as unknown[]) {
+    if (!isObj(g) || !Array.isArray(g.photos)) continue;
+    const photos = [...new Set((g.photos as unknown[]).filter(photoNum))].filter((n) => !seen.has(n)).sort((x, y) => x - y);
+    if (!photos.length || seen.size + photos.length > MAX_CARD_PHOTOS) continue;
+    photos.forEach((n) => seen.add(n));
+    groups.push({ photos, title: typeof g.title === "string" && g.title.trim() ? g.title.trim().slice(0, 80) : "No title", staged: g.staged === true });
+  }
+  if (!groups.length) return null;
+  groups.sort((x, y) => x.photos[0] - y.photos[0]);
+  const questions: PhotoQuestion[] = [];
+  const asked = new Set<string>();
+  for (const q of Array.isArray(raw.questions) ? (raw.questions as unknown[]) : []) {
+    if (!isObj(q) || !photoNum(q.a) || !photoNum(q.b) || q.a === q.b || !seen.has(q.a) || !seen.has(q.b)) continue;
+    const [a, b] = q.a < q.b ? [q.a, q.b] : [q.b, q.a];
+    if (asked.has(pairKey(a, b)) || questions.length >= 10) continue;
+    asked.add(pairKey(a, b));
+    questions.push({ a, b, kind: q.kind === "check" ? "check" : "unsure", why: typeof q.why === "string" ? q.why.trim().slice(0, 300) : "" });
+  }
+  return { groups, questions, answers: { pairs: {}, moves: {} } };
 }
 
 /** A question from ask_user: { question, options (2-6 short strings), multi }, or null. */
@@ -313,6 +349,8 @@ export function cleanServerMessages(list: unknown, origin: string, photoBase = "
       if (review) msg.review = review;
       const optional = cleanOptional(m.optional, origin, photoBase);
       if (optional) msg.optional = optional;
+      const photoGroups = cleanPhotoGroups(m.photo_groups);
+      if (photoGroups) msg.photoGroups = photoGroups;
       const cards = cleanCards(m.cards, origin);
       if (cards.length) msg.cards = cards;
       const nav = cleanNav(m.nav, origin);
@@ -327,7 +365,7 @@ export function cleanServerMessages(list: unknown, origin: string, photoBase = "
         };
       }
     }
-    if (msg.content || msg.cards || msg.question || msg.review || msg.optional || msg.images) out.push(msg);
+    if (msg.content || msg.cards || msg.question || msg.review || msg.optional || msg.photoGroups || msg.images) out.push(msg);
   });
   return out;
 }

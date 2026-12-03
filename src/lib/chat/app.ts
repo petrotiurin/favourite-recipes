@@ -8,7 +8,8 @@
 // and the chips sit exactly where they were put; `renderAll()` rebuilds it from the conversation, as a page load does.
 import { signal } from "@preact/signals";
 import type { Auth } from "../auth.ts";
-import type { Message, OptionalCard, PhotoState, Question, Reply, Review } from "./clean.ts";
+import type { Message, OptionalCard, PhotoGroups, PhotoState, Question, Reply, Review } from "./clean.ts";
+import type { GroupViewer } from "./photo-groups.ts";
 import { contextLabel, startersFor } from "./labels.ts";
 import type { PendingPhoto } from "./photo-files.ts";
 import {
@@ -49,6 +50,7 @@ export type Entry = { key: number } & (
   | { kind: "question"; q: Question; old: boolean }
   | { kind: "review"; review: Review; old: boolean }
   | { kind: "optional"; card: OptionalCard; old: boolean }
+  | { kind: "photo_groups"; card: PhotoGroups; old: boolean }
   | { kind: "chips"; replies: Reply[]; old: boolean }
   | { kind: "status"; text: string; hidden: boolean; reading?: boolean }
   | { kind: "error"; text: string }
@@ -156,6 +158,10 @@ export class ChatApp {
   sendQueued = false;
   creating: Promise<string | null> | null = null;
   viewer: Viewer | null = null;
+  /** A photo of the photo groups card enlarged, with its recipe and the "Belongs to" sheet. */
+  groupViewer: GroupViewer | null = null;
+  /** "Fix a grouping" is on for this card: a tap on one of its photos opens the "Belongs to" sheet straight away. */
+  fixingGroups: PhotoGroups | null = null;
 
   // --- the tray (tray.ts) ---
   trayData: Tray | null = null;
@@ -321,6 +327,7 @@ export class ChatApp {
   /** Draws the whole log again from the conversation (as a page load would). */
   renderAll(): void {
     if (this.viewer && (this.locked || this.viewer.chatId !== this.chat.id)) closeViewer(this); // a poll redraws the same chat: the enlarged photo stays open
+    this.groupViewer = null; // its card is drawn again from the conversation
     this.entries = [];
     this.statusEntry = null;
     this.photoLine = null;
@@ -340,6 +347,7 @@ export class ChatApp {
       const last = i === this.chat.messages.length - 1;
       this.push(this.messageEntry(m, last));
       if (editorChat && m.role === "assistant" && m.turn_id) this.push({ key: this.key(), kind: "feedback", m, old: !last, convId: this.chat.id });
+      if (m.photoGroups && last && editorChat) this.push({ key: this.key(), kind: "photo_groups", card: m.photoGroups, old: false });
       if (m.question && last) this.push({ key: this.key(), kind: "question", q: m.question, old: false });
       if (m.review && last && editorChat) this.push({ key: this.key(), kind: "review", review: m.review, old: false });
       if (m.optional && last && editorChat) this.push({ key: this.key(), kind: "optional", card: m.optional, old: false });
@@ -353,17 +361,17 @@ export class ChatApp {
   /** Only the last message's chips and buttons are live; older ones fade and stop responding. */
   retireChips(): void {
     for (const e of this.entries) {
-      if (e.kind === "intro" || e.kind === "chips" || e.kind === "question" || e.kind === "review" || e.kind === "optional") e.old = true;
+      if (e.kind === "intro" || e.kind === "chips" || e.kind === "question" || e.kind === "review" || e.kind === "optional" || e.kind === "photo_groups") e.old = true;
       else if (e.kind === "message" && e.nav) e.navOld = true;
     }
     this.redraw();
   }
   /** A question or a review card is waiting for an answer (the input then invites a typed one; on a phone the tray folds for a review). */
   liveQuestion(): boolean {
-    return this.entries.some((e) => (e.kind === "question" || e.kind === "review" || e.kind === "optional") && !e.old);
+    return this.entries.some((e) => (e.kind === "question" || e.kind === "review" || e.kind === "optional" || e.kind === "photo_groups") && !e.old);
   }
   reviewLive(): boolean {
-    return this.entries.some((e) => (e.kind === "review" || e.kind === "optional") && !e.old);
+    return this.entries.some((e) => (e.kind === "review" || e.kind === "optional" || e.kind === "photo_groups") && !e.old);
   }
 
   setStatus(text: string): void {

@@ -28,6 +28,20 @@
   --fill-edge: rgba(188, 84, 34, 0.55);
   --backdrop: rgba(22, 21, 20, 0.42);
   --raised: #ffffff;
+  /* The photo groups card only (design.md): which recipe a read photo went into. Identity, never state; always shown with the recipe's letter. */
+  --group-1: #3b67ad;
+  --group-2: #4a7a37;
+  --group-3: #b03c69;
+  --group-4: #86680d;
+  --group-5: #4f5d6e;
+  --group-6: #7a4d2e;
+  --group-1-soft: #edf2f9;
+  --group-2-soft: #eef4ea;
+  --group-3-soft: #f9edf2;
+  --group-4-soft: #f7f2e1;
+  --group-5-soft: #eff1f3;
+  --group-6-soft: #f5eee9;
+  --on-group: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -55,6 +69,19 @@
     --fill-edge: rgba(224, 128, 76, 0.7);
     --backdrop: rgba(0, 0, 0, 0.55);
     --raised: #36332f;
+    --group-1: #8fb1ea;
+    --group-2: #9bcb84;
+    --group-3: #ef94b6;
+    --group-4: #dfc15a;
+    --group-5: #a9b6c6;
+    --group-6: #d6a483;
+    --group-1-soft: #1c2533;
+    --group-2-soft: #1d281a;
+    --group-3-soft: #2e1c24;
+    --group-4-soft: #2b2513;
+    --group-5-soft: #22262b;
+    --group-6-soft: #2c221b;
+    --on-group: #12110f;
   }
 }
 
@@ -3574,4 +3601,492 @@ button.chat-attachment-state {
   .tray-problem {
     color: #f6a29b;
   }
+}
+
+/* --- The photo groups card (src/islands/chat/PhotoGroups.tsx; docs/parallel-photo-reading.md 2.8) ---
+   Each recipe the read photos made has a letter and a hue (--group-n), carried on the card, on the badges of the photos in the user's own
+   message, and in the enlarged view. The hue only helps; the letter is always there. */
+.group-hue-1 { --gc: var(--group-1); --gs: var(--group-1-soft); }
+.group-hue-2 { --gc: var(--group-2); --gs: var(--group-2-soft); }
+.group-hue-3 { --gc: var(--group-3); --gs: var(--group-3-soft); }
+.group-hue-4 { --gc: var(--group-4); --gs: var(--group-4-soft); }
+.group-hue-5 { --gc: var(--group-5); --gs: var(--group-5-soft); }
+.group-hue-6 { --gc: var(--group-6); --gs: var(--group-6-soft); }
+
+/* a sent photo in a recipe: its number badge takes the recipe's hue and letter ("5 · B"), and the photo a thin ring */
+.chat-shot.is-grouped .chat-photo {
+  box-shadow: 0 0 0 2px var(--gc);
+}
+.is-grouped > .chat-photo-num {
+  background: var(--gc);
+  color: var(--on-group);
+}
+.chat-photo-letter {
+  font-weight: 500;
+}
+
+.chat-group-chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 7px;
+  background: var(--gc);
+  color: var(--on-group);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.chat-group-chip.is-big {
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.chat-groups {
+  flex: none; /* the log is a flex column */
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.chat-groups.is-old {
+  opacity: 0.45;
+}
+.chat-groups-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.85rem 0.8rem;
+}
+.chat-groups-sec + .chat-groups-sec {
+  border-top: 1px solid var(--line);
+}
+.chat-groups-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.chat-groups-title {
+  font-weight: 600;
+}
+.chat-groups-count {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* one of the card's photos: a button that enlarges it */
+.chat-gshot {
+  position: relative;
+  display: block;
+  width: 3.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.chat-gshot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chat-gshot-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px;
+  background: var(--track);
+  border: 1px solid var(--border);
+}
+.chat-gshot.is-grouped .chat-gshot-img {
+  border: 2px solid var(--gc);
+}
+.chat-gshot .chat-photo-num {
+  left: 0.2rem;
+  bottom: 0.2rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  line-height: 1.15rem;
+  font-size: 0.68rem;
+}
+.chat-gshot:not(.is-large) .chat-photo-letter {
+  display: none; /* the row's chip already names the recipe */
+}
+.chat-gshot.is-large {
+  width: 100%;
+}
+.chat-gshot.is-large .chat-gshot-img {
+  aspect-ratio: 9 / 14;
+}
+.chat-gshot.is-large .chat-photo-num {
+  left: 0.35rem;
+  bottom: 0.35rem;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  line-height: 1.5rem;
+  font-size: 0.78rem;
+}
+.chat-gshot-zoom {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  pointer-events: none;
+}
+.chat-gshot-zoom .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.chat-groups.is-fixing .chat-group-shots .chat-gshot-img {
+  outline: 2px dashed var(--border);
+  outline-offset: 2px;
+}
+.chat-groups.is-fixing .chat-gshot {
+  cursor: pointer;
+}
+
+/* an unsure pair: both photos side by side, what the reader saw, the two answers */
+.chat-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.chat-pair-shots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.chat-pair-fig {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+}
+.chat-pair-cap {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.chat-pair-cap strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.chat-pair-why {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: var(--track);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.chat-pair-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.chat-pair-answers .chat-chip {
+  justify-content: center;
+}
+.chat-pair-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+.chat-pair-done-text strong {
+  font-weight: 600;
+}
+
+/* the recipes, as the answers would make them */
+.chat-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem;
+  border-radius: 10px;
+  background: var(--gs);
+}
+.chat-group-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.chat-group-name {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.chat-group-tag {
+  margin-left: 0.4rem;
+  color: var(--text-muted);
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.chat-group-tag.is-changed {
+  color: var(--accent-ink);
+}
+.chat-group-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.chat-groups-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.chat-groups-foot {
+  gap: 0.4rem;
+}
+.chat-groups-will {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.chat-groups-done {
+  justify-content: center;
+  width: 100%;
+}
+.chat-groups-quiet {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.chat-groups-quiet .text-button {
+  min-height: 2.75rem;
+  font-size: 0.85rem;
+}
+
+/* a photo of the card enlarged: over the whole panel, its recipe on top, flick through the card's photos, the quiet move at the foot */
+.chat-gview {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: rgba(0, 0, 0, 0.93);
+  color: #f3f1ec;
+}
+.chat-gview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: max(0.7rem, env(safe-area-inset-top)) 0.8rem 0.5rem;
+}
+.chat-gview-cap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.92rem;
+}
+.chat-gview-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-gview-close,
+.chat-gview-nav {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+}
+.chat-gview-close {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+}
+.chat-gview-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.6rem;
+}
+.chat-gview-stage.is-grouped .chat-viewer-img {
+  box-shadow: 0 0 0 3px var(--gc);
+}
+.chat-gview-missing {
+  color: #cfcac2;
+}
+.chat-gview-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+}
+.chat-gview-nav.is-prev {
+  left: 0.4rem;
+}
+.chat-gview-nav.is-next {
+  right: 0.4rem;
+}
+.chat-gview-nav:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
+.chat-gview-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.8rem 0.2rem;
+}
+.chat-gview-dot {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.3rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #2c2a27;
+  color: #cfcac2;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.chat-gview-dot.is-grouped {
+  background: var(--gc);
+  color: var(--on-group);
+}
+.chat-gview-dot[aria-current="true"] {
+  border-color: #fff;
+}
+.chat-gview-bottom {
+  display: flex;
+  justify-content: center;
+  padding: 0.3rem 1rem max(0.9rem, env(safe-area-inset-bottom));
+}
+.chat-gview-wrong {
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  color: #cfcac2;
+  font: inherit;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chat-gview :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* "Belongs to": a sheet over the enlarged photo */
+.chat-belongs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 75%;
+  overflow-y: auto;
+  padding: 0.95rem 0.9rem max(1rem, env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.3);
+}
+.chat-belongs-title {
+  margin: 0 0 0.2rem;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+.chat-belongs-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-belongs-opt[aria-checked="true"] {
+  border-color: var(--accent-strong);
+  background: var(--current-soft);
+}
+.chat-belongs-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-belongs-words strong {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.chat-belongs-words small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.chat-belongs-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1.5px dashed var(--text-muted);
+  border-radius: 7px;
+  color: var(--text-muted);
+}
+.chat-belongs-sep {
+  margin: 0.3rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.chat-belongs .text-button {
+  align-self: center;
+  min-height: 2.75rem;
 }

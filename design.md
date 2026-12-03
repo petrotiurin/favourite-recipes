@@ -25,7 +25,10 @@ to cook next.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.
 - **One accent, and colour means something.** Orange is the only accent and also this week's colour. Two reserved hues besides
   it: purple only for drafts, teal only for next week. No other colours for state (no green, red or blue); error messages are
-  the one exception (a muted red box).
+  the one exception (a muted red box). The second exception is the chat's photo groups card: each recipe made from the
+  user's photos gets a group hue (`--group-1` … `--group-6`) so the same recipe is recognisable on the card, on the photo
+  badges and in the enlarged view. A group hue always comes with the recipe's letter (A, B, C…), never alone, and means only
+  "these photos are one recipe".
 - **Calm states.** Highlight with low-opacity tints of the accent, not solid fills. A screen full of "done" rows should still
   look quiet. Solid accent fills are for the one primary action on screen.
 - **Batch writes.** Every save is a commit and a site deploy, so editing UIs collect changes locally and send them with one
@@ -70,6 +73,7 @@ tokens, never raw hex values in rules.
 | `--icon-muted` | `#a39a90` | Inactive icons (an empty house, an unticked circle) |
 | `--draft` / `--draft-soft` | plum `#6e4d96` | Drafts only |
 | `--next` | teal `#2b6c6e` (dark `#7fc4c1`) | Next week only |
+| `--group-1` … `--group-6` (+ `-soft`) | blue, green, rose, ochre, slate, brown | The chat's photo groups only, always with the group's letter |
 
 ## Type
 
@@ -124,3 +128,7 @@ gets a line here.
   tapping, with a hidden range input for keyboard and screen readers.
 - **Photo bubbles**: overlapping round recipe photos with a ring, showing which recipes something is for.
 - **Status line**: one quiet line for progress and messages; a muted red box for errors.
+- **Photo groups card** (`.chat-groups`, chat only): which of the user's photos make which recipe. Unsure pairs one at a time
+  (both photos side by side, *Same recipe* / *Two recipes*), then every recipe with its letter, hue and photos as a live preview,
+  then one Done with fixed words. Any photo enlarges (`.chat-gview`, flick through the card's photos); moving a photo is a quiet
+  "Wrong recipe?" there, opening the "Belongs to" sheet. Rare corrections stay out of the way.

@@ -11,6 +11,8 @@ import { loadTray, trayView, trayAction, trayNote, dropItem, regeneratePhoto, st
 import { optionalCard, parseOptionalAnswers, optionalAnswersText, optionalOpen, optionalLine } from "../lib/optional-review.ts";
 import { recipeSummaries } from "../lib/recipes.ts";
 import { thisWeeksDrafts, reviewCard, parseAnswers, answersText, stageReview, reviewOpen, isPromoteIt } from "../lib/draft-review.ts";
+import { openPhotoGroups, parsePhotoAnswers, applyPhotoAnswers, cardForNotes } from "../lib/photo-groups.ts";
+import { answersText as photoAnswersText, type PhotoGroupAnswers, type PhotoGroupsCard } from "../../shared/photo-groups.ts";
 import { chatEnabled, publicChatEnabled, DISABLED_BODY, SIGNIN_BODY } from "../lib/chat-switch.ts";
 import { errorName, isRecord } from "../lib/chat-ui.ts";
 import { errorMessage } from "../lib/errors.ts";
@@ -71,6 +73,9 @@ import {
 //                                     Done on the drafts review card (thumbs; a draft left out is kept for the coming week): the server
 //                                     stages every answer at once (no model), then the model
 //                                     builds the shopping list if one is needed. Only while that card is the open question of the chat
+//   POST   /chat { action: "photo_groups", answers: { pairs: { "3-5": "same" | "two" }, moves: { "5": 3 | "new" | "skip" } }, conversation_id }
+//                                     Done on the photo groups card (lib/photo-groups.ts): the answers become join / split / skip corrections
+//                                     (no model); the photos that changed are read again and reported. Only while that card is open
 //   POST   /chat/uploads              one photo, uploaded as soon as it is picked ({ image: data URL, conversation_id? }): checked and re-encoded like
 //                                     `images`, stored, answered with { path, conversation_id } (a new conversation is made for a first message).
 //                                     The message then sends `image_paths` (picked order) instead of the photos themselves
@@ -511,6 +516,9 @@ export async function POST(request: Request) {
   let optionalReview = false; // Done on the optional items card
   let optionalItems: OptionalItem[] = [];
   let optionalAnswers: Record<string, "keep" | "drop"> = {};
+  let photoGroups = false; // Done on the photo groups card
+  let photoCard: PhotoGroupsCard | null = null;
+  let photoAnswers: PhotoGroupAnswers = { pairs: {}, moves: {} };
   let history: ModelMessage[] = [];
   let rows: StoredRow[] = []; // the conversation's stored rows (an editor's)
   let imagePaths: string[] = []; // photos uploaded on pick (POST /chat/uploads), in picked order
@@ -518,6 +526,11 @@ export async function POST(request: Request) {
     finalise = body.action === "finalise";
     review = body.action === "review_drafts";
     optionalReview = body.action === "review_optional";
+    photoGroups = body.action === "photo_groups";
+    if (photoGroups) {
+      if ((Array.isArray(body.images) && body.images.length) || (Array.isArray(body.image_paths) && body.image_paths.length)) return reply({ error: "Photos can't go with the answers." }, 400);
+      if (!isUuid(body.conversation_id)) return reply({ error: "That question isn't in a chat." }, 400);
+    }
     if (optionalReview) {
       if ((Array.isArray(body.images) && body.images.length) || (Array.isArray(body.image_paths) && body.image_paths.length)) return reply({ error: "Photos can't go with the answers." }, 400);
       if (!isUuid(body.conversation_id)) return reply({ error: "That question isn't in a chat." }, 400);
@@ -547,7 +560,7 @@ export async function POST(request: Request) {
       if (parsed.error !== undefined) return reply({ error: parsed.error }, 400);
       reviewAnswers = parsed.answers;
     }
-    const hasImages = Array.isArray(body.images) && body.images.length > 0 && !finalise && !review && !optionalReview;
+    const hasImages = Array.isArray(body.images) && body.images.length > 0 && !finalise && !review && !optionalReview && !photoGroups;
     if (body.images !== undefined && body.images !== null && !Array.isArray(body.images)) return reply({ error: "Photos must be a list." }, 400);
     const givenPaths = body.image_paths;
     const uploaded = Array.isArray(givenPaths) && givenPaths.every((p): p is string => isUploadPath(p)) && new Set(givenPaths).size === givenPaths.length ? givenPaths : null;
@@ -589,6 +602,14 @@ export async function POST(request: Request) {
       if (lockHeld(convo)) return reply({ busy: true, error: "I'm still working on the last answer. Your message goes as soon as I'm done." }, 409);
       if (review && !reviewOpen(rows)) return reply({ error: "Those drafts were already answered." }, 409);
       if (optionalReview && !optionalOpen(rows)) return reply({ error: "Those items were already answered." }, 409);
+      if (photoGroups) {
+        photoCard = openPhotoGroups(rows);
+        if (!photoCard) return reply({ error: "Those photos were already answered." }, 409);
+        const parsed = parsePhotoAnswers(body.answers, photoCard);
+        if (parsed.error !== undefined) return reply({ error: parsed.error }, 400);
+        photoAnswers = parsed.answers;
+        storedUser = { role: "user", content: photoAnswersText(photoCard, photoAnswers).slice(0, MAX_USER_CHARS) };
+      }
     }
     // `messages` is built after the photos are checked and stored (below)
   } else {
@@ -610,7 +631,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const shortcutOk = isEditor && !finalise && !review && !optionalReview && !images.length && !imagePaths.length && promoteQuestionOpen(history);
+  const shortcutOk = isEditor && !finalise && !review && !optionalReview && !photoGroups && !images.length && !imagePaths.length && promoteQuestionOpen(history);
   const notYet = shortcutOk && isNotYet(storedUser.content);
   const promoteIt = shortcutOk && isPromoteIt(storedUser.content); // the switch and the drafts review card, no model call
   const turnId = newId();
@@ -619,6 +640,7 @@ export async function POST(request: Request) {
   let photos: PhotoNumber[] = []; // every photo of the conversation, this message's included: [{ n, path }]
   let reads: PhotoReadRow[] = []; // the conversation's photo_reads rows
   let lockToken: string | null = null;
+  let claimed: Awaited<ReturnType<typeof claimEvents>> = []; // the notes from the site this turn hands to the model
   if (isEditor) {
     try {
       if (!convo) {
@@ -632,7 +654,7 @@ export async function POST(request: Request) {
       if (!(await takeTurnLock(convo.id, lockToken, TURN_LOCK_MS()))) {
         return reply({ busy: true, error: "I'm still working on the last answer. Your message goes as soon as I'm done." }, 409);
       }
-      await claimEvents(convo.id); // any note from the site not handed over yet goes to the model in THIS turn
+      claimed = await claimEvents(convo.id); // any note from the site not handed over yet goes to the model in THIS turn
       if (body?.conversation_id !== undefined && body?.conversation_id !== null) {
         // read the chat again now that this turn holds the lock: a note stored while this request was being checked (uploads re-encoded, limits
         // counted) is in the history the model gets, and the photo numbers can't collide with a turn that just finished in another tab
@@ -651,6 +673,10 @@ export async function POST(request: Request) {
         if (optionalReview && !optionalOpen(rows)) {
           await afterTurn(convo.id, lockToken, { origin: originOf(request) });
           return reply({ error: "Those items were already answered." }, 409);
+        }
+        if (photoGroups && !openPhotoGroups(rows)) {
+          await afterTurn(convo.id, lockToken, { origin: originOf(request) });
+          return reply({ error: "Those photos were already answered." }, 409);
         }
       }
       if (finalise) await startFinalise(caller);
@@ -855,6 +881,18 @@ export async function POST(request: Request) {
             await finish(await optionalStep(drops ? `Done: ${drops === 1 ? "that item is" : `those ${drops} items are`} off this week's list.` : "Done: everything stays on the list."));
             return;
           }
+          if (photoGroups && photoCard) {
+            // Done on the photo groups card: the answers become corrections, no model call; the photos that changed are read again
+            emit({ type: "status", text: "Regrouping your photos…" });
+            const { line } = await applyPhotoAnswers(conversation().id, photoCard, photoAnswers, { caller, origin: originOf(request) });
+            emit({ type: "tray", added: [] });
+            emit({ type: "text", delta: line });
+            emit({ type: "done", suggestions: false });
+            output = line;
+            trace.event({ name: "photo-groups-answers", metadata: { card: photoCard, answers: photoAnswers } });
+            await store([{ role: "assistant", content: line }]);
+            return;
+          }
           if (promoteIt) {
             // "Promote it": the switch goes in the tray, then ONE card asks about every draft of this week (design 7.1), with no model call
             const now = await loadTray();
@@ -946,8 +984,14 @@ export async function POST(request: Request) {
           output = result.reply;
           shown = result.shown;
           if (isEditor) {
+            // a photo report handed over in this turn: the site's groups card goes under the reply (lib/photo-groups.ts)
+            const card = claimed.length ? await cardForNotes(conversation().id, claimed) : null;
+            if (card) {
+              emit({ type: "photo_groups", ...card });
+              shown = { ...(shown || {}), photo_groups: card };
+            }
             try {
-              await appendMessages(conversation().id, result.produced, { turnId, traceId: trace.traceId });
+              await appendMessages(conversation().id, card ? [...result.produced, { role: "assistant", content: "", ui: { photo_groups: card } }] : result.produced, { turnId, traceId: trace.traceId });
             } catch (err) {
               console.error("Saving the answer failed:", errorMessage(err));
             }

@@ -64,12 +64,13 @@ each recipe once.
    first pass on single photos and no second pass.
 4. **The reader is the last check.** It reports `mixed_recipes` when a group holds two recipes; the report turns that into
    a question rather than staging it.
-5. **Doubt goes to the user, through the main model:** an unsure pair is listed in the report, e.g. "photos 4 and 5 may be
-   one recipe (photo-4 has no method; photo-5 has no title)". The main model asks with `ask_user` (*Same recipe* · *Two
-   recipes*); the badges in the panel make "4 and 5" mean something to the user.
-6. **Corrections by message:** "3 and 4 are one recipe" / "2 and 5 are different" makes the main model call
-   `read_recipe_photos` with `join: [[3, 4]]` or `split: [2, 5]` (any pair, not only neighbours). The affected photos go back
-   on the queue and are grouped and read again.
+5. **Doubt goes to the user, on a card:** an unsure pair (and a "check" pair) is listed in the report, and the site adds the
+   photo groups card (2.8) under the reply to it, with both photos side by side and what the reader saw. The main model only
+   says a couple of photos need a look; it no longer asks with `ask_user`.
+6. **Corrections on the card or by message:** the card's quiet "Wrong recipe?" moves a photo to another recipe, to a recipe of
+   its own, or leaves it out (2.8). Typed, "3 and 4 are one recipe" / "2 and 5 are different" makes the main model call
+   `read_recipe_photos` with `join: [[3, 4]]` or `split: [2, 5]` (any pair, not only neighbours). Either way the affected
+   photos go back on the queue and are grouped and read again.
 
 **No fallback.** If Jev fails, a transient error (timeout, 429, 5xx) is retried once with the photos' attempts; anything
 else (out of credit, a reply that doesn't parse) fails those photos with a clear reason ("the photo grouping model
@@ -334,6 +335,33 @@ people's turns behind each other and blurs whose sign-in a turn runs under.
 - Replay: photos are never replayed to the main model any more (`withReplayImages` turns them into
   `[photo-3: read as "Dal makhani"]` notes), so `REPLAY_MAX_IMAGES` and the image parts in the main thread go.
 
+### 2.8 The photo groups card: answering and correcting the grouping (P8)
+
+Phone first. Asking one pair at a time with chips made "photos 4 and 5" hard to follow (the photos were far up the chat and
+small), and a wrong join or split could only be fixed by typing. So the turn that hands a photo report to the model (the
+follow-up, or the user's own next turn) ends with **one card the server builds from `photo_reads`**, never from the model
+(`mcp-server/lib/photo-groups.ts`, `buildCard`): every recipe the report's photos went into (title as read, photo numbers,
+already in the tray or not) and the pairs to ask about (`pairsToAsk`: unsure, and "check" for a chain join the model doubted),
+each with what the reader saw. It is stored on an assistant row (`ui.photo_groups`) and streamed as a `photo_groups` event.
+
+- **Letters and hues.** Each recipe gets a letter (A, B, C…) and one of six group hues (design.md's exception), shown on the
+  card, on the badges of the photos in the user's own message ("3 · B") and in the enlarged view. The letter is always there,
+  so the hue is never the only cue.
+- **Questions first, one at a time:** both photos large and side by side, tappable, with "Photo 2 has no method. Photo 3 has
+  no title or ingredients."; *Same recipe* / *Two recipes*. An answered one folds to a line with Change.
+- **Live preview.** The recipe list below redraws as the user answers, with the logic the server applies
+  (`shared/photo-groups.ts`: `groupsAfter`, `correctionsFor`, `answersText`), so they can't disagree. Changed recipes say
+  "changed"; recipes already in the plan say so.
+- **Corrections are quiet:** a tap on any photo enlarges it (`.chat-gview`: flick through the card's photos, Escape or Back
+  closes); "Wrong recipe? Move this photo" there opens the "Belongs to" sheet (another recipe, with "Already in the plan: it
+  will be updated." where it applies; a recipe of its own; not a recipe). "Fix a grouping" under Done says which photo to tap.
+- **One Done** (disabled until every question is answered) sends one message in fixed words ("Photos 2 and 3: same recipe.
+  Leave out photo 5.") with `action: "photo_groups"` and `{ pairs, moves }`. The server checks them against the open card
+  (the newest one since the user's last message; 409 once answered), turns them into `join`, `split`, `skip` and `remember`
+  (a "two recipes" answer about photos already apart: stored in `split_from`, nothing read again) through `applyCorrections`,
+  and answers with a fixed line, no model call. The changed photos are read again and the next report brings a fresh card.
+- Only the newest card is live; an answered one fades.
+
 ## 3. Models and settings
 
 The reader is configured on its own, separately from the conversation:
@@ -507,5 +535,8 @@ Details decided while building:
   Real runs: 7 interleaved photos grouped in about 1s, then 3 group reads in 4.5s; 16 photos (120 pairs) in 0.8s, the look-alike soups left
   as unsure questions rather than joined. Migration `20261203000000_photo_grouping.sql` adds `same` and `split_from`; `split_from_prev` and
   `recipe` stay for older rows but are no longer written.
+- **The photo groups card (2.8)** replaced asking unsure pairs with `ask_user`: server side `lib/photo-groups.ts` (build, open card, parse,
+  apply) and the `photo_groups` branch in `api/chat.ts`; the shared logic in `shared/photo-groups.ts`; the panel in `src/lib/chat/photo-groups.ts`
+  and `src/islands/chat/PhotoGroups.tsx`. The report note records its photo numbers (`photos`) so the card covers exactly them.
 - **Not built:** `?after=` on `GET /chat/conversations/:id` (the panel reloads the whole conversation; fine at our size), and recording the user's
   corrections as Langfuse scores (the report trace records every pair's probability and decision and every duplicate check, as metadata).

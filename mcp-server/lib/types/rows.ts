@@ -43,6 +43,8 @@ export interface MessageUi {
   question?: ChatEventDataMap["question"];
   review?: ChatEventDataMap["review"];
   optional?: ChatEventDataMap["optional"];
+  /** The photo groups card (shared/photo-groups.ts), added by the site after a turn that handed over a photo report. */
+  photo_groups?: ChatEventDataMap["photo_groups"];
   /** The turn ended in an error: the message the panel shows. */
   error?: string;
 }
@@ -80,6 +82,8 @@ export interface StoredEvent {
   kind: string;
   content: string;
   summary?: string;
+  /** A photo report: the photos it covered (the groups card is built from them). */
+  photos?: number[];
 }
 /** The `content` of a messages row, as the server stores it. */
 export type StoredMessage = StoredUserMessage | StoredAssistantMessage | StoredToolMessage | StoredEvent;
@@ -125,6 +129,7 @@ export type PanelMessage =
       question?: ChatEventDataMap["question"];
       review?: ChatEventDataMap["review"];
       optional?: ChatEventDataMap["optional"];
+      photo_groups?: ChatEventDataMap["photo_groups"];
       feedback?: Feedback;
     };
 

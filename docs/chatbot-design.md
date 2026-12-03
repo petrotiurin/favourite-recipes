@@ -302,7 +302,7 @@ tray (§7). One `apply_plan` turns the tray into a single `batch_changes` commit
 | `show_recipes({ slugs, reason? })` | A row of recipe cards (photo, kicker, name, "20 min · 412 kcal"), each linking to its page. Up to 6 for a recommendation; a whole week when showing one (at most 14). |
 | `offer_navigation({ slug \| page, label })` | A button "Open Steamed rice". Never navigates by itself. |
 | `suggest_replies({ replies[] })` | Tappable suggested replies under the bot's message (see 6.1). |
-| `ask_user({ question, options[], multi? })` | A question that needs an answer before going on; the chat version of `AskUserQuestion`, which the plan-recipes guide relies on ("Photos 4 and 5 may be one recipe: Same recipe / Two recipes"). |
+| `ask_user({ question, options[], multi? })` | A question that needs an answer before going on; the chat version of `AskUserQuestion`, which the plan-recipes guide relies on (unreadable photos, duplicates; photos that may be one recipe are asked on the photo groups card instead, `docs/parallel-photo-reading.md` 2.8). |
 | `review_drafts()` (editors) | The drafts review card (7.1): one row per draft of this week, built by the server from the book, each with a thumbs up (liked) and down (not for us); no thumb = kept for the coming week. One **Done**. Done is answered by the server, not the model. |
 
 These return immediately with `{ shown: true }`, and the tapped reply arrives as the next user

@@ -26,3 +26,7 @@ export const TickIcon = () => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
+export const PrevIcon = () => <Svg stroke="2"><path d="m15 6-6 6 6 6" /></Svg>;
+export const NextIcon = () => <Svg stroke="2"><path d="m9 6 6 6-6 6" /></Svg>;
+/** Enlarge: two arrows out to the corners. */
+export const ExpandIcon = () => <Svg stroke="2.2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></Svg>;

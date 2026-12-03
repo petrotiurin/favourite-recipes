@@ -4,6 +4,7 @@
 import type { ChatApp } from "./app.ts";
 import { onAuthChange, refreshMe } from "./session.ts";
 import { closeViewer } from "./photos.ts";
+import { closeGroupViewer, showPicker } from "./photo-groups.ts";
 import { loadUi } from "./storage.ts";
 import { narrowScreen, renderTray, setAutoFold } from "./tray.ts";
 import { send } from "./turn.ts";
@@ -101,7 +102,9 @@ export function start(app: ChatApp): () => void {
     "keydown",
     (e) => {
       if (e.key !== "Escape" || app.panelHidden || doc.body.classList.contains("sheet-open")) return;
-      if (app.viewer) closeViewer(app, true); // an enlarged photo goes back to the chat first
+      if (app.groupViewer?.picker) showPicker(app, false); // the "Belongs to" sheet first, then the enlarged photo
+      else if (app.groupViewer) closeGroupViewer(app, true);
+      else if (app.viewer) closeViewer(app, true); // an enlarged photo goes back to the chat first
       else app.close();
     },
     { signal },

@@ -100,6 +100,7 @@ describe("the /chat events", () => {
     question: { question: "Which?", options: ["a", "b"], multi: false },
     review: { drafts: [{ slug: "a", title: "A", image: "", url: "u", meta: "10 min", also_next: false, answer: "liked" }] },
     optional: { items: [{ item: "lime", name: "Limes", quantity: "2", recipes: [{ slug: "a", title: "A", image: "" }] }] },
+    photo_groups: { groups: [{ photos: [1, 2], title: "Plum Tart", staged: false }, { photos: [3], title: "No title", staged: false }], questions: [{ a: 2, b: 3, kind: "unsure", why: "Photo 3 has no title." }] },
     tray: { added: ["1"], label: "A" },
     cards: { cards: [{ slug: "a", title: "A", image: "", kicker: { kind: "this", label: "This week" }, meta: "10 min", url: "u" }] },
     navigation: { label: "Open A", url: "u" },

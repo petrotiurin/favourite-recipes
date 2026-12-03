@@ -262,7 +262,15 @@ test("grouping: joins at 0.85 or more at any distance (interleaved recipes come 
   assert.equal(reader.parsePhotoId("photo-x"), null);
 });
 
-test("an unsure pair is asked about; 'Same recipe' joins them, they are read again together and staged as one card", async () => {
+const cardOf = (conv: any) => supabase.tables.messages.filter((m: any) => m.conversation_id === conv && m.role === "assistant" && m.content.ui?.photo_groups).at(-1)?.content.ui.photo_groups;
+const answer = async (conversation_id: any, answers: any, token = "owner-token") => {
+  const res = await post({ action: "photo_groups", conversation_id, message: "answers", answers, page: { page: "index" } }, token);
+  const out = res.status === 200 ? await events(res) : await res.json();
+  await background.backgroundIdle();
+  return { status: res.status, out };
+};
+
+test("an unsure pair is asked on the site's photo groups card (not by the model); 'Same recipe' there joins them, they are read again together and staged as one card", async () => {
   const cut = fakeRead("Plum Tart", { has_method: false, recipe: { instructions: [] } });
   const rest = fakeRead("", { has_title: false, has_ingredients: false, recipe: { title: "", ingredients: [] } });
   openrouter.sameFor = sameAs([[await colourKey(RED), await colourKey(GREEN), 0.6]]);
@@ -270,13 +278,32 @@ test("an unsure pair is asked about; 'Same recipe' joins them, they are read aga
   reads[await colourKey(GREEN)] = rest;
   reads[`together:${await colourKey(RED)},${await colourKey(GREEN)}`] = fakeRead("Plum Tart");
   const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN))] });
-  const first = notes(conversation_id)[0].content.content;
-  assert.match(first, /unsure: photo-1 and photo-2 may be one recipe \(photo-1 has no method; photo-2 has no title, no ingredients\)/);
-  assert.match(first, /photo-1: "Plum Tart"[^\n]*incomplete: no method/);
+  const first = notes(conversation_id)[0].content;
+  assert.deepEqual(first.photos, [1, 2], "the report records the photos it covered");
+  assert.match(first.content, /unsure: photo-1 and photo-2 may be one recipe \(photo-1 has no method; photo-2 has no title, no ingredients\)/);
+  assert.match(first.content, /Don't ask about the unsure pairs/);
   assert.equal(trayItems().length, 0, "nothing incomplete is staged");
   const asked = supabase.tables.messages.filter((m: any) => m.role === "assistant").flatMap((m: any) => m.content.tool_calls || []).find((c: any) => c.function.name === "ask_user");
-  assert.match(JSON.parse(asked.function.arguments).question, /Photos 1 and 2 may be one recipe/);
-  await say("Same recipe", { conversation_id });
+  assert.equal(asked, undefined, "the model doesn't ask about the pair itself");
+  // the follow-up's reply carries the card: both recipes and the question, with what the reader saw
+  assert.deepEqual(cardOf(conversation_id), {
+    groups: [{ photos: [1], title: "Plum Tart", staged: false }, { photos: [2], title: "No title", staged: false }],
+    questions: [{ a: 1, b: 2, kind: "unsure", why: "Photo 1 has no method. Photo 2 has no title or ingredients." }],
+  });
+  // the panel gets it with the conversation
+  const convo = await (await get(`conversations/${conversation_id}`)).json();
+  assert.deepEqual(convo.messages.at(-1).photo_groups.questions[0].a, 1);
+  // Done on the card: no model call, the photos are joined and read again together
+  const calls = openrouter.requests.length;
+  const { status, out } = await answer(conversation_id, { pairs: { "1-2": "same" }, moves: {} });
+  assert.equal(status, 200);
+  assert.match(out.filter((e: any) => e.name === "text").map((e: any) => e.data.delta).join(""), /Reading photos 1 and 2 again/);
+  const userRow = supabase.tables.messages.filter((m: any) => m.conversation_id === conversation_id && m.role === "user").at(-1);
+  assert.equal(userRow.content.content, "Photos 1 and 2: same recipe.", "the answers as fixed words");
+  const answerTurn = out.find((e: any) => e.name === "meta").data.turn_id;
+  const answerRows = supabase.tables.messages.filter((m: any) => m.turn_id === answerTurn && m.role === "assistant");
+  assert.deepEqual(answerRows.map((m: any) => [m.content.content, !!m.content.tool_calls]), [["Reading photos 1 and 2 again: I'll come back when they're read.", false]], "the answer itself made no model call");
+  assert.ok(openrouter.requests.length > calls, "the re-read's follow-up did");
   const second = notes(conversation_id)[1].content.content;
   assert.match(second, /photo-1\+2: read together: "Plum Tart"[^\n]*· ok/);
   assert.deepEqual(trayItems().map((i: any) => i.op.title), ["Plum Tart"]);
@@ -284,7 +311,47 @@ test("an unsure pair is asked about; 'Same recipe' joins them, they are read aga
   assert.equal(rows[1].joined_to, 1);
   assert.equal(rows[0].tray_item_id, rows[1].tray_item_id);
   assert.equal(openrouter.decisionRequests.length, 2, "the corrected photos were grouped again (the user's join wins)");
-  assert.match(notes(conversation_id)[1].content.content, /unsure: none/, "and not asked about again");
+  assert.match(second, /unsure: none/, "and not asked about again");
+  // the fresh report brings a fresh card: one recipe, already in the plan, nothing to ask
+  assert.deepEqual(cardOf(conversation_id), { groups: [{ photos: [1, 2], title: "Plum Tart", staged: true }], questions: [] });
+  // answered once only
+  const again = await answer(conversation_id, { pairs: {}, moves: {} });
+  assert.equal(again.status, 200, "the fresh card can be answered");
+  const thrice = await answer(conversation_id, { pairs: {}, moves: {} });
+  assert.equal(thrice.status, 409);
+});
+
+test("photo groups card: 'Two recipes' about photos already apart is remembered with nothing read again; a moved photo is split off and read on its own; a left-out photo is skipped", async () => {
+  openrouter.sameFor = sameAs([[await colourKey(RED), await colourKey(GREEN), 0.5], [await colourKey(BLUE), await colourKey(GREY), 0.95]]);
+  reads[await colourKey(RED)] = fakeRead("Miso Aubergine");
+  reads[await colourKey(GREEN)] = fakeRead("Lentil Soup");
+  reads[`together:${await colourKey(BLUE)},${await colourKey(GREY)}`] = fakeRead("Dal Makhani");
+  reads[await colourKey(GREY)] = fakeRead("Chana Masala");
+  reads[await colourKey(BLUE)] = fakeRead("Dal Makhani");
+  reads[await colourKey(YELLOW)] = fakeRead("Plum Tart");
+  const { conversation_id } = await say("add these", { images: [asUrl(await solid(RED)), asUrl(await solid(GREEN)), asUrl(await solid(BLUE)), asUrl(await solid(GREY)), asUrl(await solid(YELLOW))] });
+  const card = cardOf(conversation_id);
+  assert.deepEqual(card.groups.map((g: any) => g.photos), [[1], [2], [3, 4], [5]]);
+  assert.deepEqual(card.questions.map((q: any) => [q.a, q.b, q.kind]), [[1, 2, "unsure"]]);
+  const decisions = openrouter.decisionRequests.length;
+  // bad answers are refused
+  assert.equal((await answer(conversation_id, { pairs: { "1-2": "maybe" }, moves: {} })).status, 400);
+  assert.equal((await answer(conversation_id, { pairs: {}, moves: { "4": 99 } })).status, 400);
+  const { status, out } = await answer(conversation_id, { pairs: { "1-2": "two" }, moves: { "4": "new", "5": "skip" } });
+  assert.equal(status, 200);
+  const line = out.filter((e: any) => e.name === "text").map((e: any) => e.data.delta).join("");
+  assert.match(line, /Reading photos 3 and 4 again/);
+  assert.match(line, /Left out photo 5/);
+  const userRow = supabase.tables.messages.filter((m: any) => m.conversation_id === conversation_id && m.role === "user").at(-1);
+  assert.equal(userRow.content.content, "Photos 1 and 2: two recipes. Photo 4 is a recipe of its own. Leave out photo 5.");
+  const byN = (n: number) => supabase.tables.photo_reads.find((r: any) => r.conversation_id === conversation_id && r.n === n);
+  assert.deepEqual(byN(2).split_from, [1], "remembered, so it's never asked or joined again");
+  assert.equal(byN(1).status, "read");
+  assert.equal(byN(2).status, "read", "photos 1 and 2 aren't read again");
+  assert.deepEqual(byN(4).split_from, [3]);
+  assert.equal(byN(5).status, "skipped");
+  assert.equal(openrouter.decisionRequests.length, decisions + 1, "only the moved photos were grouped again");
+  assert.deepEqual(cardOf(conversation_id).groups.map((g: any) => [g.photos, g.title]), [[[3], "Dal Makhani"], [[4], "Chana Masala"]], "the next card covers the re-read photos");
 });
 
 test("a photo that carries on an already staged one is joined and REPLACES its card, whatever its title", async () => {

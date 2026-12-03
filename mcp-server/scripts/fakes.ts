@@ -173,7 +173,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     if (!lastCall) return tray("read_recipe_photos", joinAsk ? { join: [[Number(joinAsk[1]), Number(joinAsk[2])]] } : splitAsk ? { split: [[Number(splitAsk[1]), Number(splitAsk[2])]] } : { skip: [Number(skipAsk[1])] }, "");
     return done(skipAsk && !joinAsk && !splitAsk ? `Skipped photo ${skipAsk[1]}.` : "Done: I'll come back when they're read again.");
   }
-  // the site's note: photos read. Stage every recipe marked ok (one reply, several calls), ask about the first unsure pair.
+  // the site's note: photos read. Stage every recipe marked ok (one reply, several calls); the site's card asks about the unsure pairs.
   if (/photos read\./.test(full)) {
     const ok = [...full.matchAll(/^(photo-[\d+]+)[^\n]*· ok$/gm)].map((m) => m[1]).filter((id) => !/looks like/.test(full.split("\n").find((l: any) => l.startsWith(`${id}`)) || ""));
     const unsure = full.match(/unsure: photo-(\d+) and photo-(\d+) may be one recipe/);
@@ -181,10 +181,10 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
       const dish = full.match(/^(photo-\d+): a photo of a dish/m)?.[1];
       return scriptedStream({ ...opts, text: "", calls: ok.map((id) => ({ name: "stage_create_recipe", arguments: { from_photo: id, ...(dish && msgs.some((m: any) => m.role === "user" && /as the photo/.test(userText(m).toLowerCase())) ? { photo_from_attachment: Number(dish.slice(6)) } : {}) } })) });
     }
-    if (unsure && !after.some((m: any) => m.role === "assistant" && m.tool_calls?.some((c: any) => c.function.name === "ask_user"))) {
-      return scriptedStream({ ...opts, text: ok.length ? `Added ${ok.length} recipe${ok.length === 1 ? "" : "s"} from your photos to the tray.` : "", calls: [{ name: "ask_user", arguments: { question: `Photos ${unsure[1]} and ${unsure[2]} may be one recipe. Are they?`, options: ["Same recipe", "Two recipes"] } }] });
-    }
-    if (ok.length) return done(`Added ${ok.length} recipe${ok.length === 1 ? "" : "s"} from your photos to the tray; their photos are being made.`, "Add another", { label: "Finalise list", action: "finalise_plan" });
+    // unsure pairs are asked on the site's photo groups card under the reply, never by the model
+    const look = unsure || /^check: /m.test(full) ? " A couple of photos need a look on the card below." : "";
+    if (ok.length) return done(`Added ${ok.length} recipe${ok.length === 1 ? "" : "s"} from your photos to the tray; their photos are being made.${look}`, "Add another", { label: "Finalise list", action: "finalise_plan" });
+    if (look) return done(`I've read your photos.${look}`);
     if (/already in the (tray|book)|in this lot/.test(full)) return done("I've read your photos: those recipes are already in the tray or the book, so I didn't add them again. Say \"add mine anyway\" if they're different.", "What's planned?");
     return done("I've read your photos but there was nothing I could add straight away.", "Try again");
   }

@@ -14,6 +14,7 @@ import { userEmail } from "./auth.ts";
 import { loadTray, trayNote } from "./tray.ts";
 import { getEvent, conversationById, takeTurnLock, releaseTurnLock, claimEvents, unhandledEvents, getMessages, appendMessages, historyForModel, withPhotoNotes, photoList, newId } from "./chat-store.ts";
 import { readsOf, progressNote, startFollowUp } from "./photo-queue.ts";
+import { cardForNotes } from "./photo-groups.ts";
 import { errorMessage } from "./errors.ts";
 import type { ConversationLock, MessageRow } from "./types/rows.ts";
 
@@ -84,7 +85,9 @@ export async function runFollowUp(eventId: string, { origin }: { origin?: string
         followUp: true, // no corrections and no new reads from here: those wait for the user's own answer
       });
       output = result.reply;
-      await appendMessages(convo.id, result.produced, { turnId, traceId: trace.traceId });
+      // the site's photo groups card goes under the reply: every recipe the report's photos made, and the pairs to ask about
+      const card = await cardForNotes(convo.id, claimed);
+      await appendMessages(convo.id, card ? [...result.produced, { role: "assistant", content: "", ui: { photo_groups: card } }] : result.produced, { turnId, traceId: trace.traceId });
     } catch (err) {
       output = `error: ${errorMessage(err)}`;
       console.error(`The follow-up turn failed: ${errorMessage(err)}`);
