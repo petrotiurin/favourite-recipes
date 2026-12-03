@@ -149,6 +149,7 @@ Deploys are configured as follows:
 
 - The Vercel project's Root Directory is `mcp-server`.
 - `vercel.json`'s `ignoreCommand` skips any deploy whose commit doesn't touch this folder, so recipe commits made by the MCP don't redeploy it.
+- Only `main` deploys (`vercel.json`'s `git.deploymentEnabled`): pushes to other branches make no preview deployment. Every deployment Vercel keeps counts towards the Hobby plan's 10 GB of Function Storage (about 65 MB each, with `sharp`), and the previews from feature branches had filled 75% of it. Test a branch with `npm run dev` instead; to get one preview, deploy it by hand (`vercel deploy` from `mcp-server/`).
 - The Pages workflow ignores `mcp-server/**`.
 - **The backend is TypeScript that runs as written**: `api/*.ts`, `lib/*.ts` and the shared code in `../shared/*.ts` are run by Node 24 stripping the types (no compile step), so imports keep the `.ts` extension and `tsconfig.json` has `erasableSyntaxOnly`. Vercel ships `.ts` files imported from a function only when `vercel.json`'s `includeFiles` lists them (`lib/**`, `../shared/**`, `workflows/**`), and `shared/`'s dependencies come from the `postinstall` script (Vercel ignores `installCommand` for this project). `npm run typecheck` (`tsc`) checks it all and `npm test` runs it first.
 
