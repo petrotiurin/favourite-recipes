@@ -173,6 +173,8 @@ const usageSchema = z.looseObject({
 const streamChunkSchema: z.ZodType<StreamChunk> = z.looseObject({
   error: z.unknown().optional(),
   usage: opt(usageSchema),
+  provider: opt(z.string()),
+  model: opt(z.string()),
   choices: opt(
     z.array(
       z.looseObject({
@@ -320,12 +322,16 @@ async function streamCompletion({ messages, tools, model, apiKey, signal, onText
   let firstTokenAt: Date | undefined; // time to first token, for the trace
   let usage: StreamChunk["usage"];
   let finishReason: string | undefined;
+  let provider: string | undefined; // who OpenRouter sent the call to (e.g. "Together"): speed and quality vary by provider
+  let servedModel: string | undefined; // the model id OpenRouter reports, which can differ from the one asked for (a fallback, a variant)
   const thinking = createThinkFilter();
   const calls: ModelToolCall[] = []; // by index
   if (!res.body) throw new TypeError("The model's answer has no body");
   for await (const event of sseEvents(res.body)) {
+    if (event.provider) provider = event.provider;
+    if (event.model) servedModel = event.model;
     if (event.error) {
-      console.error("OpenRouter stream error:", JSON.stringify(event.error).slice(0, 300));
+      console.error(`OpenRouter stream error${provider ? ` (provider ${provider})` : ""}:`, JSON.stringify(event.error).slice(0, 300));
       throw friendlyOpenRouterError(Number(isRecord(event.error) ? event.error.code : undefined) || 500, JSON.stringify(event.error));
     }
     if (event.usage) usage = event.usage;
@@ -359,14 +365,14 @@ async function streamCompletion({ messages, tools, model, apiKey, signal, onText
   }
   const toolCalls = calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}_${Math.random().toString(36).slice(2, 8)}` }));
   const cut = finishReason === "length" ? "length" : finishReason ? null : "dropped";
-  return { text, toolCalls, usage, finishReason, cut, ms: Date.now() - started, reasoning, firstTokenAt };
+  return { text, toolCalls, usage, finishReason, cut, ms: Date.now() - started, reasoning, firstTokenAt, provider, servedModel };
 }
 
 /** One log line about a model call that was cut off or came back empty: enough to tell a timeout from the token cap. */
 function logRound(label: string, model: string, maxTokens: number, result: CompletionResult) {
   const u = result.usage;
   console.warn(
-    `${label} (model ${model}): finish ${result.finishReason || "none"}${result.cut ? `, cut off (${result.cut})` : ""}, ${Math.round(result.ms / 1000)}s, ` +
+    `${label} (model ${model}${result.provider ? ` via ${result.provider}` : ""}): finish ${result.finishReason || "none"}${result.cut ? `, cut off (${result.cut})` : ""}, ${Math.round(result.ms / 1000)}s, ` +
       `tokens ${u ? `${u.prompt_tokens ?? "?"} in / ${u.completion_tokens ?? "?"} out${u.completion_tokens_details?.reasoning_tokens ? ` (${u.completion_tokens_details.reasoning_tokens} reasoning)` : ""}` : "unknown"} of max ${maxTokens}, ` +
       `text ${result.text.length} chars, calls ${result.toolCalls.map((c) => c.name).join(",") || "none"}`
   );
@@ -701,7 +707,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     }
     if (guard === "check" && held && !repeats(held)) emitText(held);
     if (guard !== "pass" && !kept) result = { ...result, text: "" }; // what was swallowed isn't part of the turn's text
-    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, metadata: { cut: result.cut, ms: result.ms } });
+    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, servedModel: result.servedModel } });
     if (result.cut) lastCut = result.cut;
     if (result.cut || (!result.text.trim() && !result.toolCalls.length)) logRound(`Chat round ${round + 1} ${result.cut ? "was cut off" : "came back empty"}`, model, maxTokens, result);
 
@@ -910,7 +916,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
           maxTokens: 200,
           onText: () => {},
         });
-        gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt });
+        gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt, metadata: { provider: out.provider, servedModel: out.servedModel } });
         const call = out.toolCalls.find((c) => c.name === "suggest_replies");
         if (call) {
           try {

@@ -99,7 +99,7 @@ export async function askSame(images: string[], pairs: [number, number][], { tra
     if (typeof p !== "number" || !Number.isFinite(p) || p < 0 || p > 1) throw new GroupingError(`The photo grouping model left out photos ${i} and ${j}`, { kind: "unparseable", transient: true });
     out.set(`${i}_${j}`, Math.round(p * 1000) / 1000);
   }
-  trace?.event({ name: "photo-grouping", metadata: { model: asRecord(json)?.model ?? config.chatGroupingModel, ms: Date.now() - started, photos: images.length, pairs: Object.fromEntries(out), usage: asRecord(json)?.usage } });
+  trace?.event({ name: "photo-grouping", metadata: { model: asRecord(json)?.model ?? config.chatGroupingModel, provider: asRecord(json)?.provider, ms: Date.now() - started, photos: images.length, pairs: Object.fromEntries(out), usage: asRecord(json)?.usage } });
   return out;
 }
 
