@@ -262,7 +262,8 @@ test("grouping: joins at 0.85 or more at any distance (interleaved recipes come 
   assert.equal(reader.parsePhotoId("photo-x"), null);
 });
 
-const cardOf = (conv: any) => supabase.tables.messages.filter((m: any) => m.conversation_id === conv && m.role === "assistant" && m.content.ui?.photo_groups).at(-1)?.content.ui.photo_groups;
+const cardRows = (conv: any) => supabase.tables.messages.filter((m: any) => m.conversation_id === conv && m.role === "assistant" && m.content.ui?.photo_groups);
+const cardOf = (conv: any) => cardRows(conv).at(-1)?.content.ui.photo_groups;
 const answer = async (conversation_id: any, answers: any, token = "owner-token") => {
   const res = await post({ action: "photo_groups", conversation_id, message: "answers", answers, page: { page: "index" } }, token);
   const out = res.status === 200 ? await events(res) : await res.json();
@@ -312,13 +313,19 @@ test("an unsure pair is asked on the site's photo groups card (not by the model)
   assert.equal(rows[0].tray_item_id, rows[1].tray_item_id);
   assert.equal(openrouter.decisionRequests.length, 2, "the corrected photos were grouped again (the user's join wins)");
   assert.match(second, /unsure: none/, "and not asked about again");
-  // the fresh report brings a fresh card: one recipe, already in the plan, nothing to ask
-  assert.deepEqual(cardOf(conversation_id), { groups: [{ photos: [1, 2], title: "Plum Tart", staged: true }], questions: [] });
+  // the fresh report has nothing to ask: no card (a sure grouping stays hidden)
+  assert.equal(cardRows(conversation_id).length, 1);
   // answered once only
   const again = await answer(conversation_id, { pairs: {}, moves: {} });
-  assert.equal(again.status, 200, "the fresh card can be answered");
-  const thrice = await answer(conversation_id, { pairs: {}, moves: {} });
-  assert.equal(thrice.status, 409);
+  assert.equal(again.status, 409);
+  // "that's wrong" with no exact change: the model opens the correction view, built from the photos as read
+  await say("photo 2 isn't part of the plum tart", { conversation_id });
+  assert.deepEqual(cardOf(conversation_id), { groups: [{ photos: [1, 2], title: "Plum Tart", staged: true }], questions: [], fix: true });
+  const fixed = await answer(conversation_id, { pairs: {}, moves: { "2": "new" } });
+  assert.equal(fixed.status, 200);
+  assert.match(fixed.out.filter((e: any) => e.name === "text").map((e: any) => e.data.delta).join(""), /Reading photos 1 and 2 again/);
+  assert.deepEqual(supabase.tables.photo_reads.find((r: any) => r.conversation_id === conversation_id && r.n === 2).split_from, [1]);
+  assert.equal(trayItems().length, 0, "the card staged from both photos came out of the plan");
 });
 
 test("photo groups card: 'Two recipes' about photos already apart is remembered with nothing read again; a moved photo is split off and read on its own; a left-out photo is skipped", async () => {
@@ -351,7 +358,8 @@ test("photo groups card: 'Two recipes' about photos already apart is remembered 
   assert.deepEqual(byN(4).split_from, [3]);
   assert.equal(byN(5).status, "skipped");
   assert.equal(openrouter.decisionRequests.length, decisions + 1, "only the moved photos were grouped again");
-  assert.deepEqual(cardOf(conversation_id).groups.map((g: any) => [g.photos, g.title]), [[[3], "Dal Makhani"], [[4], "Chana Masala"]], "the next card covers the re-read photos");
+  assert.equal(cardRows(conversation_id).length, 1, "the re-read photos are sure: no new card");
+  assert.match(notes(conversation_id).at(-1).content.content, /Dal Makhani[\s\S]*Chana Masala/, "they were read on their own");
 });
 
 test("a photo that carries on an already staged one is joined and REPLACES its card, whatever its title", async () => {

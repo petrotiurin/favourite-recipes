@@ -127,12 +127,13 @@ the recipe rules cut from `workflows/plan-recipes.md`, no tools, nothing from th
 book) and store a report as an `event` message (a note from the site). A follow-up turn (`lib/follow-up.ts`, run through
 `POST /chat/internal/continue` with `CHAT_INTERNAL_SECRET`) hands it to the model, which stages with
 `stage_create_recipe({ from_photo: "photo-3+4" })`; whoever claims the note first (the follow-up or the user's next turn) hands it
-over, exactly once. The pairs the grouping model wasn't sure about are not asked by the model: the turn ends with the **photo groups card**
+over, exactly once. The pairs the grouping model wasn't sure about are not asked by the model: when there are any (only then), the turn ends with the **photo groups card**
 (`lib/photo-groups.ts` builds it from `photo_reads`; `src/islands/chat/PhotoGroups.tsx` and `src/lib/chat/photo-groups.ts` draw it; logic shared
 in `shared/photo-groups.ts`; docs/parallel-photo-reading.md 2.8): each recipe a letter and a group hue (also on the sent photos' badges), the
 pairs one at a time side by side, a live preview, any photo enlarged with a quiet "Wrong recipe?" sheet, and one Done
-(`POST /chat { action: "photo_groups", answers: { pairs, moves } }`, once only, no model call). Typed corrections go through
-`read_recipe_photos` (`join`, `split`, `skip`). `stage_create_recipe` /
+(`POST /chat { action: "photo_groups", answers: { pairs, moves } }`, once only, no model call). When the user says a grouping is wrong, the
+model's UI tool `fix_photo_groups` shows the same card as the correction view (`fix: true`, every recipe, fixing mode, `correctionCard`); exact
+typed corrections go through `read_recipe_photos` (`join`, `split`, `skip`). `stage_create_recipe` /
 `stage_update_recipe` take `photo_from_attachment` to use the editor's own photo, honoured only when the user's message asks to use
 their photo as the recipe's photo (`asksToUsePhoto`). The panel polls the conversation while photos are read, shows "Reading photos…
 4 of 6" and the note as a status line, and the tray shows "Reading 3 photos · Sam" for the household. Try it with `npm run dev` (the

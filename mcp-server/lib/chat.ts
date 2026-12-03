@@ -7,7 +7,8 @@ import { z } from "zod";
 import { config, COURSES } from "./config.ts";
 import { TOOLS, accessOf, toolDefinitions, dispatch } from "./tools.ts";
 import { catalogue, catalogueText, getRecipe, isDraft, isThisWeek, isNextWeek } from "./recipes.ts";
-import { systemPrompt, SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, PROMPT_VERSION } from "./chat-prompt.ts";
+import { systemPrompt, SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL, PROMPT_VERSION } from "./chat-prompt.ts";
+import { correctionCard } from "./photo-groups.ts";
 import { optionalCard } from "./optional-review.ts";
 import { thisWeeksDrafts, reviewCard } from "./draft-review.ts";
 import { trayAction, trayView, loadTray, finaliseState } from "./tray.ts";
@@ -486,7 +487,7 @@ const normText = (t: unknown): string => String(t || "").toLowerCase().replace(/
 export const photoPairingChip = (text: string): boolean =>
   /\b(use|set|make|put|keep|take)\b[^]*\b(photo|picture|pic|image)s?\b/i.test(text) || /\b(photo|picture|pic|image)[-\s]?\d+\b[^]*\b(for|as|on)\b/i.test(text);
 
-const UI_TOOLS = new Set<string>(["suggest_replies", "show_recipes", "offer_navigation", "ask_user", "review_drafts", "review_optional"]);
+const UI_TOOLS = new Set<string>(["suggest_replies", "show_recipes", "offer_navigation", "ask_user", "review_drafts", "review_optional", "fix_photo_groups"]);
 
 const resultText = (result: ToolOutput | null | undefined, max = MAX_TOOL_RESULT_CHARS): string => {
   const text = (result?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
@@ -506,7 +507,7 @@ export function offeredTools(role: Role): ToolDefinition[] {
   const base = toolDefinitions(role).filter((t) => READ_TOOLS.has(t.function.name) && t.function.name !== "get_workflow_guide" && (role === "editor" || t.function.name !== "fetch_url"));
   const ui = [SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL];
   if (role !== "editor") return [...base, ...ui];
-  return [...base, ...toolDefinitions(role).filter((t) => STAGE_TOOLS.has(t.function.name)), ...ui, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL];
+  return [...base, ...toolDefinitions(role).filter((t) => STAGE_TOOLS.has(t.function.name)), ...ui, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL];
 }
 
 // --- the loop --------------------------------------------------------------------------------------------------
@@ -526,7 +527,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
   const stagedLabels: string[] = []; // what this turn put in the tray, in words
   let shownUi = false; // cards, a question, replies, a button or a tray change reached the user this turn
   const emit = (event: ChatEvent) => {
-    if (["cards", "question", "review", "optional", "suggestions", "navigation", "tray"].includes(event.type)) shownUi = true;
+    if (["cards", "question", "review", "optional", "photo_groups", "suggestions", "navigation", "tray"].includes(event.type)) shownUi = true;
     if (event.type === "tray" && event.label && !stagedLabels.includes(event.label)) stagedLabels.push(event.label);
     rawEmit(event);
   };
@@ -804,6 +805,25 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
         }
         content = JSON.stringify(card ? { shown: true, items: card.items.length, note: "End your turn now: the site stages the answers when the user taps Done." } : { shown: false, error: askedUser ? "One question per turn." : "The tray's list has no optional items." });
         span.end({ output: content });
+      } else if (call.name === "fix_photo_groups") {
+        // the correction view, built from photo_reads (never from the model); Done is answered by the server (lib/photo-groups.ts)
+        let card: ChatEventDataMap["photo_groups"] | null = null;
+        if (caller.role === "editor" && offered.has("fix_photo_groups") && !askedUser && conversation?.id) {
+          try {
+            card = await correctionCard(conversation.id);
+          } catch (err) {
+            console.error("Building the photo correction view failed:", errorMessage(err));
+          }
+        }
+        if (card) {
+          askedUser = true;
+          ui.photo_groups = card;
+          delete ui.replies;
+          delete ui.question;
+          emit({ type: "photo_groups", ...card });
+        }
+        content = JSON.stringify(card ? { shown: true, recipes: card.groups.length, note: "End your turn now in a few words (e.g. tap the photo that's in the wrong recipe): the site regroups and reads the photos again when the user taps Done." } : { shown: false, error: askedUser ? "One question per turn." : "No photos have been read in this chat yet." });
+        span.end({ output: content });
       } else if (call.name === "show_recipes") {
         const { cards, dropped } = buildCards(book, isRecord(args) ? args.slugs : undefined);
         if (cards.length) {
@@ -944,6 +964,7 @@ export function shownFor(ui: MessageUi): Record<string, unknown> | undefined {
   if (ui.question) shown.question = { text: ui.question.question, options: ui.question.options };
   if (ui.review) shown.review = ui.review.drafts.map((d) => d.slug);
   if (ui.optional) shown.optional = ui.optional.items.map((i) => i.item);
+  if (ui.photo_groups) shown.photo_groups = ui.photo_groups.groups.map((g) => g.photos);
   if (ui.nav) shown.navigation = ui.nav.label;
   return Object.keys(shown).length ? shown : undefined;
 }

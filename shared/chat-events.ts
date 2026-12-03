@@ -49,6 +49,8 @@ export const optionalItemSchema = z.object({
 export const photoGroupsSchema = z.object({
   groups: z.array(z.object({ photos: z.array(z.number().int().positive()).min(1), title: z.string(), staged: z.boolean() })),
   questions: z.array(z.object({ a: z.number().int().positive(), b: z.number().int().positive(), kind: z.enum(["unsure", "check"]), why: z.string() })),
+  /** The correction view, opened by the model when the user says a grouping is wrong: every recipe, a photo tap opens "Belongs to". */
+  fix: z.boolean().optional(),
 });
 
 /** The data of each event, by the name that comes after `event:`. */

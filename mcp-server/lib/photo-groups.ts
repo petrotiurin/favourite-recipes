@@ -1,6 +1,8 @@
 // The photo groups card (docs/parallel-photo-reading.md 2.8). After the turn that hands a photo report to the model (the follow-up, or the user's
-// own next turn), the site adds ONE card built from the photo_reads rows: every recipe the report's photos went into (title, photo numbers,
-// already in the tray or not) and the pairs the grouping model wasn't sure about, with what the reader saw. The panel draws the photos (it has
+// own next turn), the site adds ONE card built from the photo_reads rows, but only when there is something to ask: every recipe the report's
+// photos went into (title, photo numbers, already in the tray or not) and the pairs the grouping model wasn't sure about, with what the reader
+// saw. A sure grouping shows no card. When the user says a grouping is wrong, the model's UI tool fix_photo_groups shows the same card as the
+// correction view (`fix`: every recipe of the chat's photos, a tap on a photo moves it). The panel draws the photos (it has
 // them, by number), shows a live preview as the user answers, and sends everything with one Done.
 //
 // Done is answered here with no model call, like the drafts review card: the answers become read_recipe_photos corrections (join, split, skip,
@@ -56,8 +58,9 @@ export function buildCard(rows: readonly PhotoReadRow[], reported: readonly numb
     .filter((members) => members.some((r) => want.has(r.n)))
     .map((members) => members.sort((x, y) => x.n - y.n))
     .sort((x, y) => x[0].n - y[0].n);
+  // over the cap, the newest recipes stay (a report covers at most the cap; the correction view can cover a long chat)
   let count = 0;
-  const kept = groups.filter((g) => (count += g.length) <= MAX_CARD_PHOTOS);
+  const kept = [...groups].reverse().filter((g) => (count += g.length) <= MAX_CARD_PHOTOS).reverse();
   if (!kept.length) return null;
   const onCard = new Map<number, number[]>(); // photo -> its group's photos
   for (const g of kept) for (const r of g) onCard.set(r.n, g.map((x) => x.n));
@@ -87,17 +90,26 @@ export function reportedPhotos(claimed: readonly Pick<MessageRow, "content">[]):
   return [...out].sort((x, y) => x - y);
 }
 
-/** The card for the notes a turn handed over, or null (no photo report among them, or nothing read). Never throws. */
+/** The card for the notes a turn handed over, or null (no photo report among them, nothing read, or nothing to ask). Never throws. */
 export async function cardForNotes(conversationId: string, claimed: readonly Pick<MessageRow, "content">[]): Promise<PhotoGroupsCard | null> {
   const reported = reportedPhotos(claimed);
   if (!reported.length) return null;
   try {
     const [rows, tray] = await Promise.all([readsOf(conversationId), loadTray().catch(() => null)]);
-    return buildCard(rows, reported, new Set((tray?.items || []).map((i) => i.id)));
+    const card = buildCard(rows, reported, new Set((tray?.items || []).map((i) => i.id)));
+    return card && card.questions.length ? card : null; // a sure grouping isn't shown: the user opens it by saying something is wrong
   } catch (err) {
     console.error("Building the photo groups card failed:", err instanceof Error ? err.message : String(err));
     return null;
   }
+}
+
+/** The correction view: every recipe the chat's read photos made (the newest, up to the cap), with any pair still to ask. Null when none is read. */
+export async function correctionCard(conversationId: string): Promise<PhotoGroupsCard | null> {
+  const [rows, tray] = await Promise.all([readsOf(conversationId), loadTray().catch(() => null)]);
+  const read = rows.filter((r) => r.status === "read" && r.result).map((r) => r.n);
+  const card = buildCard(rows, read, new Set((tray?.items || []).map((i) => i.id)));
+  return card ? { ...card, fix: true } : null;
 }
 
 /** The newest photo groups card the editor was shown since their last message, or null (answered, or none). Stored rows. */

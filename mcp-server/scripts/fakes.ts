@@ -163,6 +163,11 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     if (!lastCall) return tray("read_recipe_photos", {}, "");
     if (lastCall.name === "read_recipe_photos") return done(`I'm reading your ${attached[1] === "1" ? "photo" : `${attached[1]} photos`} now. I'll come back when they're done.`, "What's planned?");
   }
+  // "the photos are grouped wrong" with no exact change: the correction view (the site builds it from the photos as read)
+  if (/grouped wrong|wrong recipe|isn't part of|not part of|wrong photos/.test(user)) {
+    if (!lastCall) return tray("fix_photo_groups", {}, "");
+    if (lastCall.name === "fix_photo_groups") return done(/"shown":true/.test(String(lastResult.content)) ? "Here's how I grouped them. Tap the photo that's in the wrong recipe." : "I haven't read any photos in this chat yet.");
+  }
   // corrections: "3 and 4 are one recipe" / "2 and 3 are different" / "skip photo 4"
   const pairQ = msgs.slice(0, lastUserIdx).reverse().find((m: any) => m.role === "assistant" && m.tool_calls)?.tool_calls?.map((c: any) => { try { return JSON.parse(c.function.arguments).question || ""; } catch { return ""; } }).find((q: any) => /may be one recipe/.test(q));
   const pairAsked = pairQ?.match(/Photos (\d+) and (\d+)/);

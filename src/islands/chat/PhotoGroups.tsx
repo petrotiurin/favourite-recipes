@@ -32,7 +32,7 @@ function Shot({ app, card, n, idOf, cls = "", zoom }: { app: ChatApp; card: Phot
       class={`chat-gshot${id === undefined ? "" : ` group-hue-${hueOf(id)} is-grouped`}${cls ? ` ${cls}` : ""}`}
       data-photo={n}
       aria-label={`Enlarge photo ${n}${id === undefined ? "" : `, recipe ${letterOf(id)}`}`}
-      onClick={() => openGroupViewer(app, card, n, app.fixingGroups === card)}
+      onClick={() => openGroupViewer(app, card, n, app.fixingGroups === card || !!card.fix)}
     >
       {src ? <img class="chat-gshot-img" src={src} alt="" loading="lazy" decoding="async" /> : <span class="chat-gshot-img" />}
       {zoom && <span class="chat-gshot-zoom" aria-hidden="true"><ExpandIcon /></span>}
@@ -85,7 +85,7 @@ export function PhotoGroupsView({ app, card, old }: { app: ChatApp; card: PhotoG
   const ready = allAnswered(card);
   const somethingToSay = card.questions.length > 0 || hasMoves(card);
   const label = !somethingToSay ? "Looks right" : count ? `Done · read ${count} photo${count === 1 ? "" : "s"} again` : "Done";
-  const editing = app.fixingGroups === card;
+  const editing = app.fixingGroups === card || !!card.fix; // the correction view (fix_photo_groups) is always in fixing mode
   return (
     <div class={`chat-groups${old ? " is-old" : ""}${editing ? " is-fixing" : ""}`} role="group" aria-label="Which photos go together">
       {card.questions.length > 0 && (
@@ -113,7 +113,7 @@ export function PhotoGroupsView({ app, card, old }: { app: ChatApp; card: PhotoG
         </div>
       )}
       <div class="chat-groups-sec">
-        <span class="chat-groups-title">{`${groups.length} recipe${groups.length === 1 ? "" : "s"} from your photos`}</span>
+        <span class="chat-groups-title">{card.fix ? "Which photos go together" : `${groups.length} recipe${groups.length === 1 ? "" : "s"} from your photos`}</span>
         <ul class="chat-groups-list">
           {groups.map((g) => {
             const toCheck = card.questions.some((q) => !card.answers.pairs[pairKey(q.a, q.b)] && (g.photos.indexOf(q.a) !== -1 || g.photos.indexOf(q.b) !== -1));
@@ -143,18 +143,20 @@ export function PhotoGroupsView({ app, card, old }: { app: ChatApp; card: PhotoG
           {label}
         </button>
         <div class="chat-groups-quiet">
-          <button
-            type="button"
-            class="text-button is-quiet"
-            disabled={old}
-            onClick={() => {
-              if (old) return;
-              app.fixingGroups = editing ? null : card;
-              app.redraw();
-            }}
-          >
-            {editing ? "Stop fixing" : "Fix a grouping"}
-          </button>
+          {!card.fix && (
+            <button
+              type="button"
+              class="text-button is-quiet"
+              disabled={old}
+              onClick={() => {
+                if (old) return;
+                app.fixingGroups = editing ? null : card;
+                app.redraw();
+              }}
+            >
+              {editing ? "Stop fixing" : "Fix a grouping"}
+            </button>
+          )}
           {hasMoves(card) && (
             <button type="button" class="text-button is-quiet" disabled={old} onClick={() => !old && undoMoves(app, card)}>
               Undo moves

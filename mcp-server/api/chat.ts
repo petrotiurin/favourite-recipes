@@ -985,7 +985,7 @@ export async function POST(request: Request) {
           shown = result.shown;
           if (isEditor) {
             // a photo report handed over in this turn: the site's groups card goes under the reply (lib/photo-groups.ts)
-            const card = claimed.length ? await cardForNotes(conversation().id, claimed) : null;
+            const card = claimed.length && !result.shown?.photo_groups ? await cardForNotes(conversation().id, claimed) : null; // one card per turn: the model's correction view wins
             if (card) {
               emit({ type: "photo_groups", ...card });
               shown = { ...(shown || {}), photo_groups: card };

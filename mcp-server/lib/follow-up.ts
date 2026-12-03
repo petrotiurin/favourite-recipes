@@ -86,7 +86,7 @@ export async function runFollowUp(eventId: string, { origin }: { origin?: string
       });
       output = result.reply;
       // the site's photo groups card goes under the reply: every recipe the report's photos made, and the pairs to ask about
-      const card = await cardForNotes(convo.id, claimed);
+      const card = result.shown?.photo_groups ? null : await cardForNotes(convo.id, claimed); // only when there's a pair to ask about
       await appendMessages(convo.id, card ? [...result.produced, { role: "assistant", content: "", ui: { photo_groups: card } }] : result.produced, { turnId, traceId: trace.traceId });
     } catch (err) {
       output = `error: ${errorMessage(err)}`;

@@ -339,7 +339,8 @@ people's turns behind each other and blurs whose sign-in a turn runs under.
 
 Phone first. Asking one pair at a time with chips made "photos 4 and 5" hard to follow (the photos were far up the chat and
 small), and a wrong join or split could only be fixed by typing. So the turn that hands a photo report to the model (the
-follow-up, or the user's own next turn) ends with **one card the server builds from `photo_reads`**, never from the model
+follow-up, or the user's own next turn) ends with **one card the server builds from `photo_reads`**, never from the model, **only when
+there is a pair to ask about** (a sure grouping shows no card, no letters, no colours)
 (`mcp-server/lib/photo-groups.ts`, `buildCard`): every recipe the report's photos went into (title as read, photo numbers,
 already in the tray or not) and the pairs to ask about (`pairsToAsk`: unsure, and "check" for a chain join the model doubted),
 each with what the reader saw. It is stored on an assistant row (`ui.photo_groups`) and streamed as a `photo_groups` event.
@@ -352,6 +353,10 @@ each with what the reader saw. It is stored on an assistant row (`ui.photo_group
 - **Live preview.** The recipe list below redraws as the user answers, with the logic the server applies
   (`shared/photo-groups.ts`: `groupsAfter`, `correctionsFor`, `answersText`), so they can't disagree. Changed recipes say
   "changed"; recipes already in the plan say so.
+- **The correction view is on request:** when the user says a grouping is wrong without saying exactly what to change ("photo 4
+  isn't part of the dal"), the model calls the UI tool `fix_photo_groups` and the server shows the same card with `fix: true`:
+  every recipe of the chat's read photos (the newest, up to 30), already in fixing mode, so a tap on a photo opens "Belongs to".
+  An exact instruction ("3 and 4 are one recipe") still goes straight through `read_recipe_photos`.
 - **Corrections are quiet:** a tap on any photo enlarges it (`.chat-gview`: flick through the card's photos, Escape or Back
   closes); "Wrong recipe? Move this photo" there opens the "Belongs to" sheet (another recipe, with "Already in the plan: it
   will be updated." where it applies; a recipe of its own; not a recipe). "Fix a grouping" under Done says which photo to tap.

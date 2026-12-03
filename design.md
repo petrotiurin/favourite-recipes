@@ -130,5 +130,6 @@ gets a line here.
 - **Status line**: one quiet line for progress and messages; a muted red box for errors.
 - **Photo groups card** (`.chat-groups`, chat only): which of the user's photos make which recipe. Unsure pairs one at a time
   (both photos side by side, *Same recipe* / *Two recipes*), then every recipe with its letter, hue and photos as a live preview,
-  then one Done with fixed words. Any photo enlarges (`.chat-gview`, flick through the card's photos); moving a photo is a quiet
+  then one Done with fixed words. Shown only when there's a pair to ask about, or as the correction view when the user says a
+  grouping is wrong (the model opens it). Any photo enlarges (`.chat-gview`, flick through the card's photos); moving a photo is a quiet
   "Wrong recipe?" there, opening the "Belongs to" sheet. Rare corrections stay out of the way.

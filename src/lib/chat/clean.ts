@@ -153,7 +153,7 @@ export function cleanPhotoGroups(raw: unknown): PhotoGroups | null {
     asked.add(pairKey(a, b));
     questions.push({ a, b, kind: q.kind === "check" ? "check" : "unsure", why: typeof q.why === "string" ? q.why.trim().slice(0, 300) : "" });
   }
-  return { groups, questions, answers: { pairs: {}, moves: {} } };
+  return { groups, questions, ...(raw.fix === true ? { fix: true } : {}), answers: { pairs: {}, moves: {} } };
 }
 
 /** A question from ask_user: { question, options (2-6 short strings), multi }, or null. */

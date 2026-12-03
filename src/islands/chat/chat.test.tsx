@@ -953,4 +953,30 @@ describe("the photo groups card (editors)", () => {
     await click($$(".chat-groups-quiet .text-button")[1]); // Undo moves
     expect($$(".chat-group").length).toBe(2);
   });
+
+  it("the correction view (the user said a grouping is wrong): every recipe, a tap on a photo goes straight to 'Belongs to', no 'Fix a grouping'", async () => {
+    const fix = { groups: [{ photos: [1, 2, 3], title: "Plum Tart", staged: true }], questions: [], fix: true };
+    const messages = [
+      { role: "user", content: "", images: shots, photo_numbers: [1, 2, 3] },
+      { role: "user", content: "photo 3 isn't part of the tart" },
+      { role: "assistant", content: "Here's how I grouped them. Tap the photo that's in the wrong recipe.", photo_groups: fix, turn_id: "t3" },
+    ];
+    route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, messages, photos: null }));
+    await reload();
+    await click($(".chat-bubble"));
+    expect(text(".chat-groups-title")).toBe("Which photos go together");
+    expect(text(".chat-groups-note")).toBe("Tap the photo that's in the wrong recipe.");
+    expect($$(".chat-groups-quiet .text-button").length).toBe(0);
+    expect(text(".chat-groups-done")).toBe("Looks right");
+    await click($('.chat-group [data-photo="3"]'));
+    expect(text(".chat-belongs-title")).toBe("Photo 3 belongs to");
+    await click($$(".chat-belongs-opt").find((o) => o.textContent!.includes("A recipe of its own"))!);
+    await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await settle();
+    expect($$(".chat-group").length).toBe(2);
+    expect(text(".chat-groups-done")).toBe("Done · read 3 photos again");
+    route("POST", API, ({ body }) => (body.action === "photo_groups" ? sse([["meta", { conversation_id: CONV, turn_id: "t4" }], ["text", { delta: "Reading photos 1, 2 and 3 again." }], ["done", { suggestions: false }]]) : undefined));
+    await click($(".chat-groups-done"));
+    expect(lastSent().body).toMatchObject({ message: "Photo 3 is a recipe of its own.", action: "photo_groups", answers: { pairs: {}, moves: { "3": "new" } } });
+  });
 });

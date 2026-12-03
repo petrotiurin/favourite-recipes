@@ -23,6 +23,8 @@ export interface PhotoQuestion {
 export interface PhotoGroupsCard {
   groups: PhotoGroup[];
   questions: PhotoQuestion[];
+  /** The correction view (the model's fix_photo_groups, when the user says a grouping is wrong), not a question after a report. */
+  fix?: boolean;
 }
 
 export type PairAnswer = "same" | "two";
