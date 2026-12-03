@@ -37,12 +37,13 @@ npm run eval -- --only servings-by-meal,list-drop-item        # some cases only
 ```
 
 Needs the editor key (`OPENROUTER_CHAT_EDITOR_KEY`) and, to record, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`
-(in a Claude Code cloud session the proxy adds both keys: pass placeholders such as `proxy-injected`). A run of 12 cases takes about 3
-minutes and costs a few pence on the current model. Every run also writes its details to `evals/results/` (gitignored).
+(in a Claude Code cloud session the proxy adds both keys: pass placeholders such as `proxy-injected`). A run of 12 cases takes about 2
+minutes and costs about $0.20 on the current model (baseline of 3 Dec 2026: 3 runs, $0.57). Every run also writes its details to `evals/results/` (gitignored).
 
 ## Comparing a candidate model
 
-1. The baseline is 3 runs of the current model (labelled `baseline`). Re-run it when the prompt changes (the run's metadata has
+1. The baseline is 3 runs of the current model (labelled `baseline`; the first, on 3 Dec 2026 with prompt `ce580906b0`: 12 of 12
+   cases passed in all 3 runs; the model left out its own chips once in two of them). Re-run it when the prompt changes (the run's metadata has
    `prompt_version`): results across prompt versions aren't comparable.
 2. Run the candidate 3 times: `npm run eval -- --model <candidate> --runs 3 --label candidate`.
 3. In Langfuse: Datasets → `chat-editor-turns` → Runs, tick the baseline and candidate runs and compare them case by case (each
