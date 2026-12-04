@@ -17,7 +17,7 @@ const read = (name: string, seen: string[] = []): string => {
 };
 
 /** The workflows, in the order they are offered. */
-export const WORKFLOW_NAMES = ["plan-recipes", "ocado-shop", "sainsburys-shop"] as const;
+export const WORKFLOW_NAMES = ["plan-recipes", "start-next-week", "ocado-shop", "sainsburys-shop"] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 
 export interface Workflow {
@@ -37,6 +37,14 @@ export const WORKFLOWS: Record<WorkflowName, Workflow> = {
       "shopping list in one batch, and summarise.",
     request: "What to cook: recipe links, names of recipes we have, servings (\"the soup just for me\"). Attach screenshots in the chat.",
     text: read("plan-recipes"),
+  },
+  "start-next-week": {
+    title: "Start next week",
+    description:
+      "The week switch on its own (\"start next week\", \"promote next week\", \"make next week current\", \"next week has started\"): " +
+      "preview it, ask the user about EVERY draft of this week (liked / not for us / not tried yet), then one start_next_week with the answers.",
+    request: "Anything the user already said about this week's drafts (\"we loved the pitta\").",
+    text: read("start-next-week"),
   },
   "ocado-shop": {
     title: "Fill the Ocado basket",

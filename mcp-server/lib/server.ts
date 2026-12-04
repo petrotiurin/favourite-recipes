@@ -15,6 +15,8 @@ Workflow: when the user hands over recipes to cook or shop for (screenshots, lin
 or asks for a shopping list, FIRST call get_workflow_guide({ name: "plan-recipes" }) and follow it step by step. It is the
 up-to-date flow (switching weeks, drafts, next week's recipes, servings, shopping list, one batch, summary); it overrides
 any older copy of it you may have in a skill. It is also offered as the "plan-recipes" prompt.
+When the user asks to start next week on its own, in any words ("promote next week", "make next week current", "next week has
+started"), FIRST call get_workflow_guide({ name: "start-next-week" }) and follow it (also offered as the "start-next-week" prompt).
 When the user asks to shop the list at Ocado or at Sainsbury's (fill the basket/trolley), FIRST call
 get_workflow_guide({ name: "ocado-shop" }) or get_workflow_guide({ name: "sainsburys-shop" }) and follow it (also offered as
 the prompts of the same names).
@@ -31,10 +33,13 @@ planning and shopping for, next: true). A recipe can be in this week, next week,
 list_recipes shows current: true / next: true and lists this week first (drafts first), then next week, then the rest.
 - New recipes for the plan go into next week: create_recipe with week: "next". Existing recipes are added to (or taken out of)
   a week with set_week_recipes({ week: "this" | "next", slugs, add: true | false }).
-- The switch: when the user says next week has started (or, if they forgot, FIRST thing before planning whenever next week
-  already has recipes), call start_next_week: next week's recipes become this week, next week is emptied. Before switching, ask
-  about this week's drafts (see the plan-recipes workflow): liked -> promote_recipe, didn't like -> remove_draft, not tried ->
-  carry_over (stays in this week) or left to drop back into the book.
+- The switch: "start next week", "promote next week", "make next week current", "move next week up", "next week has started"
+  all mean the WEEK SWITCH, never promote_recipe on next week's recipes. FIRST call get_workflow_guide({ name: "start-next-week" })
+  (or, when they also hand over recipes, the plan-recipes workflow, which starts with the same steps): preview_next_week, ask the
+  user about EVERY draft of this week (liked / not for us / not tried yet: never pick an answer for them), then ONE start_next_week
+  with drafts: { slug: "liked" | "remove" | "keep" }. It promotes, removes and keeps the drafts itself, moves next week up and empties
+  it. It refuses (with a code and the fix) while any draft has no answer, when next week is empty, or when it comes after planning
+  next week in a batch. Do it FIRST before planning whenever next week already has recipes.
 - The home page shows this week at the top, then the rest of the book, with a link to a separate Next week page;
   a draft that is ONLY in next week is only on that page until the switch.
 

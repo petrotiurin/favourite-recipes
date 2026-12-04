@@ -198,6 +198,12 @@ export interface SwitchReport {
   left: string[];
   /** Drafts that left this week (they stay in the book). */
   droppedDrafts: string[];
+  /** This week's drafts the family liked: promoted by the switch. */
+  promoted?: string[];
+  /** This week's drafts that were not for us: deleted by the switch. */
+  removed?: string[];
+  /** Not for us, but planned for next week, so kept. */
+  keptDisliked?: string[];
 }
 export interface StartNextWeekResult extends SwitchReport {
   thisWeek: string[];

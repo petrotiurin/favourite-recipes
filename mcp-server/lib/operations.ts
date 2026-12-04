@@ -43,7 +43,7 @@ export async function runOperation(op: TrayOp, cs: ChangeSet, caller: Caller | n
       return { ...r, lines: [r.subject ? `${r.subject}: ${pageUrl(r.slug)}` : `"${r.slug}": no changes, it already matches`, ...(r.catalogueLines || []).map((l) => `  ${l}`), ...(r.subject ? warn(r.warnings) : [])] };
     }
     case "promote_recipe": {
-      const r = await promoteRecipe(op.slug, cs, caller);
+      const r = await promoteRecipe(op.slug, cs, caller, { tried: op.tried });
       return { ...r, lines: [`Promoted "${r.slug}" (draft -> regular, its weeks unchanged)`] };
     }
     case "remove_draft": {
@@ -55,7 +55,7 @@ export async function runOperation(op: TrayOp, cs: ChangeSet, caller: Caller | n
       return { ...r, nextChanged: op.week === "next" && r.changed.length > 0, lines: weekLines(r) };
     }
     case "start_next_week": {
-      const r = await startNextWeek(op.carry_over, cs, caller);
+      const r = await startNextWeek({ drafts: op.drafts, carry_over: op.carry_over, allow_empty: op.allow_empty }, cs, caller);
       // Only empties next week, which leaves the saved list showing as it is: nothing to refresh.
       return { ...r, lines: switchLines(r) };
     }
@@ -87,6 +87,25 @@ export async function runOperation(op: TrayOp, cs: ChangeSet, caller: Caller | n
   }
 }
 
+/**
+ * The batch's order rules for the week switch, checked before anything runs: at most one start_next_week, and nothing that plans next week
+ * before it (the switch would move those recipes straight into this week). Old-style promote_recipe / remove_draft before it are fine.
+ */
+export function checkSwitchOrder(ops: readonly TrayOp[]): void {
+  const at = ops.flatMap((op, i) => (op.action === "start_next_week" ? [i] : []));
+  if (at.length > 1) throw new UserError(`SWITCH_TWICE: operations ${at.join(" and ")} both start next week. Keep one start_next_week, with every draft's answer.`);
+  if (!at.length) return;
+  const planning = ops.slice(0, at[0]).flatMap((op, i) =>
+    (op.action === "create_recipe" && op.week === "next") || (op.action === "set_week_recipes" && op.week === "next") || op.action === "update_shopping_list" ? [i] : []
+  );
+  if (planning.length) {
+    throw new UserError(
+      `SWITCH_AFTER_PLANNING: operation ${at[0]} (start_next_week) comes after operation${planning.length === 1 ? "" : "s"} ${planning.join(", ")}, which plan next week or its list. ` +
+        "The switch would move those straight into this week. Nothing was changed: put start_next_week first, then plan the new next week."
+    );
+  }
+}
+
 const WEEK_NAME: Record<string, string> = { this: "this week", next: "next week" };
 
 export function weekLines({ changed, unchanged, week, add }: Pick<SetWeekResult, "changed" | "unchanged" | "week" | "add">): string[] {
@@ -95,14 +114,17 @@ export function weekLines({ changed, unchanged, week, add }: Pick<SetWeekResult,
   return lines;
 }
 
-export function switchLines({ started, stayed, carried, left, droppedDrafts, subject }: SwitchReport & Pick<StartNextWeekResult, "subject">): string[] {
+export function switchLines({ started, stayed, carried, left, droppedDrafts, promoted = [], removed = [], keptDisliked = [], subject }: SwitchReport & Pick<StartNextWeekResult, "subject">): string[] {
   const list = (xs: string[]) => (xs.length ? xs.join(", ") : "none");
   return [
+    ...(promoted.length ? [`Promoted (liked, now regular recipes): ${promoted.join(", ")}`] : []),
+    ...(removed.length ? [`Removed (not for us, recipe and photo deleted): ${removed.join(", ")}`] : []),
+    ...(keptDisliked.length ? [`Not for us but kept, because ${keptDisliked.length === 1 ? "it's" : "they're"} planned for next week (tell the user): ${keptDisliked.join(", ")}`] : []),
     subject ? "Started next week: next week's recipes are now this week, and next week is empty." : "start_next_week: nothing to change (both weeks were already empty).",
     `  this week now: ${list([...started, ...stayed, ...carried])}`,
     ...(stayed.length ? [`  (already in this week too: ${stayed.join(", ")})`] : []),
     ...(carried.length ? [`  carried over from last week: ${carried.join(", ")}`] : []),
-    ...(left.length ? [`  left this week: ${left.join(", ")}`] : []),
+    ...(left.length ? [`  back in the book: ${left.join(", ")}`] : []),
     ...(droppedDrafts.length ? [`  drafts back in the book (still drafts, in no week): ${droppedDrafts.join(", ")}`] : []),
     "  the shopping list is unchanged: the page keeps showing it until next week is planned and a new list saved",
   ];

@@ -403,12 +403,20 @@ export async function createRecipe(input: CreateRecipeInput, batch: ChangeSet | 
 }
 
 /** Turns a draft into a regular recipe by dropping `draft: true` from its frontmatter. Its weeks are unchanged. */
-export async function promoteRecipe(slug: string, batch: ChangeSet | null | undefined, caller: Caller | null | undefined): Promise<PromoteRecipeResult> {
+export async function promoteRecipe(slug: string, batch: ChangeSet | null | undefined, caller: Caller | null | undefined, { tried = false }: { tried?: boolean } = {}): Promise<PromoteRecipeResult> {
   assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
   const cs = batch || new ChangeSet();
   const { markdown: before } = await getRecipe(slug, cs);
   const { data, sections } = parseRecipe(before);
-  if (data.draft !== true) throw new UserError(`"${slug}" is not a draft, it's already a regular recipe.`);
+  const toSwitch = "If the user meant moving next week into this week, that's the week switch: preview_next_week, ask about this week's drafts, then start_next_week.";
+  if (data.draft !== true) throw new UserError(`PROMOTE_NOT_DRAFT: "${slug}" is not a draft, it's already a regular recipe. ${toSwitch}`);
+  // "Promote next week" is the switch, not promoting next week's drafts: a draft that is only planned hasn't been cooked yet.
+  if (isNextWeek(data) && !isThisWeek(data) && !tried) {
+    throw new UserError(
+      `PROMOTE_NOT_TRIED: "${slug}" is only planned for next week, so nobody has cooked it yet. Promote it only if the user said they tried it and liked it ` +
+        `(then pass tried: true). ${toSwitch}`
+    );
+  }
   delete data.draft;
   const markdown = serializeRecipe(data, sections);
   cs.write(recipePath(slug), Buffer.from(markdown));
@@ -454,26 +462,110 @@ export async function setWeekRecipes(slugs: string[], week: Week, add: boolean, 
   return { changed, unchanged, week, add, commit, subject };
 }
 
-/**
- * The switch: next week becomes this week. Every recipe's `current` becomes what its `next` was, and next week
- * is emptied. `carryOver` (slugs that are in this week now, e.g. drafts the family hasn't got round to) stay in
- * this week as well. The shopping list isn't touched: it was built for next week, so it now covers this week and
- * the page keeps showing it until a new next week is planned and a new list saved.
- */
-export async function startNextWeek(carryOver: string[] = [], batch: ChangeSet | null | undefined, caller: Caller | null | undefined): Promise<StartNextWeekResult> {
-  assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
-  const cs = batch || new ChangeSet();
+/** What the family said about one of this week's drafts when the week ends (the switch). */
+export const DRAFT_VERDICTS = ["liked", "remove", "keep", "book"] as const;
+export type DraftVerdict = (typeof DRAFT_VERDICTS)[number];
+/** The options to ask with, in this order: what each answer does. "book" is accepted but not offered by default. */
+export const VERDICT_WORDS: Record<DraftVerdict, string> = {
+  liked: "Liked it: becomes a regular recipe",
+  remove: "Not for us: removed from the site (recipe and photo)",
+  keep: "Not tried yet: stays a draft, in this week",
+  book: "Not tried, back to the book: stays a draft, in no week",
+};
+
+export interface StartNextWeekOptions {
+  /** An answer for EVERY draft in this week: liked (promoted), remove (deleted), keep (stays in this week), book (leaves, still a draft). */
+  drafts?: Record<string, DraftVerdict>;
+  /** Recipes in this week that stay in it (a draft listed here counts as "keep"). */
+  carry_over?: string[];
+  /** Start an EMPTY next week (this week ends up empty too). Refused without it. */
+  allow_empty?: boolean;
+}
+
+/** The switch as it would happen now: the read behind preview_next_week, and the checks start_next_week runs first. */
+export async function switchPreview(cs?: ChangeSet) {
   const recipes = await listRecipes(cs);
+  const thisWeek = recipes.filter((r) => r.current);
+  return {
+    movingUp: recipes.filter((r) => r.next),
+    backToBook: thisWeek.filter((r) => !r.draft && !r.next),
+    drafts: thisWeek.filter((r) => r.draft),
+    recipes,
+  };
+}
+
+const quoted = (rows: { slug: string; title?: string }[]) => rows.map((r) => `${r.title || r.slug} ("${r.slug}")`).join(", ");
+
+/**
+ * The switch: next week becomes this week, in one go. Every draft in this week must have an answer in `drafts` (none is assumed: an
+ * unanswered draft refuses the whole switch, with the drafts and the question to ask); liked ones are promoted, "remove" ones deleted
+ * (one also planned for next week is kept and reported), "keep" ones stay in this week, "book" ones leave it. Regular recipes in this week
+ * leave it unless carried over. Every recipe's `current` becomes what its `next` was, and next week is emptied. The shopping list isn't
+ * touched: it was built for next week, so it now covers this week and the page keeps showing it until a new list is saved.
+ */
+export async function startNextWeek(options: StartNextWeekOptions | string[] = {}, batch: ChangeSet | null | undefined, caller: Caller | null | undefined): Promise<StartNextWeekResult> {
+  assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
+  const opts: StartNextWeekOptions = Array.isArray(options) ? { carry_over: options } : options;
+  const cs = batch || new ChangeSet();
+  const { movingUp, drafts, recipes } = await switchPreview(cs);
   const bySlug = new Map(recipes.map((r) => [r.slug, r]));
-  const carry = new Set(carryOver);
+  const carry = new Set(opts.carry_over || []);
+  const answers: Record<string, DraftVerdict> = { ...(opts.drafts || {}) };
+
+  // Every check first, so a refused switch leaves a batch untouched.
   const bad = [...carry].filter((slug) => !bySlug.get(slug)?.current);
   if (bad.length) {
-    throw new UserError(`carry_over: ${bad.map((s) => `"${s}"`).join(", ")} ${bad.length === 1 ? "is" : "are"} not in this week, so there's nothing to carry over.`);
+    throw new UserError(`SWITCH_NOT_THIS_WEEK: carry_over ${bad.map((s) => `"${s}"`).join(", ")} ${bad.length === 1 ? "is" : "are"} not in this week, so there's nothing to carry over.`);
+  }
+  if (!movingUp.length && !opts.allow_empty) {
+    throw new UserError(
+      "SWITCH_NEXT_EMPTY: next week has no recipes, so starting it would leave this week empty. Plan next week first (the plan-recipes workflow), " +
+        "or pass allow_empty: true only if the user said they want an empty week."
+    );
+  }
+  const draftSlugs = new Set(drafts.map((r) => r.slug));
+  const unknown = Object.keys(answers).filter((slug) => !draftSlugs.has(slug));
+  if (unknown.length) {
+    throw new UserError(
+      `SWITCH_UNKNOWN_DRAFT: ${unknown.map((s) => `"${s}"`).join(", ")} ${unknown.length === 1 ? "isn't" : "aren't"} one of this week's drafts. ` +
+        (drafts.length ? `This week's drafts are: ${quoted(drafts)}.` : "This week has no drafts: leave drafts out.")
+    );
+  }
+  for (const [slug, a] of Object.entries(answers)) {
+    if (!(DRAFT_VERDICTS as readonly string[]).includes(a)) throw new UserError(`SWITCH_BAD_ANSWER: "${a}" for "${slug}" isn't an answer. Use one of: ${DRAFT_VERDICTS.join(", ")}.`);
+  }
+  for (const slug of carry) if (draftSlugs.has(slug) && !answers[slug]) answers[slug] = "keep";
+  const missing = drafts.filter((r) => !answers[r.slug]);
+  if (missing.length) {
+    throw new UserError(
+      `SWITCH_DRAFTS_UNANSWERED: this week has ${missing.length} draft${missing.length === 1 ? "" : "s"} without an answer: ${quoted(missing)}. Nothing was changed. ` +
+        `Ask the user about EACH one ("Did you like <title>?") with the options ${["liked", "remove", "keep"].map((k) => `"${VERDICT_WORDS[k as DraftVerdict]}"`).join(", ")}, ` +
+        `never assume an answer, then call start_next_week again with drafts: { ${missing.map((r) => `"${r.slug}": "liked" | "remove" | "keep"`).join(", ")} }.`
+    );
   }
 
-  const report: SwitchReport = { started: [], stayed: [], carried: [], left: [], droppedDrafts: [] };
-  let writes = 0;
-  for (const r of recipes) {
+  // The drafts first: promote, remove (one planned for next week is kept), carry.
+  const promoted: string[] = [];
+  const removed: string[] = [];
+  const keptDisliked: string[] = [];
+  for (const r of drafts) {
+    const a = answers[r.slug];
+    if (a === "liked") {
+      await promoteRecipe(r.slug, cs, caller);
+      promoted.push(r.slug);
+    } else if (a === "remove") {
+      if (r.next) keptDisliked.push(r.slug);
+      else {
+        await removeDraft(r.slug, cs, caller);
+        removed.push(r.slug);
+      }
+    } else if (a === "keep") carry.add(r.slug);
+    else carry.delete(r.slug);
+  }
+
+  const report: SwitchReport = { started: [], stayed: [], carried: [], left: [], droppedDrafts: [], promoted, removed, keptDisliked };
+  let writes = promoted.length + removed.length;
+  for (const r of await listRecipes(cs)) {
     const nowThis = r.next === true || carry.has(r.slug);
     if (r.next && r.current) report.stayed.push(r.slug);
     else if (r.next) report.started.push(r.slug);

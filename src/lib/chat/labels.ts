@@ -30,8 +30,16 @@ export function feedbackNote(fb: { value: number; reasons?: string[] } | null | 
   return fb.reasons && fb.reasons.length ? `Sent: ${fb.reasons.join(", ")}` : "Sent";
 }
 
-/** Starter chips for an empty chat, by page (they are sent as the user's first message). */
-export function startersFor(page: string | undefined, editor?: boolean): string[] {
+/**
+ * Starter chips for an empty chat, by page (they are sent as the user's first message). An editor on the home or next-week page, with
+ * recipes planned for next week, gets "Start next week (n)" first: the server answers it with the week switch card (no model call).
+ */
+export function startersFor(page: string | undefined, editor?: boolean, nextCount?: number): string[] {
+  const start = editor && nextCount && nextCount > 0 && (page === "index" || page === "next-week") ? [`Start next week (${nextCount})`] : [];
+  return [...start, ...pageStarters(page, editor)];
+}
+
+function pageStarters(page: string | undefined, editor?: boolean): string[] {
   const byPage: Record<string, string[]> = {
     // "Add to next week" invites a write, which only a signed-in editor's chat can do.
     recipe: editor ? ["Swap an ingredient", "Scale it for 6", "Add to next week"] : ["Swap an ingredient", "Scale it for 6", "What goes with it?"],

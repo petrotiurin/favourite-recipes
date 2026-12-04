@@ -456,7 +456,7 @@ test("Finalise asks 'Is it ready to become this week?' when next week has recipe
   const fin = await say("x", { conversation_id, action: "finalise" });
   const q = fin.evs.find((e) => e.name === "question").data;
   assert.match(q.question, /Next week has 1 recipe\. Is it ready to become this week\?/);
-  assert.deepEqual(q.options, ["Promote it", "Not yet"]);
+  assert.deepEqual(q.options, ["Start next week", "Not yet"]);
   assert.equal((await plan()).state, "collecting", "no list was built");
   const not = await say("Not yet", { conversation_id });
   assert.match(not.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join(""), /nothing changes/i);
@@ -465,7 +465,7 @@ test("Finalise asks 'Is it ready to become this week?' when next week has recipe
   assert.equal(github.commitLog.length, 0);
 });
 
-test("Finalise > Promote it: the server stages the switch and shows ONE review card (no model call); Done stages every answer at once, the model builds the list; Save applies them in one commit", async () => {
+test("Finalise > Start next week: the server shows the week switch card and stages NOTHING (no model call); Start the week stages the switch with the answers, the model builds the list; Save applies it in one commit", async () => {
   const nextOne = anySlug(4);
   const draft = anySlug(5);
   setFlag(nextOne, "next: true");
@@ -473,23 +473,25 @@ test("Finalise > Promote it: the server stages the switch and shows ONE review c
   const { conversation_id } = await say("add a new recipe: test pasta");
   await say("x", { conversation_id, action: "finalise" });
   const calls = openrouter.requests.length;
-  let r = await say("Promote it", { conversation_id });
-  assert.equal(openrouter.requests.length, calls, "Promote it needs no model call");
+  let r = await say("Start next week", { conversation_id });
+  assert.equal(openrouter.requests.length, calls, "Start next week needs no model call");
   const card = r.evs.find((e) => e.name === "review").data;
   assert.deepEqual(card.drafts.map((d: any) => d.slug), [draft]);
-  assert.equal(card.drafts[0].answer, undefined, "no thumb yet");
+  assert.ok(card.drafts.every((d: any) => !("answer" in d)), "nothing is picked for the family");
+  assert.equal(card.moving.length, 1, "what moves up is on the card");
   assert.ok(!r.evs.some((e) => e.name === "question"), "no per-draft question");
-  assert.deepEqual((await plan()).items.map((i: any) => i.kind), ["switch", "new", "list"], "the switch is staged at once");
+  assert.deepEqual((await plan()).items.map((i: any) => i.kind), ["new", "list"], "the switch is NOT staged before the answers");
   const convo = await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json();
   assert.deepEqual(convo.messages.at(-1).review.drafts.map((d: any) => d.slug), [draft], "the card is stored with the turn");
 
   r = await say("ignored", { conversation_id, action: "review_drafts", answers: { [draft]: "liked" } });
   const user = (await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json()).messages.filter((m: any) => m.role === "user").at(-1);
-  assert.match(user.content, /^Liked: /, "the answers are the editor's message, in words");
+  assert.match(user.content, /^Start the week\. Liked: /, "the answers are the editor's message, in words");
   const text = r.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join("");
-  assert.match(text, /In the tray: the switch to a new week\. .+ becomes a regular recipe\./);
+  assert.match(text, /In the tray: next week becomes this week\. .+ becomes a regular recipe\./);
   const t = await plan();
-  assert.deepEqual(t.items.map((i: any) => i.kind), ["switch", "promote", "new", "list"], "Save order: switch, drafts, new, list");
+  assert.deepEqual(t.items.map((i: any) => i.kind), ["switch", "new", "list"], "one switch card carries the answers: no separate promote card");
+  assert.match(t.items[0].sub, /^Liked: /);
   assert.equal(t.state, "ready");
   assert.equal(t.can_save, true);
   const res = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { conversation_id } });
@@ -503,7 +505,7 @@ test("Finalise > Promote it: the server stages the switch and shows ONE review c
   assert.match(files["test-pasta"], /next: true/, "the new recipe is in the fresh next week");
 });
 
-test("the review card: thumbs up promotes, thumbs down removes, no thumb keeps it for the coming week; a draft also in next week is kept; a second Done is refused", async () => {
+test("the week switch card: every draft needs an answer (none is assumed); liked promotes, not for us removes, not tried yet keeps it this week; a draft also in next week is kept; a second Start is refused", async () => {
   const [nextOne, a, b, c, e] = [0, 1, 2, 3, 5].map((n) => anySlug(n));
   setFlag(nextOne, "next: true");
   for (const s of [a, b, c]) setFlag(s, "current: true\ndraft: true");
@@ -515,67 +517,89 @@ test("the review card: thumbs up promotes, thumbs down removes, no thumb keeps i
   assert.equal(card.drafts.length, 4);
   assert.equal(card.drafts.find((x: any) => x.slug === e).also_next, true);
 
-  // only thumbs are answers; photos and a non-object are refused before anything is stored
   const bad = (body: any) => call("POST", "/chat", { token: "owner-token", body: { conversation_id, action: "review_drafts", page: { page: "index" }, ...body } });
-  assert.equal((await bad({ answers: { [a]: "keep" } })).status, 400);
-  assert.equal((await bad({ answers: { [a]: "book" } })).status, 400);
+  assert.equal((await bad({ answers: {} })).status, 400, "no answers at all");
+  const missing = await bad({ answers: { [a]: "liked", [b]: "remove", [e]: "remove" } });
+  assert.equal(missing.status, 400, "one draft left without an answer");
+  assert.match((await missing.json()).error, /Pick an answer for every draft first/);
+  assert.equal((await bad({ answers: { [a]: "book", [b]: "keep", [c]: "keep", [e]: "keep" } })).status, 400, "not one of the card's answers");
   assert.equal((await bad({ answers: "liked" })).status, 400);
-  const answers = { [a]: "liked", [b]: "remove", [e]: "remove", "not-a-draft": "remove" }; // c: no thumb
+  assert.equal((await plan()).items.filter((i: any) => i.kind === "switch").length, 0, "a refused Start stages nothing");
+  const answers = { [a]: "liked", [b]: "remove", [c]: "keep", [e]: "remove", "not-a-draft": "remove" };
   assert.equal((await call("POST", "/chat", { token: "partner-token", body: { conversation_id, action: "review_drafts", answers, page: {} } })).status, 404, "someone else's chat");
 
   const done = await say("x", { conversation_id, action: "review_drafts", answers });
   const text = done.evs.filter((ev) => ev.name === "text").map((ev) => ev.data.delta).join("");
-  assert.match(text, /stays? for the coming week/);
+  assert.match(text, /stays in this week to try/);
   assert.match(text, /stays: it's on next week's plan/);
   const user = (await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json()).messages.filter((m: any) => m.role === "user").at(-1);
-  assert.match(user.content, /^Liked: .+\. Not for us: .+\. Kept for the coming week: .+\.$/);
+  assert.match(user.content, /^Start the week\. Liked: .+\. Not for us: .+\. Not tried yet: .+\.$/);
   const items = trayRow().items;
-  assert.deepEqual(items.filter((i: any) => i.kind === "promote").map((i: any) => i.op.slug), [a]);
-  assert.deepEqual(items.filter((i: any) => i.kind === "remove").map((i: any) => i.op.slug), [b], "only the draft that isn't planned for next week is removed");
-  assert.deepEqual(items.find((i: any) => i.kind === "switch").op.carry_over, [c], "the draft with no thumb is carried over (the one also in next week needs no carry-over)");
+  assert.ok(!items.some((i: any) => i.kind === "promote" || i.kind === "remove"), "the switch does the promoting and removing itself");
+  assert.deepEqual(items.find((i: any) => i.kind === "switch").op.drafts, { [a]: "liked", [b]: "remove", [c]: "keep", [e]: "remove" });
 
   assert.equal((await bad({ answers })).status, 409, "answered once only");
   assert.equal(github.commitLog.length, 0, "nothing commits before Save");
+  const res = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { conversation_id } });
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  assert.doesNotMatch(github.files.get(recipePath(a)).toString(), /draft: true/, "liked: promoted");
+  assert.equal(github.files.get(recipePath(b)), undefined, "not for us: removed");
+  assert.match(github.files.get(recipePath(c)).toString(), /current: true/, "not tried yet: still this week");
+  assert.match(github.files.get(recipePath(c)).toString(), /draft: true/, "and still a draft");
+  assert.match(github.files.get(recipePath(e)).toString(), /draft: true/, "not for us but planned for next week: kept");
 });
 
-test("Done with no thumbs at all keeps every draft for the coming week", async () => {
+test("asking to start next week in so many words, any time (the starter chip too), shows the card with no model call; an empty next week says so", async () => {
+  const { conversation_id } = await say("hello");
+  let calls = openrouter.requests.length;
+  let r = await say("Start next week (0)", { conversation_id });
+  assert.equal(openrouter.requests.length, calls);
+  assert.match(r.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join(""), /Next week has no recipes yet/);
+  assert.ok(!r.evs.some((e) => e.name === "review"));
+  const [nextOne, a] = [0, 1].map((n) => anySlug(n));
+  setFlag(nextOne, "next: true");
+  setFlag(a, "current: true\ndraft: true");
+  for (const words of ["Start next week (1)", "promote next week", "Make next week current", "move next week to this week"]) {
+    calls = openrouter.requests.length;
+    r = await say(words, { conversation_id });
+    assert.equal(openrouter.requests.length, calls, words);
+    assert.deepEqual(r.evs.find((e) => e.name === "review")?.data.drafts.map((d: any) => d.slug), [a], words);
+  }
+  assert.equal(trayRow(), undefined, "nothing staged until the answers");
+});
+
+test("the switch can't be staged without an answer for every draft, by any path; staging it drops a separate promote card for an answered draft", async () => {
   const [nextOne, a, b] = [0, 1, 2].map((n) => anySlug(n));
   setFlag(nextOne, "next: true");
   setFlag(a, "current: true\ndraft: true");
   setFlag(b, "current: true\ndraft: true");
-  const { conversation_id } = await say("add a new recipe: test pasta");
-  await say("x", { conversation_id, action: "finalise" });
-  await say("Promote it", { conversation_id });
-  await say("x", { conversation_id, action: "review_drafts", answers: {} });
-  const items = trayRow().items;
-  assert.deepEqual([...items.find((i: any) => i.kind === "switch").op.carry_over].sort(), [a, b].sort());
-  assert.ok(!items.some((i: any) => i.kind === "promote" || i.kind === "remove"));
-});
-
-test("the review card replaces earlier answers in the tray, starts on them, and the model can show it with review_drafts", async () => {
-  const [nextOne, a, b] = [0, 1, 2].map((n) => anySlug(n));
-  setFlag(nextOne, "next: true");
-  setFlag(a, "current: true\ndraft: true");
-  setFlag(b, "current: true\ndraft: true");
-  const { reviewCard, thisWeeksDrafts, parseAnswers, answersText, reviewOpen, isPromoteIt } = await import("../lib/draft-review.ts");
+  const { switchCard, thisWeeksDrafts, parseAnswers, answersText, reviewOpen, isPromoteIt, isStartNextWeek, stageReview } = await import("../lib/draft-review.ts");
   const caller = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
-  await tray.stageMany([{ action: "start_next_week", carry_over: [a] }, { action: "promote_recipe", slug: b }], caller);
+  const stage = (name: any, args: any) => tools.dispatch(name, args, caller, { chat: { emit() {} } });
+  const refused: any = await stage("stage_start_next_week", { drafts: { [a]: "liked" } });
+  assert.ok(refused.isError);
+  assert.match(refused.content[0].text, /SWITCH_DRAFTS_UNANSWERED: .*"/);
+  assert.equal(trayRow(), undefined, "nothing staged");
+  await assert.rejects(tray.stageMany([{ action: "start_next_week" }], caller), /SWITCH_DRAFTS_UNANSWERED/);
+  await stage("stage_promote_recipe", { slug: b });
+  const card: any = await switchCard();
+  assert.deepEqual(card.drafts.map((d: any) => d.slug).sort(), [a, b].sort());
+  assert.ok(card.drafts.every((d: any) => !("answer" in d)), "a staged promote is not an answer on the card");
   const drafts = await thisWeeksDrafts();
-  const card: any = reviewCard(drafts, trayRow().items);
-  assert.deepEqual(Object.fromEntries(card.drafts.map((d: any) => [d.slug, d.answer])), { [a]: undefined, [b]: "liked" }, "the card starts on the thumbs the tray holds");
-  assert.equal(reviewCard([], []), null);
-  const answers = parseAnswers({ [a]: "liked" }, drafts).answers!;
-  assert.match(answersText(drafts, answers), /^Liked: .+\. Kept for the coming week: .+\.$/);
-  const { stageReview } = await import("../lib/draft-review.ts");
+  assert.match(parseAnswers({ [a]: "liked" }, drafts).error!, /Pick an answer for every draft first/);
+  const answers = parseAnswers({ [a]: "liked", [b]: "keep" }, drafts).answers!;
+  assert.match(answersText(drafts, answers), /^Start the week\. Liked: .+\. Not tried yet: .+\.$/);
   await stageReview(drafts, answers, caller);
   const items = trayRow().items;
-  assert.deepEqual(items.filter((i: any) => i.kind === "promote").map((i: any) => i.op.slug), [a], "b's thumb was taken back (kept), a is promoted");
-  assert.deepEqual(items.find((i: any) => i.kind === "switch").op.carry_over, [b], "b is carried over, a no longer is");
+  assert.ok(!items.some((i: any) => i.kind === "promote"), "b's staged promote went: the switch's answer (keep) replaces it");
+  assert.deepEqual(items.find((i: any) => i.kind === "switch").op.drafts, { [a]: "liked", [b]: "keep" });
   assert.equal(items.filter((i: any) => i.kind === "switch").length, 1);
   assert.ok(reviewOpen([{ role: "user" }, { role: "assistant", content: { content: "x", ui: { review: card } } }]));
   assert.ok(!reviewOpen([{ role: "assistant", content: { ui: { review: card } } }, { role: "user" }]));
-  for (const yes of ["Promote it", "promote it.", "Yes", "yes please", "Go ahead"]) assert.ok(isPromoteIt(yes), yes);
+  for (const yes of ["Promote it", "promote it.", "Start next week", "Yes", "yes please", "Go ahead"]) assert.ok(isPromoteIt(yes), yes);
   for (const no of ["Not yet", "yes but add soup", ""]) assert.ok(!isPromoteIt(no), no);
+  for (const yes of ["Start next week (4)", "promote next week", "Promote next week to this week", "make next week current", "Move next week up", "next week has started", "switch weeks", "Switch next week to this week", "ok, start the new week please"]) assert.ok(isStartNextWeek(yes), yes);
+  for (const no of ["promote the pitta", "start next week and add soup", "what's next week?", "move the soup to this week"]) assert.ok(!isStartNextWeek(no), no);
 });
 
 test("asking to save while collecting: the bot explains and offers Finalise list / Not yet chips (it never saves)", async () => {
@@ -601,7 +625,7 @@ test("ask_user: solid options, multi, shown once, stored with the turn and retur
   const { conversation_id } = await say("add a new recipe: test pasta");
   await say("x", { conversation_id, action: "finalise" });
   const convo = await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json();
-  assert.deepEqual(convo.messages.at(-1).question.options, ["Promote it", "Not yet"]);
+  assert.deepEqual(convo.messages.at(-1).question.options, ["Start next week", "Not yet"]);
 });
 
 // --- expiry -------------------------------------------------------------------------------------------------------------------
@@ -791,29 +815,33 @@ test("Finalise with next week empty on the site: no promote question, no questio
   const t = await plan();
   assert.ok(t.items.some((i: any) => i.kind === "list"), "the list is staged");
   assert.ok(!t.items.some((i: any) => ["switch", "promote", "remove"].includes(i.kind)), "nothing about this week");
-  // the switch card lists what is carried over
-  await tools.dispatch("stage_start_next_week", { carry_over: [draft] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {} } });
+  // the switch card lists the answers (an empty next week needs allow_empty)
+  const caller = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
+  const empty: any = await tools.dispatch("stage_start_next_week", { drafts: { [draft]: "keep" } }, caller, { chat: { emit() {} } });
+  assert.match(empty.content[0].text, /SWITCH_NEXT_EMPTY/);
+  await tools.dispatch("stage_start_next_week", { drafts: { [draft]: "keep" }, allow_empty: true }, caller, { chat: { emit() {} } });
   const sw = (await plan()).items.find((i: any) => i.kind === "switch");
-  assert.match(sw.sub, /^Carried over in this week: /);
+  assert.match(sw.sub, /^Not tried yet, stays this week: /);
 });
 
-test("the tray note says which of this week's drafts already have an answer staged, so a capped history can't make Finalise re-ask", async () => {
-  const [a, b, c] = [anySlug(0), anySlug(1), anySlug(2)];
-  for (const s of [a, b, c]) setFlag(s, "draft: true\ncurrent: true");
+test("the tray note says the switch is staged with the drafts' answers, and names a draft added since (the switch is refused until it's answered)", async () => {
+  const [n, a, b, c] = [anySlug(0), anySlug(1), anySlug(2), anySlug(3)];
+  setFlag(n, "next: true");
+  for (const s of [a, b]) setFlag(s, "draft: true\ncurrent: true");
   const caller = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
   const stage = (name: any, args: any) => tools.dispatch(name, args, caller, { chat: { emit() {} } });
-  await stage("stage_start_next_week", { carry_over: [c] });
-  await stage("stage_promote_recipe", { slug: a });
-  const note = await tray.trayNote(await tray.loadTray(), caller);
-  const line = note.split("\n").find((l: any) => l.startsWith("Finalise progress:"));
+  await stage("stage_start_next_week", { drafts: { [a]: "liked", [b]: "keep" } });
+  let note = await tray.trayNote(await tray.loadTray(), caller);
+  let line = note.split("\n").find((l: any) => l.startsWith("The switch is staged"));
   assert.ok(line, note);
-  assert.match(line, new RegExp(`${a}, liked: promote staged`));
-  assert.match(line, new RegExp(`${c}, kept this week: carry-over staged`));
-  assert.match(line, new RegExp(`not yet answered in the tray: .*${b}`));
-  assert.doesNotMatch(line.split("not yet answered")[1].split("(one answered")[0], new RegExp(`${a}|${c}`));
-  // no switch staged: no progress line
+  assert.match(line, new RegExp(`${a}: liked, ${b}: keep`));
+  assert.doesNotMatch(line, /added to this week since/);
+  setFlag(c, "draft: true\ncurrent: true"); // added to this week elsewhere (MCP) after the switch was staged
+  note = await tray.trayNote(await tray.loadTray(), caller);
+  line = note.split("\n").find((l: any) => l.startsWith("The switch is staged"));
+  assert.match(line, new RegExp(`added to this week since.*${c}`));
   supabase.tables.trays.length = 0;
-  assert.doesNotMatch(await tray.trayNote(await tray.loadTray(), caller), /Finalise progress/);
+  assert.doesNotMatch(await tray.trayNote(await tray.loadTray(), caller), /The switch is staged/);
 });
 
 test("'Not yet' to the promote question is answered by the server: nothing staged, no model call, tray back to collecting, a Finalise chip", async () => {

@@ -11,7 +11,7 @@ import { FILTER_COURSES, courseClasses, courseLabel, indexOrder } from "../lib/w
 const recipes = await getRecipes();
 const { shown, restStart } = indexOrder(recipes);
 ---
-<Layout title="Our Favourite Recipes" pageContext={{ page: "index" }}>
+<Layout title="Our Favourite Recipes" pageContext={{ page: "index", next_count: recipes.filter(isNextWeek).length }}>
   <SiteBar />
   <main>
     <h1 class="sr-only">Our Favourite Recipes</h1>

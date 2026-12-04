@@ -676,28 +676,40 @@ describe("the plan tray", () => {
     expect(sessionStorage.getItem("recipes-chat-tray-fold")).toBeNull();
   });
 
-  it("Finalise list: the drafts review card, then the optional items card, then Save to site; the summary comes back with Publishing… cards", async () => {
+  it("Finalise list: the week switch card, then the optional items card, then Save to site; the summary comes back with Publishing… cards", async () => {
     route("GET", `${API}/plan`, json(trayOf([newItem])));
     await mount();
     await click($(".chat-bubble"));
-    const review = { drafts: [{ slug: "pea-soup", title: "Pea Soup", image: page("images/recipes/pea-soup.jpg"), url: page("recipes/pea-soup.html"), meta: "20 min", also_next: false }, { slug: "rice", title: "Rice", image: "", url: page("recipes/rice.html"), meta: "", also_next: true }] };
-    route("POST", API, ({ body }) => (body.action === "finalise" ? sse([["meta", { conversation_id: CONV, turn_id: "t2" }], ["text", { delta: "Here are this week's drafts." }], ["review", review], ["done", { suggestions: false }]]) : undefined));
+    const review = {
+      drafts: [{ slug: "pea-soup", title: "Pea Soup", image: page("images/recipes/pea-soup.jpg"), url: page("recipes/pea-soup.html"), meta: "20 min", also_next: false }, { slug: "rice", title: "Rice", image: "", url: page("recipes/rice.html"), meta: "", also_next: true }],
+      moving: ["Granola", "Rice"],
+      leaving: ["Fish pie"],
+    };
+    route("POST", API, ({ body }) => (body.action === "finalise" ? sse([["meta", { conversation_id: CONV, turn_id: "t2" }], ["text", { delta: "Here's what starting next week does." }], ["review", review], ["done", { suggestions: false }]]) : undefined));
     await click($(".tray-go"));
     expect(requests.find((r) => r.body?.action === "finalise")!.body).toMatchObject({ message: "Finalise list", action: "finalise", conversation_id: CONV });
     expect($(".chat-review")).not.toBeNull();
-    expect($$(".chat-review-sub").map((s) => s.textContent)).toEqual(["20 min", "Also planned for next week"]);
+    expect($$(".chat-switch-label").map((s) => s.textContent)).toEqual(["Moving up to this week · 2", "Back to the book · 1", "How were this week's drafts?"]);
+    expect($$(".chat-switch-row .chat-review-sub").map((s) => s.textContent)).toEqual(["20 min", "Also planned for next week"]);
     expect($(".chat-review-row img")!.getAttribute("src")).toBe(page("images/recipes/pea-soup.jpg"));
     expect($(".chat-input")!.getAttribute("placeholder")).toBe("Or type an answer");
-    await click($('[aria-label="Liked Pea Soup"]'));
-    await click($('[aria-label="Not for us: Rice"]'));
-    await click($('[aria-label="Not for us: Rice"]')); // again: taken back, kept for the coming week
-    expect($$(".chat-review-thumb").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+    const done = () => $(".chat-switch .chat-review-done") as HTMLButtonElement;
+    expect($$(".chat-switch-seg button").map((b) => b.getAttribute("aria-pressed")), "nothing is picked to start with").toEqual(["false", "false", "false", "false", "false", "false"]);
+    expect(done().disabled, "Start the week is off until every draft has an answer").toBe(true);
+    expect(text(".chat-switch .chat-review-hint")).toBe("Pick an answer for every draft: 2 to go.");
+    const seg = (i: number, label: string) => $$(".chat-switch-seg")[i].querySelector(`button:nth-child(${["Liked", "Not for us", "Not tried yet"].indexOf(label) + 1})`);
+    await click(seg(0, "Liked"));
+    expect(done().disabled).toBe(true);
+    await click(seg(1, "Not for us"));
+    await click(seg(1, "Not tried yet")); // changed their mind
+    expect($$(".chat-switch-seg button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false", "true"]);
+    expect(done().disabled).toBe(false);
     const optional = { items: [{ item: "sesame-seeds", name: "Sesame seeds", quantity: "", recipes: [{ slug: "satay-salmon", title: "Satay Salmon", image: page("images/recipes/satay-salmon.jpg") }] }, { item: "chilli-oil", name: "Chilli oil", quantity: "5ml", recipes: [{ slug: "air-fried-salmon", title: "Air-Fried Salmon", image: "" }] }] };
     route("POST", API, ({ body }) => (body.action === "review_drafts" ? sse([["meta", { conversation_id: CONV, turn_id: "t3" }], ["text", { delta: "One more thing." }], ["optional", optional], ["done", { suggestions: false }]]) : undefined));
-    await click($(".chat-review-done"));
-    expect(lastSent().body).toMatchObject({ message: "Liked: Pea Soup. Kept for the coming week: Rice.", action: "review_drafts", answers: { "pea-soup": "liked" } });
-    expect($(".chat-review:not(.chat-optional)")!.className).toBe("chat-review is-old");
-    expect(($(".chat-review.is-old .chat-review-thumb") as HTMLButtonElement).disabled).toBe(true);
+    await click(done());
+    expect(lastSent().body).toMatchObject({ message: "Start the week. Liked: Pea Soup. Not tried yet: Rice.", action: "review_drafts", answers: { "pea-soup": "liked", rice: "keep" } });
+    expect($(".chat-review:not(.chat-optional)")!.className).toBe("chat-review chat-switch is-old");
+    expect(($(".chat-review.is-old .chat-switch-seg button") as HTMLButtonElement).disabled).toBe(true);
     expect($$(".chat-optional-tick").map((t) => t.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
     expect($$(".chat-optional-row .chat-review-sub").map((s) => s.textContent)).toEqual(["for Satay Salmon", "5ml · for Air-Fried Salmon"]);
     await click($('[aria-label="Keep Chilli oil"]'));

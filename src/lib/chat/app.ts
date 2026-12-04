@@ -122,7 +122,7 @@ export class ChatApp {
   readonly local: Storage;
   readonly session: Storage;
   /** The page context the build wrote (`#page-context`): which page this is. */
-  readonly ctx: { page?: string; slug?: string; title?: string };
+  readonly ctx: { page?: string; slug?: string; title?: string; next_count?: number };
 
   /** Bumped by `redraw()`: the island draws again. */
   readonly rev = signal(0);
@@ -321,7 +321,7 @@ export class ChatApp {
 
   intro(): EntryOf<"intro"> {
     const page = this.ctx.page === "recipe" && this.contextDismissed ? "" : this.ctx.page;
-    return { key: this.key(), kind: "intro", starters: startersFor(page, this.mode === "editor"), old: false };
+    return { key: this.key(), kind: "intro", starters: startersFor(page, this.mode === "editor", this.ctx.next_count), old: false };
   }
 
   /** Draws the whole log again from the conversation (as a page load would). */

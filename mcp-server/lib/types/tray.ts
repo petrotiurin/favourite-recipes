@@ -13,6 +13,7 @@ export type UpdateRecipeOp = { action: "update_recipe" } & UpdateRecipeInput;
 export interface PromoteOp {
   action: "promote_recipe";
   slug: string;
+  tried?: boolean;
 }
 export interface RemoveDraftOp {
   action: "remove_draft";
@@ -26,7 +27,10 @@ export interface SetWeekOp {
 }
 export interface StartNextWeekOp {
   action: "start_next_week";
+  /** The family's answer for every draft of this week (lib/recipes.ts DRAFT_VERDICTS). */
+  drafts?: Record<string, "liked" | "remove" | "keep" | "book">;
   carry_over?: string[];
+  allow_empty?: boolean;
 }
 export interface ShoppingListOp {
   action: "update_shopping_list";

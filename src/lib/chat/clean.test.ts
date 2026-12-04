@@ -2,7 +2,7 @@
 // only plain values, links and photos only on this site's origin, staged photos only from Supabase's signed-URL path.
 import { describe, expect, it } from "vitest";
 import {
-  cleanCards, cleanHistory, cleanNav, cleanNumbers, cleanOptional, cleanPhotos, cleanQuestion, cleanReplyItems, cleanReview, cleanServerMessages,
+  cleanCards, cleanHistory, cleanNav, cleanNumbers, cleanOptional, cleanPhotos, cleanQuestion, cleanReplyItems, cleanReview, cleanServerMessages, reviewComplete,
   optionalText, reviewText, wellFormed,
 } from "./clean.ts";
 import { chatMeta, contextLabel, expiryLabel, feedbackNote, photoProgress, startersFor, updatedLabel } from "./labels.ts";
@@ -94,6 +94,11 @@ describe("cards, navigation, action chips and starters", () => {
     expect(startersFor("next-week")).toEqual(["What's planned?"]);
     expect(startersFor("shopping")).toEqual(["What's left to buy?", "What can I make from what's at home?"]);
     expect(startersFor("other")).toEqual([]);
+    expect(startersFor("index", true, 4), "an editor with next week planned starts there").toEqual(["Start next week (4)", "Something quick tonight", "Light and healthy"]);
+    expect(startersFor("next-week", true, 2)).toEqual(["Start next week (2)", "What's planned?"]);
+    expect(startersFor("index", true, 0), "nothing planned: nothing to start").toEqual(["Something quick tonight", "Light and healthy"]);
+    expect(startersFor("index", false, 4), "a visitor can't start a week").toEqual(["Something quick tonight", "Light and healthy"]);
+    expect(startersFor("recipe", true, 4), "only on the home and next-week pages").toEqual(["Swap an ingredient", "Scale it for 6", "Add to next week"]);
     expect(startersFor("")).toEqual([]);
   });
 
@@ -182,7 +187,7 @@ describe("questions, the drafts review and the optional items", () => {
     expect(cleanQuestion({ question: "x", options: "ab" })).toBeNull();
   });
 
-  it("the drafts review card: rows from the server, on our origin only, thumbs only; Done's message in words", () => {
+  it("the week switch card: rows from the server, on our origin only, never an answer from the wire; Start the week's message in words", () => {
     const review = cleanReview(
       {
         drafts: [
@@ -191,6 +196,8 @@ describe("questions, the drafts review and the optional items", () => {
           { slug: "rice", title: "Rice", url: "javascript:alert(1)", also_next: true, answer: "keep" },
           { slug: "stew", title: "Stew" },
         ],
+        moving: ["Granola", " Soup ", 3],
+        leaving: ["Fish pie"],
       },
       ORIGIN,
     )!;
@@ -198,14 +205,19 @@ describe("questions, the drafts review and the optional items", () => {
     const [pea, rice] = review.drafts;
     expect(pea.title).toBe("Pea Soup");
     expect(pea.image, "a photo off our origin is dropped").toBe("");
-    expect(pea.answer).toBe("liked");
+    expect(review.drafts.map((d) => d.answer), "nothing is picked for the family, whatever the wire says").toEqual(["", "", ""]);
     expect(rice.url).toBe("");
     expect(rice.alsoNext).toBe(true);
-    expect(rice.answer, "only a thumb is an answer").toBe("");
-    expect(cleanReview({ drafts: [] }, ORIGIN)).toBeNull();
+    expect(review.moving).toEqual(["Granola", "Soup"]);
+    expect(review.leaving).toEqual(["Fish pie"]);
+    expect(cleanReview({ drafts: [] }, ORIGIN), "nothing to show").toBeNull();
+    expect(cleanReview({ drafts: [], moving: ["Soup"] }, ORIGIN), "no drafts: still the switch to confirm").toEqual({ drafts: [], moving: ["Soup"], leaving: [] });
     expect(cleanReview(null, ORIGIN)).toBeNull();
-    expect(reviewText(review, { "pea-soup": "remove" })).toBe("Not for us: Pea Soup. Kept for the coming week: Rice, Stew.");
-    expect(reviewText(review, { "pea-soup": "liked", rice: "liked", stew: "remove" })).toBe("Liked: Pea Soup, Rice. Not for us: Stew.");
+    expect(reviewComplete(review, { "pea-soup": "remove", rice: "keep" }), "stew has no answer").toBe(false);
+    expect(reviewComplete(review, { "pea-soup": "remove", rice: "keep", stew: "maybe" }), "not an answer").toBe(false);
+    expect(reviewComplete(review, { "pea-soup": "remove", rice: "keep", stew: "liked" })).toBe(true);
+    expect(reviewText(review, { "pea-soup": "remove", rice: "keep", stew: "keep" })).toBe("Start the week. Not for us: Pea Soup. Not tried yet: Rice, Stew.");
+    expect(reviewText(review, { "pea-soup": "liked", rice: "liked", stew: "remove" })).toBe("Start the week. Liked: Pea Soup, Rice. Not for us: Stew.");
   });
 
   it("the optional items card: rows from the server, photos on our origin only (or a staged photo), only a drop is an answer", () => {

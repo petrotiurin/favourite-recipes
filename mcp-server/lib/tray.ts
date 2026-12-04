@@ -13,7 +13,7 @@ import type { ReadCache } from "./github.ts";
 import { errorMessage } from "./errors.ts";
 import { slugify, tidyTitle, parseRecipe, ingredientsOf } from "./recipe-format.ts";
 import { ingredientText } from "../../shared/ingredient-line.ts";
-import { listRecipes, isNextWeek, isDraft, recipeSummaries, removeDraft, UserError } from "./recipes.ts";
+import { listRecipes, isNextWeek, isDraft, recipeSummaries, removeDraft, startNextWeek, UserError } from "./recipes.ts";
 import { ShoppingListError, sameEdit, editLabel } from "./shopping-list.ts";
 import { runOperation } from "./operations.ts";
 import { readTray, createTray, patchTray, deleteTrayRow, removeTrayPhotos, removePhotos, uploadPhoto, signedPhotoUrl, TRAY_TTL_MS } from "./tray-store.ts";
@@ -34,6 +34,7 @@ import type {
   RecipeDetail,
   ReplayResult,
   StepOutcome,
+  StartNextWeekOp,
   StocktakeOp,
   TrayBase,
   TrayCard,
@@ -193,6 +194,17 @@ export function needsList(items: TrayItem[], nextSlugs: string[]): boolean {
       i.kind === "catalogue" ||
       (i.kind === "edit" && (i.op.ingredients !== undefined || i.op.serves !== undefined || i.op.catalogue !== undefined) && nextSlugs.includes(i.op.slug))
   );
+}
+
+const VERDICT_LABEL: Record<string, string> = { liked: "Liked", remove: "Not for us", keep: "Not tried yet, stays this week", book: "Not tried, back to the book" };
+
+/** The switch card's line: the family's answers, grouped ("Liked: A · Not for us: B"), then any other recipe carried over. */
+export function switchSub(op: StartNextWeekOp, title: (slug: string) => string): string {
+  const groups = new Map<string, string[]>();
+  for (const [slug, a] of Object.entries(op.drafts || {})) groups.set(VERDICT_LABEL[a] || a, [...(groups.get(VERDICT_LABEL[a] || a) || []), title(slug)]);
+  const carried = (op.carry_over || []).filter((slug) => !op.drafts?.[slug]);
+  if (carried.length) groups.set("Carried over in this week", carried.map(title));
+  return [...groups].map(([label, titles]) => `${label}: ${titles.join(", ")}`).join(" · ");
 }
 
 export const LIST_REASON = "built from next week's recipes";
@@ -377,10 +389,14 @@ function planChange(items: TrayItem[], op: TrayOp, { caller, reason, base, photo
       return { items: [...items, item], item, message: `Staged ${op.add ? "adding" : "taking out"} "${slug}" ${op.add ? "to" : "from"} next week` };
     }
     case "start_next_week": {
-      const old = find("switch", undefined);
+      // the switch carries the answer for every draft of this week and does their promoting / removing itself: a separate card for one of
+      // them would run twice, so it goes
+      const answered = new Set(Object.keys(op.drafts || {}));
+      const rest = items.filter((i) => !((i.kind === "promote" || i.kind === "remove") && answered.has(i.op.slug)));
+      const old = rest.find((i) => i.kind === "switch");
       const item = make(op);
-      if (old) return { items: items.map((i) => (i === old ? { ...old, op, error: null } : i)), item: { ...old, op }, message: "Updated the staged switch to a new week" };
-      return { items: [...items, item], item, message: "Staged the switch: next week becomes this week" };
+      if (old) return { items: rest.map((i) => (i === old ? { ...old, op, error: null } : i)), item: { ...old, op } as TrayItem, message: "Updated the staged switch to a new week" };
+      return { items: [...rest, item], item, message: "Staged the switch: next week becomes this week" };
     }
     case "update_shopping_list": {
       // the list is built by the server; what is staged here is review patches (a newer patch for the same item and kind replaces the older)
@@ -462,12 +478,21 @@ type Trace = ReturnType<typeof startTrace>;
  * (with its error, if the dry run found one) and starts the photo job for a new recipe. Resolves { item, message, error, warnings, tray, view }.
  * Never commits to the repo.
  */
+/**
+ * The switch's own rules, against the repo as it is, before it goes in the tray: an answer for every draft of this week, a next week to start.
+ * A switch without them is refused outright (no card): there is no way to stage it with an answer filled in for the family.
+ */
+async function checkSwitch(op: StartNextWeekOp, caller: Caller) {
+  await startNextWeek({ drafts: op.drafts, carry_over: op.carry_over, allow_empty: op.allow_empty }, new ChangeSet(await warmReads()), caller);
+}
+
 export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext = {}) {
   assertCanStage(caller);
   // the card shows the title as it will be saved (createRecipe / updateRecipe tidy it the same way)
   const op = (spec.op.action === "create_recipe" || spec.op.action === "update_recipe") && typeof spec.op.title === "string" ? { ...spec.op, title: tidyTitle(spec.op.title) } : spec.op;
   if (!kindOf(op)) throw new UserError(`Unknown change "${op?.action}"`);
   if (op.action === "remove_draft") await removeDraft(op.slug, new ChangeSet(await warmReads()), caller); // the real rule, against the repo as it is (a draft planned for next week stays)
+  if (op.action === "start_next_week") await checkSwitch(op, caller);
   if (op.action === "update_recipe" && !Object.keys(op).some(isEditField) && !spec.imageUrl && !spec.newPhoto && !spec.uploadPath) throw new UserError("Nothing to change: pass at least one field");
   const base = await baseFor(op);
   if (base === null && ["update_recipe", "promote_recipe", "remove_draft"].includes(op.action)) {
@@ -512,6 +537,7 @@ export async function stageMany(ops: TrayOp[], caller: Caller, { clear, reason =
   for (const op of ops) {
     if (!kindOf(op) || ["create_recipe", "update_recipe"].includes(op.action)) throw new UserError(`Can't stage "${op?.action}" together`);
     if (op.action === "remove_draft") await removeDraft(op.slug, new ChangeSet(await warmReads()), caller);
+    if (op.action === "start_next_week") await checkSwitch(op, caller);
   }
   const bases = await Promise.all(ops.map(baseFor));
   const reads = await warmReads();
@@ -741,7 +767,7 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
     switch (item.kind) {
       case "switch":
         card.title = "Next week becomes this week";
-        card.sub = item.op.carry_over?.length ? `Carried over in this week: ${item.op.carry_over.map((slug) => book.get(slug)?.title || slug).join(", ")}` : "";
+        card.sub = switchSub(item.op, (slug) => book.get(slug)?.title || slug);
         break;
       case "new":
         card.title = item.op.title;
@@ -859,12 +885,10 @@ export async function trayNote(tray: TrayRow | null, caller: Caller): Promise<st
   // already have an answer staged. "Back to the book" leaves no item, so it is only in the conversation.
   const items = tray?.items || [];
   const switchItem = items.find((i): i is TrayItemOf<"switch"> => i.kind === "switch");
-  if (switchItem && drafts.length) {
-    const carried = new Set(switchItem.op.carry_over || []);
-    const answer = (slug: string) => (items.some((i) => i.kind === "promote" && i.op.slug === slug) ? "liked: promote staged" : items.some((i) => i.kind === "remove" && i.op.slug === slug) ? "not for us: removal staged" : carried.has(slug) ? "kept this week: carry-over staged" : null);
-    const done = drafts.map((r) => [r, answer(r.slug)] as const).filter(([, a]) => a);
-    const left = drafts.filter((r) => !answer(r.slug));
-    lines.push(`Finalise progress: the switch is staged. Drafts with an answer already in the tray (don't ask again): ${done.length ? done.map(([r, a]) => `${r.title} (${r.slug}, ${a})`).join(", ") : "none"}. Drafts not yet answered in the tray: ${left.length ? left.map((r) => `${r.title} (${r.slug})`).join(", ") : "none"} (one answered "Not tried yet, back to the book" leaves no item: check the conversation before asking).`);
+  if (switchItem) {
+    const answers = switchItem.op.drafts || {};
+    const left = drafts.filter((r) => !answers[r.slug] && !(switchItem.op.carry_over || []).includes(r.slug));
+    lines.push(`The switch is staged, with the family's answers for this week's drafts: ${Object.keys(answers).length ? Object.entries(answers).map(([slug, a]) => `${slug}: ${a}`).join(", ") : "none needed"}. Don't ask about them again.${left.length ? ` Drafts added to this week since (the switch is refused until they're answered: call review_drafts): ${left.map((r) => `${r.title} (${r.slug})`).join(", ")}.` : ""}`);
   }
   return lines.join("\n");
 }

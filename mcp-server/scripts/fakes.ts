@@ -119,10 +119,6 @@ const rowsOf = (toolMessage: any) => {
 
 // --- the editor's scripted flows (stage tools, ask_user, Finalise) ------------------------------------------------------------------
 const titleCase = (t: any) => t.replace(/\b\w/g, (c: any) => c.toUpperCase());
-const parseNoteDrafts = (note: any) => {
-  const line = String(note || "").match(/This week's drafts on the site: (.*)\./)?.[1] || "";
-  return line === "none" ? [] : [...line.matchAll(/([^,(]+?) \(([a-z0-9-]+)\)/g)].map((m) => ({ title: m[1].trim(), slug: m[2] }));
-};
 const callsOf = (m: any) => (m.tool_calls || []).map((c: any) => ({ name: c.function.name, args: (() => { try { return JSON.parse(c.function.arguments); } catch { return {}; } })(), id: c.id }));
 
 /** The editor's flows. Returns a scripted response, or null when the message is not one of them. */
@@ -261,24 +257,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
   const prev = msgs.slice(0, lastUserIdx).reverse().find((m: any) => m.role === "assistant" && m.tool_calls);
   const prevAsk = prev ? callsOf(prev).find((c: any) => c.name === "ask_user")?.args : null;
   const finaliseTap = user === "finalise list" || /tapped "finalise list"/i.test(String(note || ""));
-  const asked = msgs.filter((m: any) => m.role === "assistant" && m.tool_calls).flatMap(callsOf).filter((c: any) => c.name === "ask_user").map((c: any) => c.args.question);
-  const drafts = parseNoteDrafts(note);
   const nextN = Number(String(note || "").match(/Next week on the site now: (\d+) recipe/)?.[1] || 0);
-  const carried: any[] = [];
-  msgs.forEach((m: any, i: any) => {
-    if (m.role !== "user" || String(m.content).toLowerCase().trim() !== "keep it this week") return;
-    const q = msgs.slice(0, i).reverse().find((x: any) => x.role === "assistant" && x.tool_calls && callsOf(x).some((c: any) => c.name === "ask_user" && /Keep .* this week/.test(c.args.question)));
-    const title = q && callsOf(q).find((c: any) => c.name === "ask_user").args.question.match(/Keep (.+?) this week/)?.[1];
-    const d = drafts.find((x) => x.title === title);
-    if (d) carried.push(d.slug);
-  });
-  const nextStep = () => {
-    // what the tray note says is already answered (history may have scrolled out), plus what this conversation asked
-    const noted = String(note || "").match(/Drafts with an answer already in the tray \(don't ask again\): (.*?)\. Drafts not yet answered/)?.[1] || "";
-    const left = drafts.find((d) => !asked.some((q: any) => q.includes(`Did you like ${d.title}?`)) && !noted.includes(`(${d.slug},`));
-    if (left) return ask(`Did you like ${left.title}?`, ["Liked", "Not for us", "Not tried yet"]);
-    return done("That's this week's drafts done. Tap Finalise list and the site checks next week's list.", { label: "Finalise list", action: "finalise_plan" });
-  };
   // Finalise step (2): the site built the list and flags what to review. Round up the fractions, then one line.
   if (/Finalise step \(2\): the site has built next week's shopping list/.test(String(note || ""))) {
     const fractions = [...String(note).matchAll(/\[fraction:([a-z0-9-]+)\]/g)].map((m) => m[1]);
@@ -290,29 +269,15 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     if (nextN > 0) {
       const nextSlugs = [...String(note || "").match(/Next week on the site now: ([^\n]*)/)?.[1].matchAll(/\(([a-z0-9-]+)\)/g) || []].map((m) => m[1]);
       // the recipes' cards first, then the question (both in one reply: the question ends the turn)
-      return scriptedStream({ ...opts, text: "Next week already has recipes, so first: is it ready to become this week?", calls: [showRecipes(nextSlugs.slice(0, 6)), { name: "ask_user", arguments: { question: `Next week has ${nextN} recipe${nextN === 1 ? "" : "s"}. Is it ready to become this week?`, options: ["Promote it", "Not yet"] } }] });
+      return scriptedStream({ ...opts, text: "Next week already has recipes, so first: is it ready to become this week?", calls: [showRecipes(nextSlugs.slice(0, 6)), { name: "ask_user", arguments: { question: `Next week has ${nextN} recipe${nextN === 1 ? "" : "s"}. Is it ready to become this week?`, options: ["Start next week", "Not yet"] } }] });
     }
     // next week is empty: the site runs Finalise itself (no promote question); the model isn't asked
     return done("Next week is empty, so there's nothing to switch.");
   }
   if (prevAsk && /ready to become this week/.test(prevAsk.question)) {
     if (answer === "not yet") return done("Okay: nothing changes, and next week and its list stay as they are. Say the word when you want to finalise.", { label: "Finalise list", action: "finalise_plan" });
-    if (answer === "promote it") {
-      if (!lastCall) return tray("stage_start_next_week", {}, "I'll stage the switch first.");
-      if (lastCall.name === "stage_start_next_week" && drafts.length) return tray("review_drafts", {}, "How did this week's drafts go?");
-      if (lastCall.name === "stage_start_next_week") return done("The switch is in the tray.", { label: "Finalise list", action: "finalise_plan" });
-      return nextStep();
-    }
-  }
-  if (prevAsk && /^Did you like /.test(prevAsk.question)) {
-    const d = drafts.find((x) => prevAsk.question.includes(`Did you like ${x.title}?`));
-    if (d && answer === "liked") return !lastCall ? tray("stage_promote_recipe", { slug: d.slug }, "") : nextStep();
-    if (d && answer === "not for us") return !lastCall ? tray("stage_remove_draft", { slug: d.slug }, "") : nextStep();
-    if (d && answer === "not tried yet") return ask(`Keep ${d.title} this week or put it back in the book?`.replace("Keep ", "Keep "), ["Keep it this week", "Back to the book"]);
-  }
-  if (prevAsk && /Keep .* this week/.test(prevAsk.question)) {
-    if (answer === "keep it this week") return !lastCall ? tray("stage_start_next_week", { carry_over: carried }, "") : nextStep();
-    if (answer === "back to the book") return nextStep();
+    // "Start next week" is answered by the server (the week switch card); a model that gets it anyway shows the same card
+    if (answer === "start next week" || answer === "promote it") return !lastCall ? tray("review_drafts", {}, "Here's what starting next week does.") : done("");
   }
   return null;
 }
@@ -373,8 +338,8 @@ const userText = (m: any) => contentText(m).replace(/\n\n\[Note from the site[\s
  *   "it's 35 minutes" on a recipe page -> stage_update_recipe (a quick fix, eligible for Save now)
  *   "save it"                          -> explains and offers the chips Finalise list / Not yet
  *   "Finalise list" (the button)       -> asks "Next week has N recipes. Is it ready to become this week?" when it has, then the
- *                                         switch and one question per draft of this week (Liked / Not for us / Not tried yet), then
- *                                         get_tray and stage_update_shopping_list; answers: "Promote it", "Not yet", "Liked", ...
+ *                                         week switch card (the server answers "Start next week" itself), then the list's review;
+ *                                         answers: "Start next week", "Not yet"
  * `requests` records every request body, so tests can assert on what the server sent.
  */
 export function createMockOpenRouter({ delayMs = 12, readDelayMs = 0 }: any = {}) {

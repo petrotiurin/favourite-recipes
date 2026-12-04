@@ -4,10 +4,14 @@
 import { z } from "zod";
 import { COURSES } from "./recipe.ts";
 
-/** What the layout bakes in: which page this is, and for a recipe page which recipe. */
+/**
+ * What the layout bakes in: which page this is, and for a recipe page which recipe. The home and next-week pages also say how many recipes
+ * next week has (`next_count`), so an editor's empty chat can open on "Start next week (n)".
+ */
+const nextCount = z.number().int().nonnegative().optional();
 export const pageContextSchema = z.discriminatedUnion("page", [
-  z.object({ page: z.literal("index") }),
-  z.object({ page: z.literal("next-week") }),
+  z.object({ page: z.literal("index"), next_count: nextCount }),
+  z.object({ page: z.literal("next-week"), next_count: nextCount }),
   z.object({ page: z.literal("shopping") }),
   z.object({ page: z.literal("recipe"), slug: z.string(), title: z.string() }),
 ]);

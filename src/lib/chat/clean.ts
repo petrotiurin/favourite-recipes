@@ -27,7 +27,8 @@ export interface Question {
   options: string[];
   multi: boolean;
 }
-export type ReviewAnswer = "liked" | "remove";
+/** An answer on the week switch card: Liked (promoted), Not for us (removed), Not tried yet (stays in this week). */
+export type ReviewAnswer = "liked" | "remove" | "keep";
 export interface ReviewDraft {
   slug: string;
   title: string;
@@ -35,11 +36,15 @@ export interface ReviewDraft {
   image: string;
   meta: string;
   alsoNext: boolean;
-  /** Kept on the message, so a redraw keeps the thumbs. */
+  /** The user's pick, kept on the message so a redraw keeps it. Always "" from the server: nothing is picked for them. */
   answer: ReviewAnswer | "";
 }
 export interface Review {
   drafts: ReviewDraft[];
+  /** Titles moving up from next week to this week. */
+  moving: string[];
+  /** Regular recipes in this week going back to the book. */
+  leaving: string[];
 }
 export interface OptionalItem {
   item: string;
@@ -166,13 +171,15 @@ export function cleanQuestion(q: unknown): Question | null {
   return options.length >= 2 ? { question: q.question.trim().slice(0, 240), options, multi: q.multi === true } : null;
 }
 
-const REVIEW_THUMBS: ReviewAnswer[] = ["liked", "remove"];
-const REVIEW_LABELS = { liked: "Liked", remove: "Not for us", keep: "Kept for the coming week" };
-const isThumb = (a: unknown): a is ReviewAnswer => REVIEW_THUMBS.indexOf(a as ReviewAnswer) !== -1;
+export const REVIEW_ANSWERS: readonly ReviewAnswer[] = ["liked", "remove", "keep"];
+export const REVIEW_LABELS: Record<ReviewAnswer, string> = { liked: "Liked", remove: "Not for us", keep: "Not tried yet" };
+const titles = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((t): t is string => typeof t === "string" && !!t.trim()).slice(0, 30).map((t) => t.trim().slice(0, 120)) : [];
 
 /**
- * The drafts review card (review_drafts / "Promote it"): { drafts: [{ slug, title, url, image, meta, alsoNext, answer }] }, or null. Built by
- * the server from the book; links and photos only on this site's origin, at most 20 rows. answer: "liked" | "remove" | "" (no thumb).
+ * The week switch card (review_drafts / "Start next week"): { drafts: [{ slug, title, url, image, meta, alsoNext, answer: "" }], moving,
+ * leaving }, or null. Built by the server from the book; links and photos only on this site's origin, at most 20 drafts. No answer is ever
+ * taken from the wire: every draft starts unanswered.
  */
 export function cleanReview(r: unknown, origin: string): Review | null {
   if (!isObj(r) || !Array.isArray(r.drafts)) return null;
@@ -187,21 +194,23 @@ export function cleanReview(r: unknown, origin: string): Review | null {
       image: (typeof d.image === "string" && d.image && safeHref(d.image, origin)) || "",
       meta: typeof d.meta === "string" ? d.meta.slice(0, 40) : "",
       alsoNext: d.also_next === true || d.alsoNext === true,
-      answer: isThumb(d.answer) ? d.answer : "",
+      answer: "",
     });
   });
-  return drafts.length ? { drafts } : null;
+  const moving = titles(r.moving);
+  return drafts.length || moving.length ? { drafts, moving, leaving: titles(r.leaving) } : null;
 }
 
-/**
- * The editor's thumbs as their message in the chat: "Liked: A. Not for us: B. Kept for the coming week: C." (a draft with no thumb is kept;
- * the server stores its own copy of the same words).
- */
+/** Is every draft answered? Only then can "Start the week" be tapped (the server checks again). */
+export const reviewComplete = (review: Review, answers: Record<string, string>): boolean =>
+  review.drafts.every((d) => REVIEW_ANSWERS.indexOf(answers[d.slug] as ReviewAnswer) !== -1);
+
+/** The editor's answers as their message in the chat: "Start the week. Liked: A. Not for us: B. Not tried yet: C." (the server stores its own copy). */
 export function reviewText(review: Review, answers: Record<string, string>): string {
-  const groups: string[] = [];
-  (["liked", "remove", "keep"] as const).forEach((a) => {
-    const titles = review.drafts.filter((d) => (isThumb(answers[d.slug]) ? answers[d.slug] : "keep") === a).map((d) => d.title);
-    if (titles.length) groups.push(`${REVIEW_LABELS[a]}: ${titles.join(", ")}.`);
+  const groups: string[] = ["Start the week."];
+  REVIEW_ANSWERS.forEach((a) => {
+    const ts = review.drafts.filter((d) => answers[d.slug] === a).map((d) => d.title);
+    if (ts.length) groups.push(`${REVIEW_LABELS[a]}: ${ts.join(", ")}.`);
   });
   return groups.join(" ");
 }

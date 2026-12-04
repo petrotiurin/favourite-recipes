@@ -1,7 +1,7 @@
 # Model evals for the editor chat
 
 Before switching the editor chat to a different model (`CHAT_EDITOR_MODEL`), check it does the job as well as the current one. The
-test is `chat-editor-turns.json`: 12 real kinds of editor requests, each with what the chat must do, scored by code checks only.
+test is `chat-editor-turns.json`: 13 real kinds of editor requests, each with what the chat must do, scored by code checks only.
 
 ## What a case is
 

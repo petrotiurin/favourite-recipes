@@ -3133,6 +3133,58 @@ button.chat-attachment-state {
   opacity: 0.4;
 }
 
+/* The week switch card: what moves and what leaves on top, then a three-way answer per draft (none picked), "Start the week" off until all are. */
+.chat-switch-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.75rem 0.4rem;
+}
+
+.chat-switch-line {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.chat-switch-label {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.chat-switch-label.is-next {
+  color: var(--next);
+}
+
+.chat-switch-label.is-draft {
+  color: var(--draft);
+  margin-top: 0.25rem;
+}
+
+.chat-switch-row {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+
+.chat-switch-seg {
+  flex: 1 1 100%;
+}
+
+.chat-switch-seg button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0.4rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chat-review-done:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* The optional items card (Finalise list): the drafts card's look, a tick box per row; an unticked row is struck through. */
 .chat-optional-top {
   display: flex;

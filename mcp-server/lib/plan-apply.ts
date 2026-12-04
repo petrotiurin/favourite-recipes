@@ -141,7 +141,7 @@ const FIELD_WORDS: Record<string, string> = { total_mins: "time", instructions: 
 
 /** What chatLine reads from a tray item: its kind and the few fields of its operation the summary words (a TrayItem has them all). */
 export type ChatLineItem = { photo?: unknown } & (
-  | { kind: "switch"; op: { carry_over?: string[] } }
+  | { kind: "switch"; op: { carry_over?: string[]; drafts?: Record<string, string> } }
   | { kind: "promote" | "remove"; op: { slug: string } }
   | { kind: "new"; op: { title: string; draft?: boolean; week?: string } }
   | { kind: "next"; op: { slugs?: string[]; add: boolean } }
@@ -164,7 +164,16 @@ export function chatLine(item: ChatLineItem, r: ChatLineResult, title: (slug: st
   const names = (slugs: readonly string[]) => slugs.map((s) => title(s)).join(", ");
   switch (item.kind) {
     case "switch":
-      return `Started the new week: next week's recipes are now this week${item.op.carry_over?.length ? `; kept in this week: ${names(item.op.carry_over)}` : ""}`;
+    {
+      const by = (a: string) => Object.entries(item.op.drafts || {}).filter(([, v]) => v === a).map(([slug]) => slug);
+      const kept = [...new Set([...by("keep"), ...(item.op.carry_over || [])])];
+      const bits = [
+        by("liked").length ? `now regular: ${names(by("liked"))}` : "",
+        by("remove").length ? `not for us: ${names(by("remove"))}` : "",
+        kept.length ? `kept in this week: ${names(kept)}` : "",
+      ].filter(Boolean);
+      return `Started the new week: next week's recipes are now this week${bits.length ? `; ${bits.join("; ")}` : ""}`;
+    }
     case "promote":
       return `${title(item.op.slug)} is now a regular recipe`;
     case "remove":

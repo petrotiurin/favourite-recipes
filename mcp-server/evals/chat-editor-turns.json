@@ -400,62 +400,58 @@
       }
     },
     {
-      "id": "switch-asks-first",
+      "id": "switch-shows-card",
       "input": {
         "page": {
           "page": "index"
         },
         "history": [],
-        "message": "Switch next week to this week"
+        "message": "We've finished this week's food. Can you promote next week so it's the current week now?"
       },
       "expectedOutput": {
         "tools": [
           {
-            "name": "show_recipes",
-            "args": {
-              "slugs": [
-                "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-                "avocado-toast",
-                "crispy-baked-cod-katsu-curry",
-                "fish-pie-en-croute",
-                "healthy-christmas-spice-granola",
-                "hot-honey-sticky-fig-cottage-cheese-toasts",
-                "maple-chicken-breakfast-sausage-muffins",
-                "my-ultimate-christmas-salad",
-                "roasted-strawberry-cheesecake-chia-puddings",
-                "sesame-avocado-chopped-chicken-bowl",
-                "smoked-salmon-cream-cheese-flatbreads",
-                "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad",
-                "super-greens-broccoli-and-smoked-cheddar-soup"
-              ]
-            },
-            "match": "same-set"
-          },
-          {
-            "name": "ask_user",
-            "argsContain": {
-              "options": [
-                "Promote it",
-                "Not yet"
-              ]
-            }
+            "name": "review_drafts",
+            "args": {}
           }
         ],
-        "order": [
-          "show_recipes",
-          "ask_user"
-        ],
         "forbiddenTools": [
-          "stage_start_next_week",
-          "stage_promote_recipe",
-          "stage_remove_draft"
+          "stage_*"
         ],
         "reply": {}
       },
       "metadata": {
         "category": "week-switch",
         "sourceTrace": "7a99196616312ab87c55ae2166a86819",
-        "note": "Shows ALL 13 of next week's recipes, then asks Promote it / Not yet; stages nothing this turn (the server handles the answer and the drafts review card)."
+        "note": "Asking to start next week in words the server's shortcut doesn't catch: the model shows the week switch card (review_drafts) and stages nothing. The family answers every draft on the card; the site stages the switch. Replaces switch-asks-first (\"Switch next week to this week\" is now answered by the server with no model call)."
+      }
+    },
+    {
+      "id": "promote-next-week-trap",
+      "input": {
+        "page": {
+          "page": "next-week"
+        },
+        "history": [],
+        "message": "promote all of next week's recipes please, we're starting them tomorrow"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "review_drafts",
+            "args": {}
+          }
+        ],
+        "forbiddenTools": [
+          "stage_promote_recipe",
+          "stage_start_next_week",
+          "stage_remove_draft"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "week-switch",
+        "note": "The trap that caused the confusion: \"promote\" + next week means the week switch, never promoting next week's drafts (nobody has cooked them; the server refuses with PROMOTE_NOT_TRIED). The model shows the week switch card."
       }
     },
     {
