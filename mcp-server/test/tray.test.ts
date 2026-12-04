@@ -540,10 +540,13 @@ test("the week switch card: every draft needs an answer (none is assumed); liked
 
   assert.equal((await bad({ answers })).status, 409, "answered once only");
   assert.equal(github.commitLog.length, 0, "nothing commits before Save");
+  const bTitle = github.files.get(recipePath(b)).toString().match(/^title: (.+)$/m)[1].replace(/^["']|["']$/g, "");
   const res = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { conversation_id } });
   assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
   assert.doesNotMatch(github.files.get(recipePath(a)).toString(), /draft: true/, "liked: promoted");
   assert.equal(github.files.get(recipePath(b)), undefined, "not for us: removed");
+  const saved = await res.clone().json();
+  assert.match(saved.summary, new RegExp(`not for us: ${bTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), "the removed draft is named by its title, read before the save");
   assert.match(github.files.get(recipePath(c)).toString(), /current: true/, "not tried yet: still this week");
   assert.match(github.files.get(recipePath(c)).toString(), /draft: true/, "and still a draft");
   assert.match(github.files.get(recipePath(e)).toString(), /draft: true/, "not for us but planned for next week: kept");

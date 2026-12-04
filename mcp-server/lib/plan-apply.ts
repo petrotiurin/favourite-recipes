@@ -81,6 +81,8 @@ export async function applyPlan({ caller, itemId, trace }: { caller: Caller; ite
     throw new PlanError(`Nothing was saved: ${[...clashes.values()][0].reason}.`, 409, { clash: [...clashes].map(([id, c]) => ({ id, ...c })) });
   }
 
+  // the titles before the save, for the summary: a draft removed by the save (or by the switch) has no file to read its title from afterwards
+  const titlesBefore = new Map<string, string>((await listRecipes()).map((x) => [x.slug, x.title]));
   // 3. One ChangeSet, the real operations, the photos' bytes: one commit.
   const bytes = new Map<string, Buffer>();
   for (const i of picked) if (i.photo?.path) bytes.set(i.id, (await downloadPhoto(i.photo.path)) || (() => { throw new PlanError("A staged photo has gone missing: tap New photo on its card.", 409); })());
@@ -127,7 +129,7 @@ export async function applyPlan({ caller, itemId, trace }: { caller: Caller; ite
   const book = await loadBook();
   const cards = buildCards(book, newSlugs).cards.map((c) => ({ ...c, publishing: true }));
   const titles = new Map<string, string>((await listRecipes()).map((x) => [x.slug, x.title]));
-  const recipeTitle = (slug: string): string => titles.get(slug) || all.find((i) => i.base?.slug === slug)?.base?.data?.title || String(slug).replace(/-/g, " ");
+  const recipeTitle = (slug: string): string => titles.get(slug) || titlesBefore.get(slug) || all.find((i) => i.base?.slug === slug)?.base?.data?.title || String(slug).replace(/-/g, " ");
   const lines = results.map(({ item, r }) => chatLine(item, r, recipeTitle)).filter((l): l is string => !!l);
   const title = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
   const summary = commit
