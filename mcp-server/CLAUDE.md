@@ -20,8 +20,8 @@ Settings, routes and deploys are in `README.md`; the chat's design is in `../doc
 - `lib/cache.ts`: a short in-memory cache (60s, cleared on commit) behind `search_recipes` and the chat catalogue.
 - `lib/catalogue.ts`: the ingredient catalogue (`../data/ingredients.json`): name resolution, conversions, the write-time ingredient
   checks, `applyCatalogueChange`.
-- `workflows/`: the agent workflows the server serves (`plan-recipes.md`, `ocado-shop.md`, `sainsburys-shop.md`) as MCP prompts and
-  through `get_workflow_guide`; `shared/` holds the rules every shop flow includes (change a shared rule there, shop-specific
+- `workflows/`: the agent workflows the server serves (`plan-recipes.md`, `start-next-week.md`, `ocado-shop.md`, `sainsburys-shop.md`) as MCP prompts and
+  through `get_workflow_guide`; `shared/` holds the rules several guides include (every shop flow; `week-switch.md` in plan-recipes and start-next-week) (change a shared rule there, shop-specific
   products in the shop's own guide). A server deploy updates them for every client.
 - **TypeScript, run as written.** `api/`, `lib/`, `scripts/` and `test/` are `.ts` (strict, `erasableSyntaxOnly`: no enums, namespaces or
   parameter properties; use `declare` for fields a subclass sets). Node 24 strips the types, so relative imports keep the `.ts` extension. `npm test`

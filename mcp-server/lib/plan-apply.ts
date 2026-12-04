@@ -81,6 +81,8 @@ export async function applyPlan({ caller, itemId, trace }: { caller: Caller; ite
     throw new PlanError(`Nothing was saved: ${[...clashes.values()][0].reason}.`, 409, { clash: [...clashes].map(([id, c]) => ({ id, ...c })) });
   }
 
+  // the titles before the save, for the summary: a draft removed by the save (or by the switch) has no file to read its title from afterwards
+  const titlesBefore = new Map<string, string>((await listRecipes()).map((x) => [x.slug, x.title]));
   // 3. One ChangeSet, the real operations, the photos' bytes: one commit.
   const bytes = new Map<string, Buffer>();
   for (const i of picked) if (i.photo?.path) bytes.set(i.id, (await downloadPhoto(i.photo.path)) || (() => { throw new PlanError("A staged photo has gone missing: tap New photo on its card.", 409); })());
@@ -127,7 +129,7 @@ export async function applyPlan({ caller, itemId, trace }: { caller: Caller; ite
   const book = await loadBook();
   const cards = buildCards(book, newSlugs).cards.map((c) => ({ ...c, publishing: true }));
   const titles = new Map<string, string>((await listRecipes()).map((x) => [x.slug, x.title]));
-  const recipeTitle = (slug: string): string => titles.get(slug) || all.find((i) => i.base?.slug === slug)?.base?.data?.title || String(slug).replace(/-/g, " ");
+  const recipeTitle = (slug: string): string => titles.get(slug) || titlesBefore.get(slug) || all.find((i) => i.base?.slug === slug)?.base?.data?.title || String(slug).replace(/-/g, " ");
   const lines = results.map(({ item, r }) => chatLine(item, r, recipeTitle)).filter((l): l is string => !!l);
   const title = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
   const summary = commit
@@ -141,7 +143,7 @@ const FIELD_WORDS: Record<string, string> = { total_mins: "time", instructions: 
 
 /** What chatLine reads from a tray item: its kind and the few fields of its operation the summary words (a TrayItem has them all). */
 export type ChatLineItem = { photo?: unknown } & (
-  | { kind: "switch"; op: { carry_over?: string[] } }
+  | { kind: "switch"; op: { carry_over?: string[]; drafts?: Record<string, string> } }
   | { kind: "promote" | "remove"; op: { slug: string } }
   | { kind: "new"; op: { title: string; draft?: boolean; week?: string } }
   | { kind: "next"; op: { slugs?: string[]; add: boolean } }
@@ -154,6 +156,8 @@ export interface ChatLineResult {
   list?: { sections: { items: readonly unknown[] }[] };
   next?: readonly unknown[];
   changed?: readonly unknown[];
+  /** The switch's report: next week's recipes, now this week's. */
+  started?: readonly unknown[];
 }
 
 /**
@@ -164,7 +168,11 @@ export function chatLine(item: ChatLineItem, r: ChatLineResult, title: (slug: st
   const names = (slugs: readonly string[]) => slugs.map((s) => title(s)).join(", ");
   switch (item.kind) {
     case "switch":
-      return `Started the new week: next week's recipes are now this week${item.op.carry_over?.length ? `; kept in this week: ${names(item.op.carry_over)}` : ""}`;
+    {
+      // counts only: the card the editor answered already showed every recipe
+      const n = r.started?.length;
+      return n === undefined ? "Started the new week" : `Started the new week with ${n} recipe${n === 1 ? "" : "s"}`;
+    }
     case "promote":
       return `${title(item.op.slug)} is now a regular recipe`;
     case "remove":

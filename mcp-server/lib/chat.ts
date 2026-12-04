@@ -10,7 +10,7 @@ import { catalogue, catalogueText, getRecipe, isDraft, isThisWeek, isNextWeek } 
 import { systemPrompt, SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL, PROMPT_VERSION } from "./chat-prompt.ts";
 import { correctionCard } from "./photo-groups.ts";
 import { optionalCard } from "./optional-review.ts";
-import { thisWeeksDrafts, reviewCard } from "./draft-review.ts";
+import { switchCard } from "./draft-review.ts";
 import { trayAction, trayView, loadTray, finaliseState } from "./tray.ts";
 import { loadBook, buildCards, buildNavigation, cleanReplyList, cleanQuestion, isRecord, errorName } from "./chat-ui.ts";
 import type { Book } from "./chat-ui.ts";
@@ -558,7 +558,7 @@ const STAGE_TOOLS = new Set<string>(TOOLS.filter((t) => accessOf(t) === "stage")
  * request (POST /chat/plan/apply), a button a person taps.
  */
 export function offeredTools(role: Role): ToolDefinition[] {
-  const base = toolDefinitions(role).filter((t) => READ_TOOLS.has(t.function.name) && t.function.name !== "get_workflow_guide" && (role === "editor" || t.function.name !== "fetch_url"));
+  const base = toolDefinitions(role).filter((t) => READ_TOOLS.has(t.function.name) && t.function.name !== "get_workflow_guide" && t.function.name !== "preview_next_week" && (role === "editor" || t.function.name !== "fetch_url"));
   const ui = [SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL];
   if (role !== "editor") return [...base, ...ui];
   return [...base, ...toolDefinitions(role).filter((t) => STAGE_TOOLS.has(t.function.name)), ...ui, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL];
@@ -823,13 +823,18 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
         content = JSON.stringify(q ? { shown: true, note: "End your turn now: the answer arrives as the user's next message." } : { shown: false, error: askedUser ? "One question per turn." : "Give a question and 2-6 short options." });
         span.end({ output: content });
       } else if (call.name === "review_drafts") {
-        // the drafts review card, built from the book and the tray (never from the model); Done is answered by the server (lib/draft-review.ts)
+        // the week switch card, built from the book (never from the model); its Done is answered by the server (lib/draft-review.ts)
         let card: ChatEventDataMap["review"] | null = null;
+        let empty = false;
         if (caller.role === "editor" && offered.has("review_drafts") && !askedUser) {
           try {
-            card = reviewCard(await thisWeeksDrafts(), (await loadTray())?.items || []);
+            card = await switchCard();
+            if (!card.moving?.length) {
+              empty = true;
+              card = null;
+            }
           } catch (err) {
-            console.error("Building the drafts review card failed:", errorMessage(err));
+            console.error("Building the week switch card failed:", errorMessage(err));
           }
         }
         if (card) {
@@ -839,7 +844,11 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
           delete ui.question;
           emit({ type: "review", ...card });
         }
-        content = JSON.stringify(card ? { shown: true, drafts: card.drafts.length, note: "End your turn now: the site stages the answers when the user taps Done, then you build the list." } : { shown: false, error: askedUser ? "One question per turn." : "This week has no drafts: nothing to ask about them." });
+        content = JSON.stringify(
+          card
+            ? { shown: true, drafts: card.drafts.length, note: "End your turn now. The user answers every draft on the card and taps Start the week; the site stages the switch with their answers and carries on." }
+            : { shown: false, error: askedUser ? "One question per turn." : empty ? "Next week has no recipes, so there is nothing to start: tell the user to plan next week first." : "The card couldn't be shown." }
+        );
         span.end({ output: content });
       } else if (call.name === "review_optional") {
         // the optional items card, built from the tray's list (never from the model); Done is answered by the server (lib/optional-review.ts)

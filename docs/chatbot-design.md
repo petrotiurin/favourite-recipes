@@ -303,7 +303,7 @@ tray (§7). One `apply_plan` turns the tray into a single `batch_changes` commit
 | `offer_navigation({ slug \| page, label })` | A button "Open Steamed rice". Never navigates by itself. |
 | `suggest_replies({ replies[] })` | Tappable suggested replies under the bot's message (see 6.1). |
 | `ask_user({ question, options[], multi? })` | A question that needs an answer before going on; the chat version of `AskUserQuestion`, which the plan-recipes guide relies on (unreadable photos, duplicates; photos that may be one recipe are asked on the photo groups card instead, `docs/parallel-photo-reading.md` 2.8). |
-| `review_drafts()` (editors) | The drafts review card (7.1): one row per draft of this week, built by the server from the book, each with a thumbs up (liked) and down (not for us); no thumb = kept for the coming week. One **Done**. Done is answered by the server, not the model. |
+| `review_drafts()` (editors) | The week switch card (7.1): what moves up from next week, the regular recipes going back to the book, and one row per draft of this week, built by the server from the book, each with Liked / Not for us / Not tried yet and none picked. **Start the week** is off until every draft has an answer, and is answered by the server, not the model. |
 
 These return immediately with `{ shown: true }`, and the tapped reply arrives as the next user
 message, so the loop never waits on the browser in the middle of a turn.
@@ -330,9 +330,9 @@ available.
 - **Only the last message's chips are live.** Older ones fade and stop responding once the chat
   moves on, so an old "Yes, remove it" can't be tapped by mistake.
 - **Empty chat:** page-aware starter chips (§11) use the same component.
-- **Repeated decisions** in plan-recipes (liked / not liked for each leftover draft) are one
-  `ask_user` per draft in sequence, each with the recipe's card above the chips, rather than a long
-  typed answer.
+- **Repeated decisions** (liked / not for us / not tried yet for each of this week's drafts) are one
+  card, the week switch card, with a three-way choice per draft and none picked, never an `ask_user`
+  per draft or a long typed answer.
 
 ## 7. Advanced features
 
@@ -346,7 +346,11 @@ writes").
 **Weeks.** Planning always starts in **next week**: everything the chat adds to the plan goes
 there. This week is never edited directly: it's next week *promoted* by the week switch
 (`start_next_week`), which is its own tray item (Switch) and goes first in a batch. Whether to
-promote is asked at Finalise, not while the tray is being built (see below).
+promote is asked at Finalise, not while the tray is being built (see below), or whenever the editor asks to
+start next week ("Start next week (n)" starter chip, "promote next week", "make next week current"): the
+**week switch card** shows what moves up, what goes back to the book and each of this week's drafts with
+Liked / Not for us / Not tried yet, none picked; *Start the week* is off until every draft has an answer,
+and only then is the Switch staged, with the answers on it (it promotes, removes and keeps the drafts itself).
 
 **What's in it.** Staged changes: new recipes (drafts, full structured fields + photo), edits,
 promotions, removals, next week / not next week, the week switch, servings, and the shopping list.
@@ -400,7 +404,7 @@ button with no model in it. Finalise list is a short **review** of the built lis
   the server builds it (`buildShoppingList` in `lib/shopping-list.ts`) inside every tray write and keeps it current; it
   is never out of date. Review patches (`stage_shopping_list_edits`) and the optional-item answers are stored on the card
   and re-applied by item id on every rebuild; one whose item is gone shows as a note ("1 edit no longer applies").
-- **Finalise list** runs: the promote question (below) only if next week on the site has recipes; then the model, ONLY if
+- **Finalise list** runs: the promote question (*Start next week* · *Not yet*; the first opens the week switch card, 7.1) only if next week on the site has recipes; then the model, ONLY if
   the server flags something (a fraction of something bought whole at the planned servings, close names on items bought in
   the same unit, a very large total, a recipe with no ingredients), with one `stage_shopping_list_edits` call; then the
   **optional items card** (`lib/optional-review.ts`, no model). With nothing flagged and nothing optional there is no model
@@ -689,9 +693,9 @@ Ranked roughly by value for effort:
 3. **"What can I make with what's at home?"** using the stocktake on `shopping-list.json`.
 4. **Stocktake by chat** for editors: "we've got 6 eggs and plenty of rice" → stages the
    `/stocktake` update.
-5. **Switch weeks by chat**: on the day next week starts, ask_user chips for each of this week's
-   drafts (liked / not for us / not tried), the same decisions plan-recipes asks today, staged as a
-   `start_next_week` on its own.
+5. **Switch weeks by chat**: on the day next week starts, the week switch card (7.1, Q13b) asks
+   about each of this week's drafts (liked / not for us / not tried yet), the same decisions
+   plan-recipes asks, staged as one `start_next_week` with the answers on it.
 6. **Week balance**: totals for the planned week (calories, protein, how many fish/veg dinners)
    shown on the tray.
 7. **Voice input** (Web Speech API, progressive) for hands-busy cooking. *Later.*
@@ -733,8 +737,14 @@ Decided:
   fallback).
 - **Q8.** Chats are deleted 2 weeks after their last message (§5).
 - **Q13.** The tray collects without asking; at Finalise, if next week already has recipes, the
-  agent asks whether it's ready to be promoted (*Promote it* · *Not yet*). *Not yet* does nothing;
+  agent asks whether it's ready to become this week (*Start next week* · *Not yet*). *Not yet* does nothing;
   adding to a planned next week or overwriting its list happens only on an explicit ask (7.1).
+- **Q13b.** Starting next week is the **week switch card**, reachable any time ("Start next week (n)" starter chip,
+  "promote next week", "make next week current", or Finalise): what moves up, what goes back to the book, and every draft
+  of this week with Liked / Not for us / Not tried yet. Nothing is preselected and nothing is assumed: *Start the week*
+  stays off until each draft has an answer, the server refuses an incomplete one, and the switch operation itself refuses
+  to run without an answer per draft. Not tried yet keeps the draft in this week. Nothing is staged before *Start the week*;
+  then one Switch card carries the answers (7.1).
 - **Q15.** The tray strip stays full size (cards in a sideways-scrolling row) normally, and folds
   to one line ("Tray · 8 changes") while the keyboard is open, so the conversation keeps room
   while typing. It comes back when the keyboard closes or the message is sent (7.1).

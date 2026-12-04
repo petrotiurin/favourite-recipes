@@ -10,7 +10,7 @@ import { startTrace, setScore, deleteScore } from "../lib/langfuse.ts";
 import { loadTray, trayView, trayAction, trayNote, dropItem, regeneratePhoto, startFinalise, settleFinalise, trayEvent, stageOp, finaliseState, markReviewed } from "../lib/tray.ts";
 import { optionalCard, parseOptionalAnswers, optionalAnswersText, optionalOpen, optionalLine } from "../lib/optional-review.ts";
 import { recipeSummaries } from "../lib/recipes.ts";
-import { thisWeeksDrafts, reviewCard, parseAnswers, answersText, stageReview, reviewOpen, isPromoteIt } from "../lib/draft-review.ts";
+import { thisWeeksDrafts, switchCard, parseAnswers, answersText, stageReview, reviewOpen, isPromoteIt } from "../lib/draft-review.ts";
 import { openPhotoGroups, parsePhotoAnswers, applyPhotoAnswers, cardForNotes } from "../lib/photo-groups.ts";
 import { answersText as photoAnswersText, type PhotoGroupAnswers, type PhotoGroupsCard } from "../../shared/photo-groups.ts";
 import { chatEnabled, publicChatEnabled, DISABLED_BODY, SIGNIN_BODY } from "../lib/chat-switch.ts";
@@ -69,9 +69,9 @@ import {
 //                                     never a model tool: the token and EDITORS are checked afresh on this request
 //   GET    /chat/status?slugs=a,b     which of these recipe pages are live yet (a HEAD to the Pages URL, server-side), for "Publishing…"
 //   POST   /chat { action: "finalise" } the Finalise list button: a fixed request to the agent (editors only)
-//   POST   /chat { action: "review_drafts", answers: { slug: "liked" | "remove" }, conversation_id }
-//                                     Done on the drafts review card (thumbs; a draft left out is kept for the coming week): the server
-//                                     stages every answer at once (no model), then the model
+//   POST   /chat { action: "review_drafts", answers: { slug: "liked" | "remove" | "keep" }, conversation_id }
+//                                     "Start the week" on the week switch card (an answer for EVERY draft of this week, else 400): the server
+//                                     stages the switch with the answers on it (no model), then the model
 //                                     builds the shopping list if one is needed. Only while that card is the open question of the chat
 //   POST   /chat { action: "photo_groups", answers: { pairs: { "3-5": "same" | "two" }, moves: { "5": 3 | "new" | "skip" } }, conversation_id }
 //                                     Done on the photo groups card (lib/photo-groups.ts): the answers become join / split / skip corrections
@@ -100,7 +100,7 @@ import {
 //   event: status       data: { text }        what the bot is doing, in plain words
 //   event: suggestions  data: { replies }     tappable suggested replies: strings, or { label, url } chips that open a site page
 //   event: question     data: { question, options, multi }   ask_user: solid answer chips; the tapped answer is the next message
-//   event: review       data: { drafts }                      the drafts review card: one answer per draft of this week, then Done
+//   event: review       data: { drafts, moving, leaving }     the week switch card: an answer per draft of this week, then Start the week
 //   event: tray         data: { added }                       the plan tray changed: the panel reloads it
 //   event: cards        data: { cards }       recipe cards built from our own data (show_recipes)
 //   event: navigation   data: { label, url }  a button that opens one site page (offer_navigation); never navigates by itself
@@ -510,7 +510,7 @@ export async function POST(request: Request) {
   let convo: Conversation | null = null; // an editor's conversation (existing, or null until created below)
   let storedUser: StoredUserMessage = { role: "user", content: "" }; // the editor's new user message, as stored
   let finalise = false;
-  let review = false; // Done on the drafts review card
+  let review = false; // Start the week on the week switch card
   let reviewDrafts: Awaited<ReturnType<typeof thisWeeksDrafts>> = [];
   let reviewAnswers = new Map<string, "liked" | "remove" | "keep">();
   let optionalReview = false; // Done on the optional items card
@@ -555,7 +555,6 @@ export async function POST(request: Request) {
         console.error("Reading this week's drafts failed:", errorMessage(err));
         return reply({ error: "The chat isn't available right now." }, 502);
       }
-      if (!reviewDrafts.length) return reply({ error: "This week has no drafts any more." }, 409);
       const parsed = parseAnswers(body.answers, reviewDrafts);
       if (parsed.error !== undefined) return reply({ error: parsed.error }, 400);
       reviewAnswers = parsed.answers;
@@ -633,7 +632,9 @@ export async function POST(request: Request) {
 
   const shortcutOk = isEditor && !finalise && !review && !optionalReview && !photoGroups && !images.length && !imagePaths.length && promoteQuestionOpen(history);
   const notYet = shortcutOk && isNotYet(storedUser.content);
-  const promoteIt = shortcutOk && isPromoteIt(storedUser.content); // the switch and the drafts review card, no model call
+  // "Start next week" (or a plain yes) as the answer to the promote question the site asked: the week switch card, no model call. Asking to
+  // start next week any other way (the starter chip, "promote next week", "make next week current") goes to the model, which calls review_drafts.
+  const promoteIt = shortcutOk && isPromoteIt(storedUser.content);
   const turnId = newId();
   let title: string | undefined;
   let attachments: Attachment[] = []; // [{ path, n }] stored for this message, numbered on from the conversation's earlier photos
@@ -786,7 +787,7 @@ export async function POST(request: Request) {
           const view = await trayView(await loadTray(), caller);
           if (!view) throw new Error("The tray isn't available");
           const save = trayAction(view) === "apply_plan";
-          const text = [line, save ? (view.needs_list ? "The shopping list is ready: tap Save to site when you're ready." : "No shopping list is needed: tap Save to site when you're ready.") : view.blocked ? `${view.blocked}: see the tray.` : ""].filter(Boolean).join(" ");
+          const text = [line, save ? (view.needs_list ? "The shopping list is ready: tap Save to site when you're ready." : "Tap Save to site when you're ready.") : view.blocked ? `${view.blocked}: see the tray.` : ""].filter(Boolean).join(" ");
           const chips: Suggestion[] = save ? [{ label: "Save to site", action: "apply_plan" }] : [];
           return { text, chips };
         };
@@ -894,22 +895,21 @@ export async function POST(request: Request) {
             return;
           }
           if (promoteIt) {
-            // "Promote it": the switch goes in the tray, then ONE card asks about every draft of this week (design 7.1), with no model call
-            const now = await loadTray();
-            try {
-              if (!now?.items?.some((i) => i.kind === "switch")) await stageOp({ op: { action: "start_next_week" } }, caller, { conversationTitle: conversation().title || title, trace });
-            } catch (err) {
-              if (err instanceof UserError) throw new ChatError(`Couldn't stage the switch: ${err.message}`);
-              throw err;
-            }
-            emit({ type: "tray", added: [] });
-            const drafts = await thisWeeksDrafts();
-            const card: ChatEventDataMap["review"] | null = reviewCard(drafts, (await loadTray())?.items || []);
-            if (!card) {
-              await afterDrafts("In the tray: the switch to a new week. This week has no drafts to ask about.");
+            // The week switch card (design 7.1): what moves, what goes back to the book, and every draft of this week with Liked / Not for
+            // us / Not tried yet, none chosen. Nothing is staged until the user answers them all and taps Start the week.
+            const card = await switchCard();
+            if (!card.moving?.length) {
+              const line = "Next week has no recipes yet, so there's nothing to start. Send me the recipes you'd like for next week (screenshots, links or names) and I'll plan it.";
+              emit({ type: "text", delta: line });
+              emit({ type: "done", suggestions: false });
+              output = line;
+              await store([{ role: "assistant", content: line }]);
               return;
             }
-            const line = `The switch is in the tray: next week becomes this week. How did this week's ${drafts.length === 1 ? "draft" : `${drafts.length} drafts`} go? Thumbs up if you liked it, thumbs down if it's not for us; a draft with no thumb stays for the coming week. Then Done.`;
+            const n = card.drafts.length;
+            const line = n
+              ? `Here's what starting next week does. How did this week's ${n === 1 ? "draft" : `${n} drafts`} go? Pick an answer for ${n === 1 ? "it" : "each one"}, then tap Start the week.`
+              : "Here's what starting next week does. This week has no drafts to ask about: tap Start the week when you're ready.";
             emit({ type: "text", delta: line });
             emit({ type: "review", ...card });
             emit({ type: "done", suggestions: false });
@@ -927,13 +927,8 @@ export async function POST(request: Request) {
             } catch (err) {
               // nothing was staged: the card comes back with their answers on it, so Done can be tapped again
               console.error("Staging the drafts' answers failed:", errorMessage(err));
-              const line = `I couldn't add your answers to the tray${err instanceof UserError ? `: ${err.message}` : ""}. Tap Done to try again.`;
-              const card: ChatEventDataMap["review"] = reviewCard(reviewDrafts, []) ?? { drafts: [] };
-              for (const d of card.drafts) {
-                const a = reviewAnswers.get(d.slug);
-                if (a === "liked" || a === "remove") d.answer = a;
-                else delete d.answer;
-              }
+              const line = `I couldn't start the week${err instanceof UserError ? `: ${err.message.replace(/^[A-Z_]+: /, "")}` : ""}. Pick your answers again and tap Start the week.`;
+              const card: ChatEventDataMap["review"] = await switchCard();
               emit({ type: "text", delta: line });
               emit({ type: "review", ...card });
               emit({ type: "done", suggestions: false });

@@ -11,7 +11,7 @@ import { nextWeekRecipes } from "../lib/week.ts";
 const recipes = nextWeekRecipes(await getRecipes());
 const n = recipes.length;
 ---
-<Layout title="Next week — Our Favourite Recipes" pageContext={{ page: "next-week" }}>
+<Layout title="Next week — Our Favourite Recipes" pageContext={{ page: "next-week", next_count: n }}>
   <SiteBar />
   <main>
     <a class="back-link" href="index.html"><Icon name="back" />This week</a>

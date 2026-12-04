@@ -1,14 +1,16 @@
-// The two review cards Finalise list can show (drawn by the server from the book or the tray's list; answered by the server, no model call):
-// - the drafts review: one row per draft of this week (photo, title, thumbs up / down), no thumb = kept for the coming week, one Done;
+// The two review cards the chat can show (drawn by the server from the book or the tray's list; answered by the server, no model call):
+// - the week switch card: what moves up from next week, the regular recipes going back to the book, then one row per draft of this week
+//   with Liked / Not for us / Not tried yet. Nothing is picked to start with, and "Start the week" stays off until every draft has an answer;
 // - the optional items: one row per item only garnishes and extras need, every row ticked (kept) to start, one Done that sends every answer.
 // Answers are kept on the message too, so a redraw of the panel keeps them. Once answered the card fades and its buttons stop (`old`).
 import { useState } from "preact/hooks";
 import type { ChatApp } from "../../lib/chat/app.ts";
-import { optionalText, reviewText, type OptionalCard, type Review } from "../../lib/chat/clean.ts";
+import { optionalText, reviewComplete, reviewText, REVIEW_ANSWERS, REVIEW_LABELS, type OptionalCard, type Review, type ReviewAnswer } from "../../lib/chat/clean.ts";
 import { send } from "../../lib/chat/turn.ts";
-import { DownIcon, TickIcon, UpIcon } from "./icons.tsx";
+import { TickIcon } from "./icons.tsx";
 
 const tf = (b: boolean): "true" | "false" => (b ? "true" : "false");
+const names = (ts: string[]) => (ts.length > 4 ? `${ts.slice(0, 4).join(", ")} and ${ts.length - 4} more` : ts.join(", "));
 
 export function ReviewView({ app, review, old }: { app: ChatApp; review: Review; old: boolean }) {
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
@@ -16,17 +18,30 @@ export function ReviewView({ app, review, old }: { app: ChatApp; review: Review;
     review.drafts.forEach((d) => d.answer && (a[d.slug] = d.answer));
     return a;
   });
-  const pick = (slug: string, a: "liked" | "remove") => {
+  const pick = (slug: string, a: ReviewAnswer) => {
     if (old) return;
-    const next = { ...answers };
-    if (next[slug] === a) delete next[slug]; // tapping the chosen thumb again takes it back: kept for the coming week
-    else next[slug] = a;
-    const d = review.drafts.find((x) => x.slug === slug)!;
-    d.answer = (next[slug] as "liked" | "remove") || ""; // kept on the message, so a redraw of the panel keeps the thumbs
+    const next = { ...answers, [slug]: a };
+    review.drafts.find((x) => x.slug === slug)!.answer = a; // kept on the message, so a redraw of the panel keeps the picks
     setAnswers(next);
   };
+  const answered = review.drafts.filter((d) => answers[d.slug]).length;
+  const ready = reviewComplete(review, answers);
+  const left = review.drafts.length - answered;
   return (
-    <div class={`chat-review${old ? " is-old" : ""}`} role="group" aria-label="This week's drafts">
+    <div class={`chat-review chat-switch${old ? " is-old" : ""}`} role="group" aria-label="Start next week">
+      <div class="chat-switch-top">
+        <p class="chat-switch-line">
+          <span class="chat-switch-label is-next">Moving up to this week · {review.moving.length}</span>
+          {review.moving.length > 0 && <span class="chat-review-sub">{names(review.moving)}</span>}
+        </p>
+        {review.leaving.length > 0 && (
+          <p class="chat-switch-line">
+            <span class="chat-switch-label">Back to the book · {review.leaving.length}</span>
+            <span class="chat-review-sub">{names(review.leaving)}</span>
+          </p>
+        )}
+        {review.drafts.length > 0 && <p class="chat-switch-label is-draft">How were this week's drafts?</p>}
+      </div>
       {review.drafts.map((d) => {
         const sub = d.alsoNext ? "Also planned for next week" : d.meta;
         const head = (
@@ -39,23 +54,34 @@ export function ReviewView({ app, review, old }: { app: ChatApp; review: Review;
           </>
         );
         return (
-          <div key={d.slug} class="chat-review-row">
+          <div key={d.slug} class={`chat-review-row chat-switch-row${answers[d.slug] ? "" : " is-open"}`}>
             {d.url ? <a class="chat-review-head" href={d.url}>{head}</a> : <div class="chat-review-head">{head}</div>}
-            <div class="chat-review-thumbs" role="group" aria-label={d.title}>
-              <button type="button" class="chat-review-thumb" aria-label={`Liked ${d.title}`} aria-pressed={tf(answers[d.slug] === "liked")} disabled={old} onClick={() => pick(d.slug, "liked")}>
-                <UpIcon />
-              </button>
-              <button type="button" class="chat-review-thumb" aria-label={`Not for us: ${d.title}`} aria-pressed={tf(answers[d.slug] === "remove")} disabled={old} onClick={() => pick(d.slug, "remove")}>
-                <DownIcon />
-              </button>
+            <div class="seg chat-switch-seg" role="group" aria-label={`How was ${d.title}?`}>
+              {REVIEW_ANSWERS.map((a) => (
+                <button key={a} type="button" aria-pressed={tf(answers[d.slug] === a)} disabled={old} onClick={() => pick(d.slug, a)}>
+                  {REVIEW_LABELS[a]}
+                </button>
+              ))}
             </div>
           </div>
         );
       })}
       <div class="chat-review-foot">
-        <p class="chat-review-hint">No thumb: kept for the coming week.</p>
-        <button type="button" class="chat-chip is-done chat-review-done" disabled={old} onClick={() => !old && send(app, reviewText(review, answers), { action: "review_drafts", answers })}>
-          Done
+        <p class="chat-review-hint" aria-live="polite">
+          {ready ? "Next week becomes this week when you save the tray." : `Pick an answer for every draft: ${left} to go.`}
+        </p>
+        <button
+          type="button"
+          class="chat-chip is-done chat-review-done"
+          disabled={old || !ready}
+          onClick={() => {
+            if (old || !reviewComplete(review, answers)) return;
+            const all: Record<string, string> = {};
+            review.drafts.forEach((d) => (all[d.slug] = answers[d.slug]));
+            send(app, reviewText(review, all), { action: "review_drafts", answers: all });
+          }}
+        >
+          Start the week
         </button>
       </div>
     </div>

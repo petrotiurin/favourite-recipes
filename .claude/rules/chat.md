@@ -87,11 +87,18 @@ card); then the **optional items card** (`lib/optional-review.ts`, `POST /chat {
 once only, no model call; the model's UI tool `review_optional` shows it again; drops are this week's patches only; the panel draws it
 in `src/islands/chat/Review.tsx`, `OptionalView`, `.chat-optional`); then Save. A later change keeps Save unless it brings a new
 flag or optional item. "Not yet" to the promote question is answered by the server without a model call (`lib/shortcuts.ts`), and so
-is "Promote it": it stages the switch and shows the **drafts review card** (`lib/draft-review.ts`, `.chat-review` in
-`src/islands/chat/Review.tsx`), every draft of this week in one card with a thumbs up (promote) / down (remove), no thumb = kept for the coming
-week (carried over); its Done (`POST /chat { action: "review_drafts", answers }`, once only, while the card is the open question)
-stages every answer in one tray write (`stageMany` in `lib/tray.ts`), then the site carries on with the list's review (or Save is
-offered). The model's own `review_drafts` UI tool shows the same card; drafts are never asked about one by one.
+is "Start next week" (or "Promote it") as the answer to that question: the server shows the **week switch card** (`lib/draft-review.ts`,
+`.chat-switch` in `src/islands/chat/Review.tsx`) and stages NOTHING yet. Asking to start next week any other way ("promote next week",
+"make next week current", "switch weeks", the starter chip "Start next week (n)" that an editor's empty chat opens with on the home and
+next-week pages when next week has recipes, from the page context's `next_count`) is the model's to route: the prompt's week words send it
+to its `review_drafts` UI tool, which shows the same card (the `week-switch` evals check it); the server matches no phrases. The card shows what moves up from next week, the regular recipes going
+back to the book, and every draft of this week with Liked / Not for us / Not tried yet, **none picked**; "Start the week" stays disabled until
+every draft has an answer, and the server refuses (400) answers that leave one out. Then (`POST /chat { action: "review_drafts", answers }`, once
+only, while the card is the open question) it stages ONE switch with the answers on it (`start_next_week` with `drafts`: the switch promotes,
+removes and keeps the drafts itself, so there are no separate Promote / Remove cards for them), then the site carries on with the list's review
+(or Save is offered: a switch alone needs no list). The switch operation itself (`startNextWeek` in `lib/recipes.ts`) refuses to run while a
+draft of this week has no answer, so neither `stage_start_next_week` nor Save can skip the question. The model's own `review_drafts` UI tool
+shows the same card; drafts are never asked about one by one.
 
 **Save is `POST /chat/plan/apply`, never a model tool**: fresh token + `EDITORS`, re-validation, clash detection, ONE commit
 (`lib/plan-apply.ts`) with the photos, then the tray is emptied and a summary is posted into the chat (written by `chatLine` in

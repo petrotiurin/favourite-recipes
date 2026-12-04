@@ -13,7 +13,7 @@ import { ingredientObject } from "../../shared/recipe.ts";
 import { SECTIONS, SHOP_UNITS } from "./catalogue.ts";
 import { ingredientsOf } from "./recipe-format.ts";
 import { recipesFromHome } from "./at-home.ts";
-import { runOperation, weekLines, switchLines } from "./operations.ts";
+import { runOperation, weekLines, switchLines, checkSwitchOrder } from "./operations.ts";
 import type { OperationOutcome } from "./operations.ts";
 import { errorMessage } from "./errors.ts";
 import type { CommitResult } from "./github.ts";
@@ -45,6 +45,9 @@ import {
   removeDraft,
   setWeekRecipes,
   startNextWeek,
+  switchPreview,
+  DRAFT_VERDICTS,
+  VERDICT_WORDS,
   WEEKS,
   readRecipeImage,
   pageUrl,
@@ -221,17 +224,29 @@ const servingsSchema = z
   .record(z.string(), z.number().int().min(1).max(MAX_SERVINGS))
   .describe(`How many people a recipe is planned for this week, by slug, e.g. { "spicy-tuna-loaded-sweet-potato": 1, "creamy-chicken-leek-and-pancetta-pie": 2 }. 1-${MAX_SERVINGS}. The shopping page opens on this plan.`);
 
+const draftsSchema = z
+  .record(z.string(), z.enum(DRAFT_VERDICTS))
+  .describe(
+    'The user\'s answer for EVERY draft in this week, by slug: "liked" (promoted to a regular recipe), "remove" (not for us: deleted, unless it\'s planned for next week), ' +
+      '"keep" (not tried yet: stays a draft in this week) or "book" (not tried, back to the book). Never fill in an answer the user didn\'t give: a missing one refuses the switch.'
+  );
+const switchShape = {
+  drafts: draftsSchema.optional(),
+  carry_over: z.array(z.string()).optional().describe("Other recipes in this week now that stay in it (e.g. a regular recipe the user is cooking again). A draft listed here counts as \"keep\"."),
+  allow_empty: z.boolean().optional().describe("Only when the user wants to start an EMPTY next week (this week ends up empty too). Refused without it."),
+};
+
 const operationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create_recipe"), ...createShape }).describe("Same fields as the create_recipe tool"),
   z.object({ action: z.literal("update_recipe"), ...updateShape }).describe("Same fields as the update_recipe tool"),
-  z.object({ action: z.literal("promote_recipe"), slug: z.string() }).describe("Same as the promote_recipe tool"),
+  z.object({ action: z.literal("promote_recipe"), slug: z.string(), tried: z.boolean().optional() }).describe("Same as the promote_recipe tool"),
   z.object({ action: z.literal("remove_draft"), slug: z.string() }).describe("Same as the remove_draft tool"),
   z
     .object({ action: z.literal("set_week_recipes"), week: z.enum(WEEKS), slugs: z.array(z.string()).min(1), add: z.boolean() })
     .describe("Same as the set_week_recipes tool"),
   z
-    .object({ action: z.literal("start_next_week"), carry_over: z.array(z.string()).optional() })
-    .describe("Same as the start_next_week tool. Put it after the promote_recipe / remove_draft operations for this week's drafts and before anything that plans the new next week."),
+    .object({ action: z.literal("start_next_week"), ...switchShape })
+    .describe("Same as the start_next_week tool: answers for this week's drafts in drafts, and it does the promoting and removing itself. At most one, and before anything that plans the new next week."),
   z
     .object({ action: z.literal("update_shopping_list"), build: z.literal(true).optional(), edits: z.array(listEditSchema).optional(), sections: sectionsSchema.optional(), servings: servingsSchema.optional() })
     .describe("Same as the update_shopping_list tool (build: true, or sections). Covers the recipes that are in next week after the operations before it."),
@@ -336,6 +351,30 @@ function resultText(verb: string, { slug, markdown, commit, draft, week, warning
 // In the chat an editor's writes never commit: they go into the household tray (lib/tray.ts) and a person saves them with one tap
 // (POST /chat/plan/apply). These mirror the write tools' inputs, validate by a dry run of the real write logic, and are NOT registered on
 // /mcp (lib/server.ts skips stage tools), where the write tools keep committing as before. Planning always targets NEXT week.
+/** The switch as preview_next_week tells it: what moves, what leaves, and the question for each draft. */
+export function previewLines({ movingUp, backToBook, drafts }: Awaited<ReturnType<typeof switchPreview>>): string[] {
+  const rows = (xs: { slug: string; title: string; draft?: boolean }[]) => (xs.length ? xs.map((r) => `- ${r.title} (${r.slug})${r.draft ? ", draft" : ""}`) : ["- none"]);
+  const lines = [
+    "Starting next week would:",
+    `Move up from next week to this week (${movingUp.length}):`,
+    ...rows(movingUp),
+    `Send back to the book (regular recipes in this week only; no question needed) (${backToBook.length}):`,
+    ...rows(backToBook),
+  ];
+  if (!movingUp.length) lines.push("", "WARNING: next week is empty. Starting it would leave this week empty too: plan next week first, unless the user asked for an empty week (allow_empty: true).");
+  if (!drafts.length) {
+    lines.push("", "This week has no drafts: nothing to ask. Call start_next_week with no drafts.");
+    return lines;
+  }
+  lines.push("", `This week's drafts: ask the user about EACH one, with no answer chosen for them (${drafts.length}):`);
+  for (const r of drafts) {
+    lines.push(`- ${r.title} (${r.slug}): "Did you like ${r.title}?" ${["liked", "remove", "keep"].map((k) => `${k} = ${VERDICT_WORDS[k as keyof typeof VERDICT_WORDS]}`).join("; ")}`);
+    if (r.next) lines.push(`  It's also planned for next week, so it stays in this week whatever the answer; "remove" keeps it (tell the user).`);
+  }
+  lines.push("", `Then: start_next_week({ drafts: { ${drafts.map((r) => `"${r.slug}": <answer>`).join(", ")} } }), or one start_next_week operation in batch_changes before anything that plans the new next week.`);
+  return lines;
+}
+
 const reasonSchema = z.string().max(120).optional().describe('One short line for the card: why this change, e.g. "from the quick dinners chat". Plain text, no emoji.');
 
 function needChat(ctx: ToolContext): asserts ctx is ChatToolContext {
@@ -596,10 +635,12 @@ const STAGE_TOOLS: ToolDef[] = [
   defineTool({
     name: "stage_promote_recipe",
     title: "Stage promoting a draft",
-    description: "Stage turning a draft into a regular recipe (the family cooked it and keeps it). Its weeks don't change.",
-    inputSchema: { slug: z.string().describe("Slug of the draft"), reason: reasonSchema },
+    description:
+      "Stage turning a draft into a regular recipe (the family cooked it and keeps it). Its weeks don't change. NOT for \"promote next week\" " +
+      "(that is the week switch: call review_drafts). A draft that is only planned for next week is refused unless the user said they tried it (tried: true).",
+    inputSchema: { slug: z.string().describe("Slug of the draft"), tried: z.boolean().optional().describe("The user said they cooked it, though it's only planned for next week"), reason: reasonSchema },
     access: "stage",
-    handler: safe(async ({ slug, reason }, ctx) => staged({ op: { action: "promote_recipe", slug }, reason }, ctx)),
+    handler: safe(async ({ slug, tried, reason }, ctx) => staged({ op: { action: "promote_recipe", slug, ...(tried ? { tried } : {}) }, reason }, ctx)),
   }),
   defineTool({
     name: "stage_remove_draft",
@@ -627,10 +668,15 @@ const STAGE_TOOLS: ToolDef[] = [
   defineTool({
     name: "stage_start_next_week",
     title: "Stage the switch",
-    description: "Stage the switch to a new week: next week's recipes become this week and next week is emptied. Stage it only when the user says next week is ready to become this week (asked at Finalise). carry_over: this week's recipes that stay in this week (untried drafts the user wants to keep cooking). Staging it again replaces it.",
-    inputSchema: { carry_over: z.array(z.string()).optional().describe("Slugs in this week now that stay in this week"), reason: reasonSchema },
+    description:
+      "Stage the switch to a new week: next week's recipes become this week and next week is emptied, with the user's answer for every draft of this week. " +
+      "You normally never call this: when the user asks to start next week (\"promote next week\", \"make next week current\"…), call review_drafts, which shows the week switch card, " +
+      "and the site stages the switch when they tap Start the week. Refused while any draft of this week has no answer. Staging it again replaces it.",
+    inputSchema: { ...switchShape, reason: reasonSchema },
     access: "stage",
-    handler: safe(async ({ carry_over, reason }, ctx) => staged({ op: { action: "start_next_week", ...(carry_over?.length ? { carry_over } : {}) }, reason }, ctx)),
+    handler: safe(async ({ drafts, carry_over, allow_empty, reason }, ctx) =>
+      staged({ op: { action: "start_next_week", ...(drafts && Object.keys(drafts).length ? { drafts } : {}), ...(carry_over?.length ? { carry_over } : {}), ...(allow_empty ? { allow_empty } : {}) }, reason }, ctx),
+    ),
   }),
   defineTool({
     name: "stage_shopping_list_edits",
@@ -1042,14 +1088,17 @@ export const TOOLS: ToolDef[] = [
     name: "promote_recipe",
     title: "Promote draft recipe",
     description:
-      "Turn a draft into a regular recipe (the user cooked it and wants to keep it). Removes draft: true from its frontmatter " +
+      "Turn ONE draft into a regular recipe (the user cooked it and wants to keep it). Removes draft: true from its frontmatter " +
       "in one commit to main; nothing else in the file changes. Fails if the recipe isn't a draft. " +
-      "Its weeks are unchanged: a draft in this week stays in this week.",
+      "Its weeks are unchanged: a draft in this week stays in this week. NOT for \"promote next week\" / \"make next week current\": " +
+      "that is the week switch (preview_next_week, then start_next_week). A draft that is only planned for next week (not cooked yet) " +
+      "is refused unless the user said they tried it (tried: true).",
     inputSchema: {
       slug: z.string().describe("Slug of the draft recipe (list_recipes shows drafts with draft: true)"),
+      tried: z.boolean().optional().describe("Only when the user said they cooked it although it's only planned for next week"),
     },
     access: "write",
-    handler: safe(async ({ slug }, { caller }) => ok(resultText("Promoted", await promoteRecipe(slug, undefined, caller)))),
+    handler: safe(async ({ slug, tried }, { caller }) => ok(resultText("Promoted", await promoteRecipe(slug, undefined, caller, { tried })))),
   }),
   defineTool({
     name: "remove_draft",
@@ -1112,25 +1161,33 @@ export const TOOLS: ToolDef[] = [
     name: "start_next_week",
     title: "Start next week",
     description:
-      "The switch from one week to the next, in one commit: next week's recipes become this week's and next week is emptied. " +
-      "Recipes in this week that aren't in next week leave it, except the carry_over ones (e.g. drafts the family hasn't tried yet " +
-      "and wants to keep cooking). A draft that leaves goes back into the book, still a draft. Call it when the user says the new " +
-      "week has started, and FIRST before planning whenever next week already has recipes. Before calling it, ask about this " +
-      "week's drafts and send promote_recipe / remove_draft for them in the same batch_changes, before this operation. " +
-      "The shopping list is not touched: it keeps showing until next week is planned and a new list saved.",
-    inputSchema: {
-      carry_over: z
-        .array(z.string())
-        .optional()
-        .describe("Slugs of recipes in this week now that should stay in this week (e.g. untried drafts the user wants to carry over)."),
-    },
+      "The week switch (what the user may call \"promote next week\", \"make next week current\", \"move next week up\", \"next week has started\"), " +
+      "in one commit: next week's recipes become this week's and next week is emptied. Regular recipes in this week go back to the book " +
+      "(unless carried over). Every draft in this week needs the user's answer in drafts: liked (promoted), remove (deleted; one also planned " +
+      "for next week is kept), keep (not tried yet: stays in this week), book (not tried, leaves the week). The switch does the promoting and " +
+      "removing itself: don't send promote_recipe / remove_draft for those drafts. Call preview_next_week first: it lists the drafts and the " +
+      "question to ask about each. A missing answer refuses the whole switch (SWITCH_DRAFTS_UNANSWERED) with the drafts to ask about; never " +
+      "fill one in yourself. Refused when next week is empty unless allow_empty. The shopping list is not touched.",
+    inputSchema: switchShape,
     access: "write",
-    handler: safe(async ({ carry_over }, { caller }) => {
-      const r = await startNextWeek(carry_over, undefined, caller);
+    handler: safe(async ({ drafts, carry_over, allow_empty }, { caller }) => {
+      const r = await startNextWeek({ drafts, carry_over, allow_empty }, undefined, caller);
       const lines = switchLines(r);
       if (r.commit) lines.push(`Committed to main: ${r.commit.url}`, `The site updates in about a minute at ${config.siteUrl}/`);
       return ok(lines.join("\n"));
     }),
+  }),
+  defineTool({
+    name: "preview_next_week",
+    title: "Preview starting next week",
+    description:
+      "Read only. What starting next week would do right now: the recipes moving up from next week, the regular recipes going back to the book, " +
+      "and this week's drafts, each with the question to ask the user. Call it first whenever the user asks to start next week (\"promote next " +
+      "week\", \"make next week current\", \"next week has started\"…), or before planning when next week already has recipes; then ask about " +
+      "EVERY draft and call start_next_week with the answers.",
+    inputSchema: {},
+    access: "read",
+    handler: safe(async () => ok(previewLines(await switchPreview()).join("\n"))),
   }),
   defineTool({
     name: "get_shopping_list",
@@ -1225,6 +1282,7 @@ export const TOOLS: ToolDef[] = [
     },
     access: "write",
     handler: safe(async ({ operations, dry_run }, { caller }) => {
+      checkSwitchOrder(operations);
       const cs = new ChangeSet();
       const results: OperationOutcome[] = [];
       for (const [i, op] of startImageGenerations(operations, { dryRun: dry_run }).entries()) {

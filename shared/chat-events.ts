@@ -25,7 +25,7 @@ export const recipeCardSchema = z.object({
 });
 export type RecipeCard = z.infer<typeof recipeCardSchema>;
 
-/** One of this week's drafts on the review card; `answer` when the tray already holds a thumb for it. */
+/** One of this week's drafts on the week switch card. Never comes with an answer: the family picks one for every draft. */
 export const draftRowSchema = z.object({
   slug: z.string(),
   title: z.string(),
@@ -33,7 +33,6 @@ export const draftRowSchema = z.object({
   url: z.string(),
   meta: z.string(),
   also_next: z.boolean(),
-  answer: z.enum(["liked", "remove"]).optional(),
 });
 
 /** One optional ingredient on the optional-items card; `answer: "drop"` when an earlier answer already left it off. */
@@ -63,8 +62,11 @@ export const chatEventData = {
   suggestions: z.object({ replies: z.array(suggestionSchema) }),
   /** ask_user: solid answer chips; the tapped answer is the next message. */
   question: z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean() }),
-  /** The drafts review card: one answer per draft of this week, then Done. */
-  review: z.object({ drafts: z.array(draftRowSchema) }),
+  /**
+   * The week switch card: what moves up from next week, the regular recipes going back to the book, and this week's drafts, each needing
+   * an answer (Liked / Not for us / Not tried yet; none chosen) before "Start the week" can be tapped.
+   */
+  review: z.object({ drafts: z.array(draftRowSchema), moving: z.array(z.string()).optional(), leaving: z.array(z.string()).optional() }),
   /** The optional items card. */
   optional: z.object({ items: z.array(optionalItemSchema) }),
   /** Editors only: the photo groups card, after a turn that handed over a photo report. */

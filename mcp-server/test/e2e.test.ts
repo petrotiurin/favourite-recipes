@@ -110,7 +110,7 @@ test("rejects requests without the key", async () => {
 
 test("lists tools and recipes", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t: any) => t.name).sort(), ["batch_changes", "create_image_upload_link", "create_recipe", "get_recipe", "get_shopping_list", "get_workflow_guide", "list_recipes", "promote_recipe", "remove_draft", "search_recipes", "set_shopping_servings", "set_week_recipes", "start_next_week", "update_recipe", "update_shopping_list"]);
+  assert.deepEqual(tools.map((t: any) => t.name).sort(), ["batch_changes", "create_image_upload_link", "create_recipe", "get_recipe", "get_shopping_list", "get_workflow_guide", "list_recipes", "preview_next_week", "promote_recipe", "remove_draft", "search_recipes", "set_shopping_servings", "set_week_recipes", "start_next_week", "update_recipe", "update_shopping_list"]);
   const r = await client.callTool({ name: "list_recipes", arguments: {} });
   const list = JSON.parse(text(r));
   assert.ok(list.find((x: any) => x.slug === "harissa-tuna-pitta"));
@@ -123,12 +123,26 @@ test("the plan-recipes workflow ships with the server, as a tool and a prompt", 
   assert.match(guide, /set_shopping_servings/);
   assert.doesNotMatch(guide, /<!--/);
   const { prompts } = await client.listPrompts();
-  assert.deepEqual(prompts.map((p: any) => p.name), ["plan-recipes", "ocado-shop", "sainsburys-shop"]);
+  assert.deepEqual(prompts.map((p: any) => p.name), ["plan-recipes", "start-next-week", "ocado-shop", "sainsburys-shop"]);
+  assert.match(guide, /SWITCH_DRAFTS_UNANSWERED/, "the week switch steps are included in plan-recipes");
   const p = await client.getPrompt({ name: "plan-recipes", arguments: { request: "harissa pitta, the soup just for me" } });
   assert.equal(p.messages[0].role, "user");
   assert.ok(p.messages[0].content.text.startsWith(guide));
   assert.match(p.messages[0].content.text, /the soup just for me$/);
   assert.match(client.getInstructions(), /get_workflow_guide\(\{ name: "plan-recipes" \}\)/);
+});
+
+test("the start-next-week workflow ships with the server: what the words mean, the steps, every error code with its fix", async () => {
+  const guide = text(await client.callTool({ name: "get_workflow_guide", arguments: { name: "start-next-week" } }));
+  assert.match(guide, /^# Start next week/);
+  assert.match(guide, /"promote next week"/);
+  assert.match(guide, /preview_next_week/);
+  assert.match(guide, /none preselected/);
+  for (const code of ["SWITCH_DRAFTS_UNANSWERED", "SWITCH_UNKNOWN_DRAFT", "SWITCH_BAD_ANSWER", "SWITCH_NEXT_EMPTY", "SWITCH_NOT_THIS_WEEK", "SWITCH_AFTER_PLANNING", "SWITCH_TWICE", "PROMOTE_NOT_TRIED", "PROMOTE_NOT_DRAFT"]) {
+    assert.match(guide, new RegExp(code), code);
+  }
+  assert.doesNotMatch(guide, /<!--|-->/);
+  assert.match(client.getInstructions(), /get_workflow_guide\(\{ name: "start-next-week" \}\)/);
 });
 
 for (const [name, title, own] of [
@@ -374,14 +388,27 @@ test("shopping list covers next week only, and stays as it is after the switch",
   assert.ok(none.isError);
   assert.match(text(none), /Next week has no recipes/);
 
-  // Switching again with an empty next week empties this week, except what's carried over; drafts that leave go back to the book.
-  const badCarry = await client.callTool({ name: "start_next_week", arguments: { carry_over: ["test-lentil-soup"] } });
+  // Switching again with an empty next week is refused unless asked for; it empties this week, except what's carried over. Every
+  // draft in this week needs an answer (none is assumed); "book" sends one back to the book.
+  const badCarry = await client.callTool({ name: "start_next_week", arguments: { carry_over: ["test-lentil-soup"], allow_empty: true } });
   assert.ok(badCarry.isError);
   assert.match(text(badCarry), /"test-lentil-soup" is not in this week/);
-  const sw2 = await client.callTool({ name: "start_next_week", arguments: { carry_over: ["harissa-tuna-pitta"] } });
+  const emptyNext = await client.callTool({ name: "start_next_week", arguments: { carry_over: ["harissa-tuna-pitta"] } });
+  assert.match(text(emptyNext), /SWITCH_NEXT_EMPTY/);
+  const preview = await client.callTool({ name: "preview_next_week", arguments: {} });
+  assert.match(text(preview), /WARNING: next week is empty/);
+  assert.match(text(preview), /- Test Draft Salad \(test-draft-salad\): "Did you like Test Draft Salad\?" liked = Liked it/);
+  assert.match(text(preview), /Send back to the book.*\n- Harissa Tuna Pitta.* \(harissa-tuna-pitta\)\n- Steamed Rice/);
+  const unanswered = await client.callTool({ name: "start_next_week", arguments: { carry_over: ["harissa-tuna-pitta"], allow_empty: true } });
+  assert.ok(unanswered.isError);
+  assert.match(text(unanswered), /SWITCH_DRAFTS_UNANSWERED: this week has 1 draft without an answer: Test Draft Salad \("test-draft-salad"\)\. Nothing was changed\./);
+  const wrong = await client.callTool({ name: "start_next_week", arguments: { drafts: { "steamed-rice": "liked", "test-draft-salad": "book" }, allow_empty: true } });
+  assert.match(text(wrong), /SWITCH_UNKNOWN_DRAFT: "steamed-rice" isn't one of this week's drafts\. This week's drafts are: Test Draft Salad/);
+  assert.equal(commitLog.length, commits + 1, "nothing committed by a refused switch");
+  const sw2 = await client.callTool({ name: "start_next_week", arguments: { carry_over: ["harissa-tuna-pitta"], drafts: { "test-draft-salad": "book" }, allow_empty: true } });
   assert.ok(!sw2.isError, text(sw2));
   assert.match(text(sw2), /carried over from last week: harissa-tuna-pitta/);
-  assert.match(text(sw2), /left this week: steamed-rice/);
+  assert.match(text(sw2), /back in the book: steamed-rice/);
   assert.match(text(sw2), /drafts back in the book .*: test-draft-salad/);
   assert.deepEqual(await thisWeek(), ["harissa-tuna-pitta"]);
   assert.match(files.get("recipes/test-draft-salad.md").toString(), /^draft: true\ningredients:$/m);
@@ -402,6 +429,12 @@ test("batch_changes lands everything in one commit, each operation seeing the on
     { action: "update_recipe", slug: "batch-pea-soup", serves: 2 },
     { action: "update_shopping_list", sections: sectionsFor(["batch-bean-stew", "batch-pea-soup", "steamed-rice"]) },
   ];
+
+  // The order rules for the switch are checked before anything runs.
+  const late = await client.callTool({ name: "batch_changes", arguments: { operations: [ops[1], ops[0]], dry_run: true } });
+  assert.match(text(late), /SWITCH_AFTER_PLANNING: operation 1 \(start_next_week\) comes after operation 0/);
+  const twice = await client.callTool({ name: "batch_changes", arguments: { operations: [ops[0], ops[0]], dry_run: true } });
+  assert.match(text(twice), /SWITCH_TWICE/);
 
   const dry = await client.callTool({ name: "batch_changes", arguments: { operations: ops, dry_run: true } });
   assert.ok(!dry.isError, text(dry));
@@ -450,9 +483,15 @@ test("batch_changes lands everything in one commit, each operation seeing the on
   // Changing next week without a shopping list afterwards gets a reminder; changing only this week doesn't.
   const thisOnly = await client.callTool({ name: "batch_changes", arguments: { operations: [{ action: "set_week_recipes", week: "this", slugs: ["test-draft-salad"], add: false }] } });
   assert.doesNotMatch(text(thisOnly), /refresh it/);
+  // "Promote next week" is the switch, not promoting next week's drafts: a draft that's only planned is refused unless the user tried it.
+  const untried = await client.callTool({ name: "promote_recipe", arguments: { slug: "batch-bean-stew" } });
+  assert.ok(untried.isError);
+  assert.match(text(untried), /PROMOTE_NOT_TRIED: .*start_next_week/);
+  const regular = await client.callTool({ name: "promote_recipe", arguments: { slug: "steamed-rice" } });
+  assert.match(text(regular), /PROMOTE_NOT_DRAFT: .*week switch/);
   const off = await client.callTool({
     name: "batch_changes",
-    arguments: { operations: [{ action: "promote_recipe", slug: "batch-bean-stew" }, { action: "set_week_recipes", week: "next", slugs: ["steamed-rice"], add: false }] },
+    arguments: { operations: [{ action: "promote_recipe", slug: "batch-bean-stew", tried: true }, { action: "set_week_recipes", week: "next", slugs: ["steamed-rice"], add: false }] },
   });
   assert.ok(!off.isError, text(off));
   assert.match(text(off), /refresh it with update_shopping_list/);
@@ -461,7 +500,7 @@ test("batch_changes lands everything in one commit, each operation seeing the on
     name: "batch_changes",
     arguments: {
       operations: [
-        { action: "promote_recipe", slug: "batch-pea-soup" },
+        { action: "promote_recipe", slug: "batch-pea-soup", tried: true },
         { action: "set_week_recipes", week: "next", slugs: ["batch-bean-stew", "batch-pea-soup"], add: false },
         { action: "set_week_recipes", week: "this", slugs: ["steamed-rice"], add: false },
       ],
