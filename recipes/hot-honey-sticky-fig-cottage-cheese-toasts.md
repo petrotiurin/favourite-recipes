@@ -7,7 +7,7 @@ tags: ["#healthyrecipes", "#healthyfood", "#easyrecipes", "#healthyeating", "#to
 total_mins: 30
 serves: 1
 calories: 370
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 1, unit: slice, name: sourdough, note: approx 50g, item: sourdough }

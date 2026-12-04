@@ -7,7 +7,6 @@ tags: [High Protein]
 total_mins: 17
 serves: 4
 calories: 591
-current: true
 ingredients:
   - { amount: 4, unit: tsp, name: olive oil, item: olive-oil }
   - { amount: 2, name: red bell pepper, note: deseeded and diced, item: red-pepper }

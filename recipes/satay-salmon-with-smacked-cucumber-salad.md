@@ -7,7 +7,6 @@ tags: [High Protein]
 total_mins: 45
 serves: 2
 calories: 350
-current: true
 ingredients:
   - { amount: 2, name: salmon fillets, note: skinless, section: Satay salmon, item: salmon-fillet }
   - { amount: 1, unit: tbsp, name: peanut butter, note: "heaped, smooth", section: Satay salmon, item: peanut-butter }

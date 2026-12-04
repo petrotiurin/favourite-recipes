@@ -6,7 +6,7 @@ course: [Dinner]
 total_mins: 35
 serves: 2
 calories: 545
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 1, unit: sheet, name: puff pastry, note: "ready-rolled, approx 80–90g per croute", section: Fish en croûte, item: puff-pastry }

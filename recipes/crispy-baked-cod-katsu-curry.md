@@ -6,7 +6,7 @@ course: [Dinner]
 total_mins: 45
 serves: 2
 calories: 560
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 2, name: skinless cod fillets, note: "120–140g each, patted very dry", section: Crispy cod, item: cod-fillets }

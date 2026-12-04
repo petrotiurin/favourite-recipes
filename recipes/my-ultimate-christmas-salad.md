@@ -7,7 +7,7 @@ tags: ["#healthyrecipes", "#christmas"]
 total_mins: 30
 serves: 6
 calories: 305
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 400, unit: g, name: Brussels sprouts, note: trimmed, item: brussels-sprouts }

@@ -7,7 +7,7 @@ tags: [":"]
 total_mins: 30
 serves: 3
 calories: 225
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 2, name: leeks, note: trimmed and finely sliced, item: leek }
