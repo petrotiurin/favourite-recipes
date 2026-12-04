@@ -4,15 +4,17 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { getContainerRenderer } from "@astrojs/preact/container-renderer";
 import { loadRenderers } from "astro:container";
 import { Window } from "happy-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IngredientList from "./IngredientList.astro";
 import Layout from "./Layout.astro";
 import { pageContextSchema } from "../../shared/page-context.ts";
 import Tile from "./Tile.astro";
 import WeekHead from "./WeekHead.astro";
 
+// With the Preact renderer always: the Layout draws the chat island whenever the build has CHAT_API_URL, as the Pages workflow does.
+const renderers = await loadRenderers([getContainerRenderer()]);
 const render = async (component: Parameters<AstroContainer["renderToString"]>[0], options: Parameters<AstroContainer["renderToString"]>[1]) =>
-  (await AstroContainer.create()).renderToString(component, options);
+  (await AstroContainer.create({ renderers })).renderToString(component, options);
 const dom = (html: string) => {
   const w = new Window();
   w.document.write(html);
@@ -20,6 +22,11 @@ const dom = (html: string) => {
 };
 
 afterEach(() => vi.unstubAllEnvs());
+// The Pages workflow builds (and runs these tests) with the public variables set: every Layout test starts from a build without them,
+// and the one about them sets its own.
+const plainBuild = () => {
+  for (const k of ["CHAT_API_URL", "CHAT_PUBLIC", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STOCKTAKE_API_URL"]) vi.stubEnv(k, "");
+};
 
 describe("IngredientList", () => {
   const ingredients = [
@@ -50,6 +57,7 @@ describe("IngredientList", () => {
 });
 
 describe("Layout", () => {
+  beforeEach(plainBuild);
   const page = (props: Record<string, unknown>) => render(Layout, { props: { title: "T", ...props }, slots: { default: "<main>hi</main>" } });
 
   it("embeds the page context as JSON that can't close the script element, and reads back as written", async () => {
@@ -94,7 +102,6 @@ describe("Layout", () => {
     vi.stubEnv("SUPABASE_ANON_KEY", "key");
     vi.stubEnv("CHAT_API_URL", 'https://api.test/chat?a=1&b="2"');
     vi.stubEnv("CHAT_PUBLIC", "false");
-    const renderers = await loadRenderers([getContainerRenderer()]);
     const html = await (await AstroContainer.create({ renderers })).renderToString(Layout, { props: { title: "T", pageContext: { page: "index" } }, slots: { default: "<main>hi</main>" } });
     const doc = dom(html);
     // The public values the sign-in boot script reads, as JSON.
