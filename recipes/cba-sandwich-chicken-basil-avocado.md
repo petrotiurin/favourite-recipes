@@ -6,8 +6,6 @@ course: [Lunch]
 total_mins: 8
 serves: 1
 calories: 494
-current: true
-draft: true
 ingredients:
   - { amount: 80, unit: g, name: white cabbage, note: thinly sliced or chopped, item: white-cabbage }
   - { amount: 1, unit: handful, name: spinach, note: "small, about 20g", item: spinach }

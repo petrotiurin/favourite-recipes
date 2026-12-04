@@ -6,8 +6,6 @@ course: [Lunch]
 total_mins: 35
 serves: 4
 calories: 450
-current: true
-draft: true
 ingredients:
   - { amount: 150, unit: g, name: feta cheese, note: block, section: Roasted feta and peppers, item: feta }
   - { amount: 1, name: red pepper, note: "large, cored, deseeded and sliced", section: Roasted feta and peppers, item: red-pepper }

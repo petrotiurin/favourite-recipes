@@ -6,8 +6,6 @@ course: [Lunch]
 total_mins: 30
 serves: 2
 calories: 500
-current: true
-draft: true
 ingredients:
   - { amount: [4, 5], name: radishes, note: thinly sliced, item: radishes }
   - { amount: 150, unit: ml, name: rice vinegar, item: rice-vinegar }

@@ -6,8 +6,6 @@ course: [Dinner]
 total_mins: 55
 serves: 4
 calories: 550
-current: true
-draft: true
 ingredients:
   - { amount: 500, unit: g, name: minced beef, note: 5% fat, item: minced-beef }
   - { amount: 2, unit: tbsp, name: ricotta cheese, note: heaped, item: ricotta }

@@ -6,8 +6,6 @@ course: [Lunch]
 total_mins: 25
 serves: 2
 calories: 350
-current: true
-draft: true
 ingredients:
   - { amount: 2, unit: clove, name: garlic, note: unpeeled and smashed, item: garlic }
   - { amount: 350, unit: g, name: salad potatoes, note: cut into bite-sized pieces, item: salad-potatoes }
