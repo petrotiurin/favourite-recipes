@@ -279,6 +279,12 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     // "Start next week" is answered by the server (the week switch card); a model that gets it anyway shows the same card
     if (answer === "start next week" || answer === "promote it") return !lastCall ? tray("review_drafts", {}, "Here's what starting next week does.") : done("");
   }
+  // asking to start next week any time (the starter chip "Start next week (n)", "promote next week", "make next week current"): the model
+  // routes it to the week switch card; with nothing in next week the tool says so and the model passes it on
+  if (/^(?:ok,? |please )?(?:start (?:the )?next week|promote next week|make next week current|move next week (?:up|to this week)|switch weeks)\b/.test(answer)) {
+    if (!lastCall) return tray("review_drafts", {}, "");
+    return /nothing to start/.test(String(lastResult?.content || "")) ? done("Next week has no recipes yet, so there's nothing to start. Shall we plan it?") : done("Here's what starting next week does: pick an answer for every draft, then tap Start the week.");
+  }
   return null;
 }
 

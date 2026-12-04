@@ -549,11 +549,11 @@ test("the week switch card: every draft needs an answer (none is assumed); liked
   assert.match(github.files.get(recipePath(e)).toString(), /draft: true/, "not for us but planned for next week: kept");
 });
 
-test("asking to start next week in so many words, any time (the starter chip too), shows the card with no model call; an empty next week says so", async () => {
+test("asking to start next week any time (the starter chip too) goes to the model, which shows the week switch card; an empty next week says so", async () => {
   const { conversation_id } = await say("hello");
   let calls = openrouter.requests.length;
   let r = await say("Start next week (0)", { conversation_id });
-  assert.equal(openrouter.requests.length, calls);
+  assert.ok(openrouter.requests.length > calls, "the model decides");
   assert.match(r.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join(""), /Next week has no recipes yet/);
   assert.ok(!r.evs.some((e) => e.name === "review"));
   const [nextOne, a] = [0, 1].map((n) => anySlug(n));
@@ -562,7 +562,7 @@ test("asking to start next week in so many words, any time (the starter chip too
   for (const words of ["Start next week (1)", "promote next week", "Make next week current", "move next week to this week"]) {
     calls = openrouter.requests.length;
     r = await say(words, { conversation_id });
-    assert.equal(openrouter.requests.length, calls, words);
+    assert.ok(openrouter.requests.length > calls, words);
     assert.deepEqual(r.evs.find((e) => e.name === "review")?.data.drafts.map((d: any) => d.slug), [a], words);
   }
   assert.equal(trayRow(), undefined, "nothing staged until the answers");
@@ -573,7 +573,7 @@ test("the switch can't be staged without an answer for every draft, by any path;
   setFlag(nextOne, "next: true");
   setFlag(a, "current: true\ndraft: true");
   setFlag(b, "current: true\ndraft: true");
-  const { switchCard, thisWeeksDrafts, parseAnswers, answersText, reviewOpen, isPromoteIt, isStartNextWeek, stageReview } = await import("../lib/draft-review.ts");
+  const { switchCard, thisWeeksDrafts, parseAnswers, answersText, reviewOpen, isPromoteIt, stageReview } = await import("../lib/draft-review.ts");
   const caller = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
   const stage = (name: any, args: any) => tools.dispatch(name, args, caller, { chat: { emit() {} } });
   const refused: any = await stage("stage_start_next_week", { drafts: { [a]: "liked" } });
@@ -598,8 +598,6 @@ test("the switch can't be staged without an answer for every draft, by any path;
   assert.ok(!reviewOpen([{ role: "assistant", content: { ui: { review: card } } }, { role: "user" }]));
   for (const yes of ["Promote it", "promote it.", "Start next week", "Yes", "yes please", "Go ahead"]) assert.ok(isPromoteIt(yes), yes);
   for (const no of ["Not yet", "yes but add soup", ""]) assert.ok(!isPromoteIt(no), no);
-  for (const yes of ["Start next week (4)", "promote next week", "Promote next week to this week", "make next week current", "Move next week up", "next week has started", "switch weeks", "Switch next week to this week", "ok, start the new week please"]) assert.ok(isStartNextWeek(yes), yes);
-  for (const no of ["promote the pitta", "start next week and add soup", "what's next week?", "move the soup to this week"]) assert.ok(!isStartNextWeek(no), no);
 });
 
 test("asking to save while collecting: the bot explains and offers Finalise list / Not yet chips (it never saves)", async () => {

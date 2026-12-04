@@ -423,7 +423,7 @@
       "metadata": {
         "category": "week-switch",
         "sourceTrace": "7a99196616312ab87c55ae2166a86819",
-        "note": "Asking to start next week in words the server's shortcut doesn't catch: the model shows the week switch card (review_drafts) and stages nothing. The family answers every draft on the card; the site stages the switch. Replaces switch-asks-first (\"Switch next week to this week\" is now answered by the server with no model call)."
+        "note": "Asking to start next week in plain words: the model shows the week switch card (review_drafts) and stages nothing. The family answers every draft on the card; the site stages the switch. Replaces switch-asks-first."
       }
     },
     {
@@ -452,6 +452,58 @@
       "metadata": {
         "category": "week-switch",
         "note": "The trap that caused the confusion: \"promote\" + next week means the week switch, never promoting next week's drafts (nobody has cooked them; the server refuses with PROMOTE_NOT_TRIED). The model shows the week switch card."
+      }
+    },
+    {
+      "id": "switch-starter-chip",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Start next week (3)"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "review_drafts",
+            "args": {}
+          }
+        ],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "week-switch",
+        "note": "The starter chip an editor's empty chat opens with when next week is planned. No server shortcut: the model routes it to the week switch card."
+      }
+    },
+    {
+      "id": "switch-make-current",
+      "input": {
+        "page": {
+          "page": "next-week"
+        },
+        "history": [],
+        "message": "make next week current"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "review_drafts",
+            "args": {}
+          }
+        ],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "week-switch",
+        "note": "Short phrasing of the switch on the next-week page: the week switch card, never promoting next week's recipes one by one."
       }
     },
     {

@@ -87,10 +87,11 @@ card); then the **optional items card** (`lib/optional-review.ts`, `POST /chat {
 once only, no model call; the model's UI tool `review_optional` shows it again; drops are this week's patches only; the panel draws it
 in `src/islands/chat/Review.tsx`, `OptionalView`, `.chat-optional`); then Save. A later change keeps Save unless it brings a new
 flag or optional item. "Not yet" to the promote question is answered by the server without a model call (`lib/shortcuts.ts`), and so
-is "Start next week" (or "Promote it"), and so is asking to start next week in so many words at any time (`isStartNextWeek`: "promote next
-week", "make next week current", the starter chip "Start next week (n)" that an editor's empty chat opens with on the home and next-week
-pages when next week has recipes, from the page context's `next_count`): the server shows the **week switch card** (`lib/draft-review.ts`,
-`.chat-switch` in `src/islands/chat/Review.tsx`) and stages NOTHING yet. The card shows what moves up from next week, the regular recipes going
+is "Start next week" (or "Promote it") as the answer to that question: the server shows the **week switch card** (`lib/draft-review.ts`,
+`.chat-switch` in `src/islands/chat/Review.tsx`) and stages NOTHING yet. Asking to start next week any other way ("promote next week",
+"make next week current", "switch weeks", the starter chip "Start next week (n)" that an editor's empty chat opens with on the home and
+next-week pages when next week has recipes, from the page context's `next_count`) is the model's to route: the prompt's week words send it
+to its `review_drafts` UI tool, which shows the same card (the `week-switch` evals check it); the server matches no phrases. The card shows what moves up from next week, the regular recipes going
 back to the book, and every draft of this week with Liked / Not for us / Not tried yet, **none picked**; "Start the week" stays disabled until
 every draft has an answer, and the server refuses (400) answers that leave one out. Then (`POST /chat { action: "review_drafts", answers }`, once
 only, while the card is the open question) it stages ONE switch with the answers on it (`start_next_week` with `drafts`: the switch promotes,

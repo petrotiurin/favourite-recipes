@@ -32,7 +32,7 @@ export function feedbackNote(fb: { value: number; reasons?: string[] } | null | 
 
 /**
  * Starter chips for an empty chat, by page (they are sent as the user's first message). An editor on the home or next-week page, with
- * recipes planned for next week, gets "Start next week (n)" first: the server answers it with the week switch card (no model call).
+ * recipes planned for next week, gets "Start next week (n)" first: the model routes it to the week switch card (review_drafts).
  */
 export function startersFor(page: string | undefined, editor?: boolean, nextCount?: number): string[] {
   const start = editor && nextCount && nextCount > 0 && (page === "index" || page === "next-week") ? [`Start next week (${nextCount})`] : [];

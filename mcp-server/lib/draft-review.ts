@@ -138,25 +138,3 @@ export function reviewOpen(rows: readonly UiRow[]): boolean {
 const PROMOTE_IT = /^\s*(promote it|promote|promote it please|start next week|start it|start the week|yes|yes please|yep|yeah|go ahead|it's ready|its ready|ready|it is ready)\s*[.!]?\s*$/i;
 /** "Promote it" / "Start next week" (or a plain yes) to the promote question. */
 export const isPromoteIt = (text: unknown) => PROMOTE_IT.test(String(text || ""));
-
-/**
- * Asking to start next week in so many words, at any time (the starter chip "Start next week (4)", "promote next week", "make next week
- * current", "move next week to this week", "next week has started"): the server shows the week switch card, no model call. A recipe's
- * name ("promote the pitta") or anything longer goes to the model.
- */
-const START_WEEK = new RegExp(
-  "^\\s*(?:(?:ok|okay|please|let's|lets|can you|could you)\\s*,?\\s*)?(?:" +
-    [
-      "start (?:the )?next week",
-      "start (?:the |a )?new week",
-      "promote (?:the )?next week(?:'s recipes)?(?: to (?:this|the current) week)?",
-      "make (?:the )?next week (?:current|this week|the current week)",
-      "move (?:the )?next week(?:'s recipes)? (?:up|to this week|into this week|to (?:the )?current(?: week)?)",
-      "switch (?:to (?:the )?next week|(?:the )?weeks?|next week to this week)",
-      "next week (?:has )?(?:started|begun)",
-      "(?:the )?new week (?:has )?(?:started|begun)",
-    ].join("|") +
-    ")(?:\\s*\\(\\d+\\))?(?:\\s*,?\\s*please)?\\s*[.!]?\\s*$",
-  "i"
-);
-export const isStartNextWeek = (text: unknown) => START_WEEK.test(String(text || ""));

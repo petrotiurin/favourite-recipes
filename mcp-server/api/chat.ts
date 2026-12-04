@@ -10,7 +10,7 @@ import { startTrace, setScore, deleteScore } from "../lib/langfuse.ts";
 import { loadTray, trayView, trayAction, trayNote, dropItem, regeneratePhoto, startFinalise, settleFinalise, trayEvent, stageOp, finaliseState, markReviewed } from "../lib/tray.ts";
 import { optionalCard, parseOptionalAnswers, optionalAnswersText, optionalOpen, optionalLine } from "../lib/optional-review.ts";
 import { recipeSummaries } from "../lib/recipes.ts";
-import { thisWeeksDrafts, switchCard, parseAnswers, answersText, stageReview, reviewOpen, isPromoteIt, isStartNextWeek } from "../lib/draft-review.ts";
+import { thisWeeksDrafts, switchCard, parseAnswers, answersText, stageReview, reviewOpen, isPromoteIt } from "../lib/draft-review.ts";
 import { openPhotoGroups, parsePhotoAnswers, applyPhotoAnswers, cardForNotes } from "../lib/photo-groups.ts";
 import { answersText as photoAnswersText, type PhotoGroupAnswers, type PhotoGroupsCard } from "../../shared/photo-groups.ts";
 import { chatEnabled, publicChatEnabled, DISABLED_BODY, SIGNIN_BODY } from "../lib/chat-switch.ts";
@@ -632,10 +632,9 @@ export async function POST(request: Request) {
 
   const shortcutOk = isEditor && !finalise && !review && !optionalReview && !photoGroups && !images.length && !imagePaths.length && promoteQuestionOpen(history);
   const notYet = shortcutOk && isNotYet(storedUser.content);
-  // "Promote it" to the promote question, or asking to start next week in so many words at any time (the starter chip): the week switch
-  // card, no model call
-  const plainTurn = isEditor && !finalise && !review && !optionalReview && !photoGroups && !images.length && !imagePaths.length;
-  const promoteIt = (shortcutOk && isPromoteIt(storedUser.content)) || (plainTurn && isStartNextWeek(storedUser.content));
+  // "Start next week" (or a plain yes) as the answer to the promote question the site asked: the week switch card, no model call. Asking to
+  // start next week any other way (the starter chip, "promote next week", "make next week current") goes to the model, which calls review_drafts.
+  const promoteIt = shortcutOk && isPromoteIt(storedUser.content);
   const turnId = newId();
   let title: string | undefined;
   let attachments: Attachment[] = []; // [{ path, n }] stored for this message, numbered on from the conversation's earlier photos
