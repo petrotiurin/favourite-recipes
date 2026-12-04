@@ -486,9 +486,9 @@ test("Finalise > Start next week: the server shows the week switch card and stag
 
   r = await say("ignored", { conversation_id, action: "review_drafts", answers: { [draft]: "liked" } });
   const user = (await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json()).messages.filter((m: any) => m.role === "user").at(-1);
-  assert.match(user.content, /^Start the week\. Liked: /, "the answers are the editor's message, in words");
+  assert.equal(user.content, "Start the week: 1 liked.", "the answers are the editor's message, as counts");
   const text = r.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join("");
-  assert.match(text, /In the tray: next week becomes this week\. .+ becomes a regular recipe\./);
+  assert.match(text, /^In the tray: start the new week with 1 recipe and 1 draft answered\. The shopping list is ready/, "short: counts only");
   const t = await plan();
   assert.deepEqual(t.items.map((i: any) => i.kind), ["switch", "new", "list"], "one switch card carries the answers: no separate promote card");
   assert.match(t.items[0].sub, /^Liked: /);
@@ -530,10 +530,10 @@ test("the week switch card: every draft needs an answer (none is assumed); liked
 
   const done = await say("x", { conversation_id, action: "review_drafts", answers });
   const text = done.evs.filter((ev) => ev.name === "text").map((ev) => ev.data.delta).join("");
-  assert.match(text, /stays in this week to try/);
-  assert.match(text, /stays: it's on next week's plan/);
+  assert.match(text, /^In the tray: start the new week with 2 recipes and 4 drafts answered\./);
+  assert.match(text, /isn't removed: it's on next week's plan/, "the one surprise is still said");
   const user = (await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json()).messages.filter((m: any) => m.role === "user").at(-1);
-  assert.match(user.content, /^Start the week\. Liked: .+\. Not for us: .+\. Not tried yet: .+\.$/);
+  assert.match(user.content, /^Start the week: \d+ liked, \d+ not for us, \d+ not tried yet\.$/);
   const items = trayRow().items;
   assert.ok(!items.some((i: any) => i.kind === "promote" || i.kind === "remove"), "the switch does the promoting and removing itself");
   assert.deepEqual(items.find((i: any) => i.kind === "switch").op.drafts, { [a]: "liked", [b]: "remove", [c]: "keep", [e]: "remove" });
@@ -546,7 +546,8 @@ test("the week switch card: every draft needs an answer (none is assumed); liked
   assert.doesNotMatch(github.files.get(recipePath(a)).toString(), /draft: true/, "liked: promoted");
   assert.equal(github.files.get(recipePath(b)), undefined, "not for us: removed");
   const saved = await res.clone().json();
-  assert.match(saved.summary, new RegExp(`not for us: ${bTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), "the removed draft is named by its title, read before the save");
+  assert.match(saved.summary, /^- Started the new week with \d+ recipes?$/m, "the summary is short: a count, no titles");
+  assert.doesNotMatch(saved.summary, new RegExp(bTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.match(github.files.get(recipePath(c)).toString(), /current: true/, "not tried yet: still this week");
   assert.match(github.files.get(recipePath(c)).toString(), /draft: true/, "and still a draft");
   assert.match(github.files.get(recipePath(e)).toString(), /draft: true/, "not for us but planned for next week: kept");
@@ -591,7 +592,7 @@ test("the switch can't be staged without an answer for every draft, by any path;
   const drafts = await thisWeeksDrafts();
   assert.match(parseAnswers({ [a]: "liked" }, drafts).error!, /Pick an answer for every draft first/);
   const answers = parseAnswers({ [a]: "liked", [b]: "keep" }, drafts).answers!;
-  assert.match(answersText(drafts, answers), /^Start the week\. Liked: .+\. Not tried yet: .+\.$/);
+  assert.equal(answersText(drafts, answers), "Start the week: 1 liked, 1 not tried yet.");
   await stageReview(drafts, answers, caller);
   const items = trayRow().items;
   assert.ok(!items.some((i: any) => i.kind === "promote"), "b's staged promote went: the switch's answer (keep) replaces it");

@@ -320,7 +320,7 @@ test("the site build (astro build) can write to another folder (BUILD_OUT_DIR), 
 test("the Save summary speaks in titles and plain words, not slugs and tool jargon", async () => {
   const { chatLine } = await import("../lib/plan-apply.ts");
   const title = (s: any) => (({ "almond-croissant-oats": "Almond Croissant Oats", soup: "Soup", "avocado-toast": "Avocado Toast" }) as Record<string, string>)[s] || s;
-  assert.equal(chatLine({ kind: "switch", op: { carry_over: ["soup"] } }, {}, title), "Started the new week: next week's recipes are now this week; kept in this week: Soup");
+  assert.equal(chatLine({ kind: "switch", op: { carry_over: ["soup"] } }, { started: ["a", "b", "c"] }, title), "Started the new week with 3 recipes");
   assert.equal(chatLine({ kind: "promote", op: { slug: "almond-croissant-oats" } }, {}, title), "Almond Croissant Oats is now a regular recipe");
   assert.equal(chatLine({ kind: "new", op: { title: "Lemon Garlic Pasta", week: "next" } }, {}, title), "New: Lemon Garlic Pasta (draft), planned for next week");
   assert.equal(chatLine({ kind: "next", op: { slugs: ["soup"], add: true } }, {}, title), "Soup added to next week");

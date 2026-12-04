@@ -787,7 +787,7 @@ export async function POST(request: Request) {
           const view = await trayView(await loadTray(), caller);
           if (!view) throw new Error("The tray isn't available");
           const save = trayAction(view) === "apply_plan";
-          const text = [line, save ? (view.needs_list ? "The shopping list is ready: tap Save to site when you're ready." : "No shopping list is needed: tap Save to site when you're ready.") : view.blocked ? `${view.blocked}: see the tray.` : ""].filter(Boolean).join(" ");
+          const text = [line, save ? (view.needs_list ? "The shopping list is ready: tap Save to site when you're ready." : "Tap Save to site when you're ready.") : view.blocked ? `${view.blocked}: see the tray.` : ""].filter(Boolean).join(" ");
           const chips: Suggestion[] = save ? [{ label: "Save to site", action: "apply_plan" }] : [];
           return { text, chips };
         };

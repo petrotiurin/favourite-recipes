@@ -30,6 +30,8 @@ const LABELS: Record<DraftAnswer, string> = { liked: "Liked", remove: "Not for u
 export const MAX_REVIEW_DRAFTS = 20;
 
 /** The switch as the card shows it, from the cached book: this week's drafts, next week's recipes, this week's regular recipes leaving. */
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export async function switchParts() {
   const book = await recipeSummaries();
   return {
@@ -85,13 +87,13 @@ const list = (titles: string[]) => (titles.length <= 1 ? titles.join("") : `${ti
 
 /** The editor's answers as their message in the chat (what the model sees in the history): "Start the week. Liked: A, B. Not for us: C." */
 export function answersText(drafts: readonly Pick<RecipeSummary, "slug" | "title">[], answers: ReadonlyMap<string, DraftAnswer>): string {
-  const groups = new Map<string, string[]>();
+  // counts only: the chat shows this as the editor's message, and the card above it already shows every answer
+  const counts = new Map<string, number>();
   for (const r of drafts) {
     const a = answers.get(r.slug);
-    if (!a) continue;
-    groups.set(LABELS[a], [...(groups.get(LABELS[a]) || []), r.title]);
+    if (a) counts.set(LABELS[a].toLowerCase(), (counts.get(LABELS[a].toLowerCase()) || 0) + 1);
   }
-  return ["Start the week.", ...[...groups].map(([label, titles]) => `${label}: ${titles.join(", ")}.`)].join(" ");
+  return counts.size ? `Start the week: ${[...counts].map(([label, n]) => `${n} ${label}`).join(", ")}.` : "Start the week.";
 }
 
 /**
@@ -113,13 +115,11 @@ export async function stageReview(drafts: readonly RecipeSummary[], answers: Rea
     caller,
     { clear: (i) => (i.kind === "promote" || i.kind === "remove") && slugs.has(i.op.slug), trace }
   );
-  const bits = [
-    liked.length ? `${list(liked.map((r) => r.title))} ${liked.length === 1 ? "becomes a regular recipe" : "become regular recipes"}` : "",
-    removed.length ? `${list(removed.map((r) => r.title))} ${removed.length === 1 ? "is" : "are"} removed` : "",
-    staying.length ? `${list(staying.map((r) => r.title))} ${staying.length === 1 ? "stays" : "stay"} in this week to try` : "",
-  ].filter(Boolean);
-  let line = `In the tray: next week becomes this week${bits.length ? `. ${bits.join("; ")}` : ""}.`;
-  if (kept.length) line += ` ${list(kept.map((r) => r.title))} ${kept.length === 1 ? "stays" : "stay"}: ${kept.length === 1 ? "it's" : "they're"} on next week's plan.`;
+  // short: counts only (the card above lists every recipe, the tray's Switch card has the details)
+  const moving = (await switchParts()).moving.length;
+  const answered = liked.length + removed.length + kept.length + staying.length;
+  let line = `In the tray: start the new week with ${plural(moving, "recipe")}${answered ? ` and ${plural(answered, "draft")} answered` : ""}.`;
+  if (kept.length) line += ` ${list(kept.map((r) => r.title))} ${kept.length === 1 ? "isn't removed: it's" : "aren't removed: they're"} on next week's plan.`;
   const problems = out.items.filter((i) => i.error);
   if (problems.length) line += ` ${problems.length === 1 ? "One card has a problem" : `${problems.length} cards have a problem`}: see the tray.`;
   return { line, kept: kept.map((r) => r.title), needs: out.needs, items: out.items };

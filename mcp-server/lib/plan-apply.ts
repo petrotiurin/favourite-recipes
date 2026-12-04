@@ -156,6 +156,8 @@ export interface ChatLineResult {
   list?: { sections: { items: readonly unknown[] }[] };
   next?: readonly unknown[];
   changed?: readonly unknown[];
+  /** The switch's report: next week's recipes, now this week's. */
+  started?: readonly unknown[];
 }
 
 /**
@@ -167,14 +169,9 @@ export function chatLine(item: ChatLineItem, r: ChatLineResult, title: (slug: st
   switch (item.kind) {
     case "switch":
     {
-      const by = (a: string) => Object.entries(item.op.drafts || {}).filter(([, v]) => v === a).map(([slug]) => slug);
-      const kept = [...new Set([...by("keep"), ...(item.op.carry_over || [])])];
-      const bits = [
-        by("liked").length ? `now regular: ${names(by("liked"))}` : "",
-        by("remove").length ? `not for us: ${names(by("remove"))}` : "",
-        kept.length ? `kept in this week: ${names(kept)}` : "",
-      ].filter(Boolean);
-      return `Started the new week: next week's recipes are now this week${bits.length ? `; ${bits.join("; ")}` : ""}`;
+      // counts only: the card the editor answered already showed every recipe
+      const n = r.started?.length;
+      return n === undefined ? "Started the new week" : `Started the new week with ${n} recipe${n === 1 ? "" : "s"}`;
     }
     case "promote":
       return `${title(item.op.slug)} is now a regular recipe`;
