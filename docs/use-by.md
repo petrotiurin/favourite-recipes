@@ -143,6 +143,22 @@ How the page gets the data:
    past-its-date icon. The page only rebuilds on a commit, so the browser decides what "today" is.
 4. A commit to `use-by.json` redeploys the site with no workflow change: `deploy.yml` only ignores `mcp-server/`.
 
+## Site: the first use-by, on tiles and beside the calories
+
+Added after the first version (canvas: https://claude.ai/artifact/4i1UYdfztpBpujngwsEEEj, rows "A, quieter" and "E, minimal"). Each recipe
+in this week or next week also shows one date: its **first use-by**, the soonest date among its lines from the delivery. Frozen and
+optional lines don't count; when no line counts, nothing is shown.
+
+- **On the tile** (home page, Next week page): a small square tab on the photo's bottom-left corner, in the page's background colour, with
+  an icon and the short date ("Mon 7"). Not on the chat's recipe cards.
+- **On the recipe page,** beside the calories, on the same line: "35 min · 545 kcal each · [clock] **tomorrow** · 7 Dec". The icon stands
+  for "use by", so the words leave it out (the label and tooltip say it: "Use by tomorrow (Mon 7 Dec)"). Past: the dot and "**past** · 5 Dec";
+  later: the calendar and "**Wed 9 Dec**".
+- **Colour only in the icon:** the clock (`--accent`) for today and tomorrow, the solid dot (`--accent-ink`) once past, else the calendar in
+  muted ink. The words keep the meta line's inks.
+- **Who decides what:** the build writes `data-first-use-by` with the calendar and the date (right on any day, and without JS); the browser
+  swaps the icon and, beside the calories, writes the words against today (`markFirstUseBy` in `src/lib/use-by-marks.ts`).
+
 ## Site: the Use by tab
 
 A third tab on the shopping page, after the list and At home (canvas row 6), shown to signed-in editors like At home.
@@ -183,7 +199,6 @@ The past-its-date dot is solid so it is the loudest mark on the list.
 - Tracking what's in the kitchen: "used up", amounts, several packs of one item.
 - A freezing date, or estimated shelf lives.
 - Use-by on book recipes outside this week and next week, or in the chat's "what can I make" ranking.
-- Markers on the home page tiles.
 - Moving the stocktake or the dates to the database.
 
 ## Build checklist

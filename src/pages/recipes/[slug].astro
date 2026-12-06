@@ -4,10 +4,11 @@ import Layout from "../../components/Layout.astro";
 import Photo from "../../components/Photo.astro";
 import Icon from "../../components/Icon.astro";
 import IngredientList from "../../components/IngredientList.astro";
+import FirstUseBy from "../../components/FirstUseBy.astro";
 import CookActions from "../../islands/CookActions.tsx";
 import Servings from "../../islands/Servings.tsx";
 import { hasAmounts } from "../../../shared/ingredient-line.ts";
-import { getRecipes, getUseBy } from "../../lib/site-data.ts";
+import { getRecipes, getUseBy, recipeFirstUseBy } from "../../lib/site-data.ts";
 import { recipeUseBy } from "../../../shared/use-by.ts";
 import { isThisWeek, isNextWeek } from "../../lib/status.ts";
 import { cookRecipe } from "../../lib/recipe-text.ts";
@@ -33,6 +34,8 @@ const cook = { ...cookRecipe(recipe, scalable), pageUrl: new URL(Astro.url.pathn
 // The last delivery's use-by dates (docs/use-by.md), only on this week's and next week's recipes: a book recipe that uses chicken doesn't show
 // this delivery's date.
 const useBy = isThisWeek(recipe) || isNextWeek(recipe) ? recipeUseBy(recipe.ingredients, getUseBy()) : [];
+// Its first use-by, beside the calories (the same date as on its tile).
+const firstUseBy = recipeFirstUseBy(recipe);
 ---
 <Layout title={`${recipe.title} — Our Favourite Recipes`} bodyClass="recipe-page" pageContext={{ page: "recipe", slug: recipe.slug, title: recipe.title }}>
   <main>
@@ -48,6 +51,7 @@ const useBy = isThisWeek(recipe) || isNextWeek(recipe) ? recipeUseBy(recipe.ingr
       {/* With the servings picker on the page, it says how many the recipe serves. */}
       {!scalable && <span class="serves-chip">Serves <b>{recipe.serves}</b></span>}
       <span><b>{recipe.calories}</b> kcal each</span>
+      {firstUseBy && <FirstUseBy date={firstUseBy} variant="fact" />}
     </div>
     <div class="cook-bar">
       {scalable && <Servings client:visible serves={recipe.serves} />}

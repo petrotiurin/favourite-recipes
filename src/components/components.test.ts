@@ -176,6 +176,20 @@ describe("Tile and WeekHead", () => {
     expect(a.querySelector(".tile-meta")!.textContent).toBe("15 min · 200 kcal");
   });
 
+  it("with a first use-by, the photo carries a tab: the calendar and the short date, which the browser redraws for today", async () => {
+    const recipe = { slug: "avocado-toast", title: "T", image: "/images/recipes/avocado-toast.jpg", total_mins: 5, calories: 280 };
+    const doc = dom(await render(Tile, { props: { recipe, kicker: { label: "Breakfast" }, useBy: "2026-12-07" } }));
+    const tab = doc.querySelector(".tile-photo > .ub-tab")!;
+    expect(doc.querySelector(".tile-photo > img.tile-image")).not.toBeNull();
+    expect(tab.getAttribute("data-first-use-by")).toBe("2026-12-07");
+    expect(tab.getAttribute("aria-label")).toBe("Use by Mon 7 Dec");
+    expect(tab.querySelector(".ub-first-text")!.textContent).toBe("Mon 7");
+    expect(tab.querySelector(".ub-first-icon svg")).not.toBeNull();
+    // none: the tile as it always was
+    const plain = dom(await render(Tile, { props: { recipe, kicker: { label: "Breakfast" }, useBy: null } }));
+    expect(plain.querySelector(".tile-photo, .ub-tab")).toBeNull();
+  });
+
   it("the week heading links to next week with its count, says it's not planned, or is left out", async () => {
     const heads = async (thisWeek: number, nextWeek: number) => dom(await render(WeekHead, { props: { thisWeek, nextWeek } }));
     const both = await heads(2, 3);

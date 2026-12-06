@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { addDays, dayLabel, isDate, loadUseBy, localToday, recipeUseBy, serializeUseBy, shortDay, useByLabel, useByOrder, useByState, type UseByFile } from "../use-by.ts";
+import { addDays, dayLabel, firstUseBy, firstUseByLabel, firstUseByState, firstUseByWords, isDate, tabDay, loadUseBy, localToday, recipeUseBy, serializeUseBy, shortDay, useByLabel, useByOrder, useByState, type UseByFile } from "../use-by.ts";
 
 test("isDate: real calendar dates only", () => {
   expect(isDate("2026-12-05")).toBe(true);
@@ -76,4 +76,23 @@ test("recipeUseBy: the delivered lines, optional ones left out", () => {
   expect(recipeUseBy(lines, null)).toEqual([null, null, null, null, null]);
   // not fooled by object keys
   expect(recipeUseBy([{ item: "constructor" }], useBy)).toEqual([null]);
+});
+
+test("firstUseBy: the soonest date that counts; frozen and missing lines left out", () => {
+  expect(firstUseBy([{ use_by: "2026-12-09" }, null, { use_by: "2026-12-07" }, { use_by: "2026-12-01", frozen: true }])).toBe("2026-12-07");
+  expect(firstUseBy([{ use_by: "2026-12-01", frozen: true }, null])).toBeNull();
+  expect(firstUseBy([])).toBeNull();
+});
+
+test("the first use-by's words, label and tab against today", () => {
+  const today = "2026-12-06";
+  expect(firstUseByState("2026-12-05", today)).toBe("expired");
+  expect(firstUseByWords("2026-12-05", today)).toEqual({ strong: "past", rest: " · 5 Dec" });
+  expect(firstUseByWords("2026-12-06", today)).toEqual({ strong: "today", rest: " · 6 Dec" });
+  expect(firstUseByWords("2026-12-07", today)).toEqual({ strong: "tomorrow", rest: " · 7 Dec" });
+  expect(firstUseByWords("2026-12-09", today)).toEqual({ strong: "Wed 9 Dec", rest: "" });
+  expect(firstUseByLabel("2026-12-05", today)).toBe("Past its use-by (Sat 5 Dec)");
+  expect(firstUseByLabel("2026-12-07", today)).toBe("Use by tomorrow (Mon 7 Dec)");
+  expect(firstUseByLabel("2026-12-09", today)).toBe("Use by Wed 9 Dec");
+  expect(tabDay("2026-12-07")).toBe("Mon 7");
 });

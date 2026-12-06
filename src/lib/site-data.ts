@@ -4,9 +4,9 @@ import path from "node:path";
 import { getCollection, type CollectionEntry } from "astro:content";
 import type { RecipeFrontmatter } from "../../shared/recipe.ts";
 import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
-import { loadUseBy, type UseByFile } from "../../shared/use-by.ts";
+import { firstUseBy, loadUseBy, recipeUseBy, type UseByFile } from "../../shared/use-by.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
-import { byStatusThenTitle } from "./status.ts";
+import { byStatusThenTitle, isNextWeek, isThisWeek } from "./status.ts";
 
 const ROOT = process.cwd();
 const SHOPPING_LIST_FILE = path.join(ROOT, "shopping-list.json");
@@ -61,6 +61,15 @@ let useBy: UseByFile | null | undefined;
 export function getUseBy(): UseByFile | null {
   if (useBy === undefined) useBy = fs.existsSync(USE_BY_FILE) ? loadUseBy(fs.readFileSync(USE_BY_FILE, "utf8"), (message) => console.warn(message)) : null;
   return useBy;
+}
+
+/**
+ * A recipe's first use-by (docs/use-by.md): the soonest date of its lines from the last delivery, frozen and optional lines left out. Only for
+ * recipes in this week or next week, like the line marks; null otherwise, or when no line counts. Shown on its tile and beside its calories.
+ */
+export function recipeFirstUseBy(recipe: Pick<RecipeFrontmatter, "ingredients" | "current" | "next" | "draft">): string | null {
+  if (!isThisWeek(recipe) && !isNextWeek(recipe)) return null;
+  return firstUseBy(recipeUseBy(recipe.ingredients, getUseBy()));
 }
 
 /** The ingredient catalogue (data/ingredients.json; the recipes collection already checked it against its schema), for item names. */

@@ -20,7 +20,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
 - `src/pages/`: one file per URL (`index.astro`, `next-week.astro`, `shopping-list.astro`, `recipes/[slug].astro`; the recipe's Markdown
   body is rendered by Astro's Markdown from the `recipes` collection, `src/content.config.ts`).
 - `src/components/`: `Layout.astro` (the shell, the `#page-context` JSON, the bundled stylesheet and the reload-once guard), `SiteBar`, `Tile`,
-  `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`; with `useBy`, given only for recipes in this week or next week, each line gets a `.ub-mark`: the snowflake drawn at build time, the clock or the past-its-date dot by `src/lib/use-by-marks.ts` in the browser, which knows today), `Icon`. Their tests
+  `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`; with `useBy`, given only for recipes in this week or next week, each line gets a `.ub-mark`: the snowflake drawn at build time, the clock or the past-its-date dot by `src/lib/use-by-marks.ts` in the browser, which knows today), `FirstUseBy` (a recipe's first use-by: the tab on a tile's photo, the entry beside the calories; redrawn for today by the same script), `Icon`. Their tests
   (`components.test.ts`) use Astro's Container API and run in the node environment.
 - `src/lib/`: site-only helpers (`status.ts` for the week and draft rules, `week.ts` for the home page's order, `shopping.ts` for the
   shopping page's numbers and data, `recipe-text.ts` for the "Cook with Claude" text, `env.ts` for the build's public variables,

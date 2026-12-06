@@ -19,7 +19,8 @@ to cook next.
 - **Photos first, chrome quiet.** No boxes, borders or shadows around recipes: a photo, a small-caps kicker, the name, one
   short meta line. Status lives in words (kickers, headings), not tinted cards or dashed borders.
 - **One tile.** A recipe looks the same wherever it's listed (home grid, next week, chat cards): square photo, kicker, serif
-  name, "20 min · 412 kcal". No feature slots or special layouts.
+  name, "20 min · 412 kcal". No feature slots or special layouts. The one mark a tile carries is its first use-by (this week's and
+  next week's recipes): a small square tab on the photo's corner, an icon and "Mon 7".
 - **Icons over words, but never a puzzle.** Prefer an icon plus a number to a sentence. Keep one short hint where a gesture
   isn't obvious, and give every icon-only control an `aria-label`.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.
@@ -113,6 +114,10 @@ its label as `title` and `aria-label`; no new hues, only these tokens:
 | Snowflake (`--text-muted`) | Frozen: the date no longer counts; on the Use by tab, the freeze toggle (`--accent` when pressed) |
 | Clock (`--accent`) | Use soon: its use-by is today or tomorrow |
 | Filled dot (`--accent-ink`) | Past its use-by |
+
+A recipe's **first use-by** (its soonest delivered, unfrozen line) uses the same clock and dot, or the **calendar** in `--text-muted` when the
+date is further off: on its tile's photo as a tab (`--bg` ground, "Mon 7") and beside its calories ("tomorrow · 7 Dec", "Wed 9 Dec").
+Colour is only ever in the icon; the words stay in the meta's inks.
 
 Also **fridge** (the Use by tab) and **calendar** (a date you can change).
 

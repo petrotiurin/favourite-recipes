@@ -77,3 +77,48 @@ export function useByLabel(entry: UseByEntry | null | undefined, today: string):
 export function useByOrder<T extends { entry: UseByEntry; name: string }>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => Number(!!a.entry.frozen) - Number(!!b.entry.frozen) || (a.entry.use_by < b.entry.use_by ? -1 : a.entry.use_by > b.entry.use_by ? 1 : 0) || a.name.localeCompare(b.name));
 }
+
+/**
+ * A recipe's first use-by (docs/use-by.md, "The first use-by"): the soonest date among its lines' entries that aren't frozen (recipeUseBy's
+ * output: optional lines and items not in the delivery are already null). null when there is none: nothing is shown.
+ */
+export function firstUseBy(entries: readonly (UseByEntry | null | undefined)[]): string | null {
+  let first: string | null = null;
+  for (const e of entries) if (e && !e.frozen && isDate(e.use_by) && (first === null || e.use_by < first)) first = e.use_by;
+  return first;
+}
+
+/** "Mon 7": the tile's tab (the month is left out: a delivery's dates are within a few weeks). */
+export function tabDay(iso: string): string {
+  return isDate(iso) ? shortDay(iso).replace(/ \S+$/, "") : iso;
+}
+
+/** What a recipe's first use-by is on `today`: past, today, tomorrow or later (frozen doesn't arise: firstUseBy leaves frozen lines out). */
+export type FirstUseByState = "expired" | "today" | "tomorrow" | "later";
+
+export function firstUseByState(iso: string, today: string): FirstUseByState {
+  if (iso < today) return "expired";
+  if (iso === today) return "today";
+  if (iso === addDays(today, 1)) return "tomorrow";
+  return "later";
+}
+
+/**
+ * The recipe page's words beside the calories: the word in bold, then the day without the weekday ("tomorrow · 7 Dec", "past · 5 Dec"), or
+ * a later date in bold ("Wed 9 Dec"). The icon says "use by", so the words don't; the label does. `strong` is the bold part.
+ */
+export function firstUseByWords(iso: string, today: string): { strong: string; rest: string } {
+  const state = firstUseByState(iso, today);
+  if (state === "later") return { strong: shortDay(iso), rest: "" };
+  const day = shortDay(iso).replace(/^\S+ /, "");
+  return { strong: state === "expired" ? "past" : state, rest: ` · ${day}` };
+}
+
+/** The first use-by's accessible label and tooltip, e.g. "Use by tomorrow (Mon 7 Dec)", "Past its use-by (Sat 5 Dec)", "Use by Wed 9 Dec". */
+export function firstUseByLabel(iso: string, today: string): string {
+  const state = firstUseByState(iso, today);
+  const day = shortDay(iso);
+  if (state === "expired") return `Past its use-by (${day})`;
+  if (state === "later") return `Use by ${day}`;
+  return `Use by ${state} (${day})`;
+}
