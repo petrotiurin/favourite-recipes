@@ -803,22 +803,21 @@ test("stocktake: only a signed-in editor saves what's at home, for the list the 
   assert.match(await shopping(), /Red lentils: 50g \[have 150g of 200g\]/);
   assert.match(await shopping(), /Fresh produce \/ Red onions: 1\.5 \(for both\)\n/);
 
-  // "To buy" says its amounts are final, and the 2-serving base (the stored file) is only given when asked for, with a warning.
+  // With no arguments every amount is at the site's plan, headed as final; the stored 2-serving base is never returned.
   const plain = await shopping();
+  assert.match(plain, /Servings per recipe, as planned on the site/);
   assert.match(plain, /To buy \(FINAL amounts: already worked out for 1 serving of every recipe, minus what's at home\. Buy exactly these; never multiply or scale them again\)/);
-  assert.ok(!plain.includes("```json"), "the 2-serving base isn't in the default answer");
-  const withBase = await shopping("get_shopping_list", { include_base_list: true });
-  assert.match(withBase, /NOT a list of amounts to buy[\s\S]*2 servings of each recipe[\s\S]*```json/);
+  assert.ok(!plain.includes("```json") && !plain.includes('"quantity"'), "the stored base is never in the answer");
 
-  // A what-if for other servings is worked out by the server and saves nothing.
+  // override_servings recomputes the answer for other servings and saves nothing.
   const commitsBefore = commitLog.length;
-  const allTwo = await shopping("get_shopping_list", { servings: 2 });
-  assert.match(allTwo, /THIS ANSWER ONLY/);
+  const allTwo = await shopping("get_shopping_list", { override_servings: 2 });
+  assert.match(allTwo, /OVERRIDE for this answer only/);
   assert.match(allTwo, /already worked out for 2 servings of every recipe/);
   assert.match(allTwo, /Red lentils: 250g \[have 150g of 400g\]/);
-  const oneRecipe = await shopping("get_shopping_list", { servings: { "steamed-rice": 2 } });
+  const oneRecipe = await shopping("get_shopping_list", { override_servings: { "steamed-rice": 2 } });
   assert.match(oneRecipe, /Red lentils: 250g \[have 150g of 400g\]/);
-  const badWhatIf = await client.callTool({ name: "get_shopping_list", arguments: { servings: { "harissa-tuna-pitta": 2 } } });
+  const badWhatIf = await client.callTool({ name: "get_shopping_list", arguments: { override_servings: { "harissa-tuna-pitta": 2 } } });
   assert.ok(badWhatIf.isError);
   assert.equal(commitLog.length, commitsBefore);
   assert.equal(JSON.parse(files.get("shopping-list.json").toString()).servings["steamed-rice"], 1);

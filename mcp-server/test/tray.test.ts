@@ -328,6 +328,10 @@ test("planned servings can be staged at any time: against the list the tray rebu
   await tools.dispatch("stage_set_shopping_servings", { servings: { "test-pasta": 1 } }, editor, ctx);
   t = await plan();
   assert.equal(t.can_save, true, "servings never need the list reviewed again");
+  const trayText = (await tools.dispatch("get_tray", {}, editor, ctx)).content[0].text;
+  assert.match(trayText, /Servings per recipe after Save: .*test-pasta 1/, "the tray's list is at the staged servings");
+  assert.match(trayText, /amounts already at those servings/);
+  assert.doesNotMatch(trayText, /2-serving|base quantit/);
   const saved = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { conversation_id } });
   assert.equal(saved.status, 200, await saved.clone().text());
   assert.equal(github.commitLog.length, 1, "one commit");

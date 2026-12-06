@@ -56,10 +56,11 @@ the family keeps those, so tell the user it's still on next week's plan instead.
 Shopping list: the site has a separate shopping page for NEXT WEEK's recipes only (this week's food is already bought).
 The SERVER builds it: whenever next week changes (get_shopping_list says "outdated"), call update_shopping_list with build: true
 (in a batch, the last operation). It adds up next week's recipes from their structured ingredients and the ingredient catalogue:
-every amount converted to how the item is bought, totalled per item, each recipe's share recorded (stored internally for 2 servings
-of each recipe). Never combine a list yourself. Amounts to BUY come only from get_shopping_list's "To buy": those are final, already
-worked out for each recipe's planned servings and minus what's at home, so never double or rescale them; for other servings pass
-get_shopping_list's servings (a what-if the server works out, nothing saved). Its result (a dry run of the batch shows it too) flags what needs judgement: a fraction of something bought
+every amount converted to how the item is bought, totalled per item, each recipe's share recorded. Never combine a list yourself.
+Amounts to BUY come only from get_shopping_list, called with no arguments: every amount is already scaled to the servings planned on
+the site for each recipe (all 4, all 2, or a mix: whatever the shopping page is set to) and minus what's at home. They are final:
+never double or rescale them. Only when the user explicitly asks for other servings than the site's plan, pass override_servings
+(this answer only, nothing saved; set_shopping_servings changes the plan on the site). Its result (a dry run of the batch shows it too) flags what needs judgement: a fraction of something bought
 whole at the planned servings, close names on different items, very large totals, a recipe with no ingredients, and lists the
 optional items (only garnishes and extras need them). Review those with edits on the same operation, by catalogue item id:
 round_up, merge [into, from], note { item, text }, move { item, section }, rename { item, name }, drop, scale { item, factor }.
