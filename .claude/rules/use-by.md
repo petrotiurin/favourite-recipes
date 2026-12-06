@@ -13,6 +13,9 @@ The design and its reasons are `docs/use-by.md`; read it before changing any of 
   the server (`homeToday()`). The build never decides "soon" or "expired": it writes `data-use-by` / `data-frozen` and the snowflake only.
 - **Where it shows.** Recipe pages in this week or next week (`IngredientList.astro` with `useBy`, `src/lib/use-by-marks.ts`); the shopping page's
   Use by tab for a signed-in editor (`src/islands/UseByTab.tsx`, `src/lib/use-by-tab.ts`, edits kept per build in `localStorage` under
-  `use-by-saved:<v>` / `use-by-draft:<v>`). Not on tiles, book recipes or the chat's "what can I make".
+  `use-by-saved:<v>` / `use-by-draft:<v>`). A recipe's **first use-by** (`recipeFirstUseBy` in `src/lib/site-data.ts`, `firstUseBy` in
+  `shared/use-by-state.ts`: the soonest date of its lines, frozen and optional ones left out; same week scope) is drawn by `FirstUseBy.astro`
+  as a tab on its tile's photo (home, Next week) and beside its calories; the build writes the date and the calendar, the browser the clock,
+  dot and words (`markFirstUseBy`). Not on book recipes, the chat's cards or the chat's "what can I make".
 - **A bad file** only warns: the build carries on without marks (`getUseBy()` in `src/lib/site-data.ts`).
 - Try it with `cd mcp-server && npm run dev` after putting a `use-by.json` in the repo (the fakes seed one for the backend).

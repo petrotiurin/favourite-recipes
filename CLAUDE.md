@@ -33,7 +33,7 @@ Shopping at Ocado or Sainsbury's works the same way: the `ocado-shop` and `sains
 (`mcp-server/workflows/ocado-shop.md`, `sainsburys-shop.md`), which shop from `get_shopping_list`. Rules both shops share live once
 in `mcp-server/workflows/shared/` and are included into each guide.
 
-**Use-by dates.** After an Ocado delivery, agents follow the `use-by` workflow (the `use-by` skill points to `mcp-server/workflows/use-by.md`): read the order's use-by dates and record them in ONE `set_use_by` with `replace: true`. Later changes ("I froze the chicken") are `set_use_by` (agents), `stage_use_by` (chat) or the shopping page's Use by tab. Recipes in this week or next week show a clock (use soon), a red dot (past its use-by) or a snowflake (frozen) next to those ingredients.
+**Use-by dates.** After an Ocado delivery, agents follow the `use-by` workflow (the `use-by` skill points to `mcp-server/workflows/use-by.md`): read the order's use-by dates and record them in ONE `set_use_by` with `replace: true`. Later changes ("I froze the chicken") are `set_use_by` (agents), `stage_use_by` (chat) or the shopping page's Use by tab. Recipes in this week or next week show a clock (use soon), a red dot (past its use-by) or a snowflake (frozen) next to those ingredients, and their first use-by (the soonest of those dates) as a tab on their tile's photo and beside their calories.
 
 ## Debugging production
 

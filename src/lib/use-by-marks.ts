@@ -2,7 +2,7 @@
 // with an empty `.ub-mark` slot in the left column (a frozen line's snowflake is drawn at build time). The page only rebuilds on a commit, so
 // whether a date is "use soon" or "past its date" is decided here, against today in the reader's own browser, and again when the tab comes
 // back (a page left open overnight). No zod here: a browser module.
-import { localToday, useByLabel, useByState } from "../../shared/use-by-state.ts";
+import { firstUseByLabel, firstUseByState, firstUseByWords, isDate, localToday, useByLabel, useByState } from "../../shared/use-by-state.ts";
 import { ICONS, type IconName } from "./icons.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -40,10 +40,44 @@ export function markUseBy(root: ParentNode, today: string = localToday()): void 
   });
 }
 
-/** Marks the page now, and again whenever the tab is shown (the day may have changed). */
+const FIRST_ICON: Record<ReturnType<typeof firstUseByState>, IconName> = { expired: "expired", today: "clock", tomorrow: "clock", later: "calendar" };
+
+/**
+ * A recipe's first use-by (FirstUseBy.astro: the tile's tab, `.ub-tab`, and the entry beside the calories, `.ub-fact`): the clock for today and
+ * tomorrow, the past-its-date dot, else the calendar the build drew; its label; and, beside the calories, the words ("tomorrow · 7 Dec").
+ */
+export function markFirstUseBy(root: ParentNode, today: string = localToday()): void {
+  root.querySelectorAll<HTMLElement>("[data-first-use-by]").forEach((el) => {
+    const date = el.getAttribute("data-first-use-by") ?? "";
+    if (!isDate(date)) return;
+    const state = firstUseByState(date, today);
+    const label = firstUseByLabel(date, today);
+    el.classList.toggle("is-soon", state === "today" || state === "tomorrow");
+    el.classList.toggle("is-expired", state === "expired");
+    el.setAttribute("aria-label", label);
+    el.setAttribute("title", label);
+    el.querySelector(".ub-first-icon")?.replaceChildren(iconElement(FIRST_ICON[state], el.ownerDocument));
+    const text = el.querySelector(".ub-first-text");
+    if (text && el.classList.contains("ub-fact")) {
+      const { strong, rest } = firstUseByWords(date, today);
+      const b = el.ownerDocument.createElement("b");
+      b.textContent = strong;
+      text.replaceChildren(b, rest);
+    }
+  });
+}
+
+const started = new WeakSet<Document>();
+
+/** Marks the page now, and again whenever the tab is shown (the day may have changed). Once per page, whichever component starts it. */
 export function startUseByMarks(doc: Document = document): void {
-  if (!doc.querySelector("li[data-use-by]")) return;
-  markUseBy(doc);
-  doc.addEventListener("visibilitychange", () => doc.visibilityState === "visible" && markUseBy(doc));
-  doc.defaultView?.addEventListener("pageshow", () => markUseBy(doc));
+  if (started.has(doc) || !doc.querySelector("li[data-use-by], [data-first-use-by]")) return;
+  started.add(doc);
+  const mark = () => {
+    markUseBy(doc);
+    markFirstUseBy(doc);
+  };
+  mark();
+  doc.addEventListener("visibilitychange", () => doc.visibilityState === "visible" && mark());
+  doc.defaultView?.addEventListener("pageshow", mark);
 }

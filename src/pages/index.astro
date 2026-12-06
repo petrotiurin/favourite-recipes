@@ -4,7 +4,7 @@ import SiteBar from "../components/SiteBar.astro";
 import Tile from "../components/Tile.astro";
 import WeekHead from "../components/WeekHead.astro";
 import Search from "../islands/Search.tsx";
-import { getRecipes } from "../lib/site-data.ts";
+import { getRecipes, recipeFirstUseBy } from "../lib/site-data.ts";
 import { isThisWeek, isNextWeek } from "../lib/status.ts";
 import { FILTER_COURSES, courseClasses, courseLabel, indexOrder } from "../lib/week.ts";
 
@@ -32,7 +32,7 @@ const { shown, restStart } = indexOrder(recipes);
           {/* A divider marks where the rest of the book begins (hidden while filtering or searching). */}
           {i === restStart && i > 0 && <p class="tile-divider">The rest of the book</p>}
           {/* The "This week" heading names the section, so this week's kickers name the meal, in the accent ink. */}
-          <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} />
+          <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} useBy={recipeFirstUseBy(r)} />
         </Fragment>
       ))}
     </div>

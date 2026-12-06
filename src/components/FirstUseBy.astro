@@ -1,0 +1,23 @@
+---
+// A recipe's first use-by (docs/use-by.md): `tab` is the white tab on a tile's photo ("Mon 7"), `fact` the entry beside the calories on the
+// recipe page. The build writes the date with the calendar icon, which is right on any day; in the browser src/lib/use-by-marks.ts swaps in
+// the clock (today, tomorrow) or the past-its-date dot and, beside the calories, the words ("tomorrow · 7 Dec"), against the reader's today.
+import { shortDay, tabDay } from "../../shared/use-by-state.ts";
+import Icon from "./Icon.astro";
+
+interface Props {
+  date: string; // YYYY-MM-DD, from recipeFirstUseBy
+  variant: "tab" | "fact";
+}
+const { date, variant } = Astro.props;
+const label = `Use by ${shortDay(date)}`;
+---
+<span class={`ub-first ub-${variant}`} data-first-use-by={date} role="img" aria-label={label} title={label}>
+  <span class="ub-first-icon"><Icon name="calendar" /></span>
+  <span class="ub-first-text">{variant === "tab" ? tabDay(date) : <b>{shortDay(date)}</b>}</span>
+</span>
+<script>
+  // Bundled once per page; does nothing on a page with no dates.
+  import { startUseByMarks } from "../lib/use-by-marks.ts";
+  startUseByMarks();
+</script>

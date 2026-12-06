@@ -720,6 +720,64 @@ main:has(.tile-grid.is-searching) .week-label {
   color: var(--accent-ink);
 }
 
+/* A recipe's first use-by (FirstUseBy.astro, docs/use-by.md): the soonest date among its delivered lines. On a tile, a square tab on the
+   photo's corner (icon and "Mon 7"); on the recipe page, an entry beside the calories ("tomorrow · 7 Dec"). Colour only in the icon:
+   the clock (accent) for today and tomorrow, the solid dot (accent ink) when past, else the calendar in muted ink. */
+.tile-photo {
+  position: relative;
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+.tile-photo .tile-image {
+  margin-bottom: 0;
+}
+
+.ub-first {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ub-first-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.ub-first.is-soon .ub-first-icon {
+  color: var(--accent);
+}
+
+.ub-first.is-expired .ub-first-icon {
+  color: var(--accent-ink);
+}
+
+.ub-tab {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.3rem 0.5rem 0.3rem 0.4rem;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ub-tab .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.recipe-meta .ub-fact span {
+  min-height: 0;
+}
+
+.ub-fact .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 /* Instructions: each step headed "Step n" in small caps */
 .recipe-steps ol {
   list-style: none;
