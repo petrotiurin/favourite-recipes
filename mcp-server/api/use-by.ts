@@ -3,7 +3,7 @@ import { verifyEditor } from "../lib/auth.ts";
 import { saveUseByFromPage, UseByError } from "../lib/use-by.ts";
 import { makeCaller } from "../lib/tools.ts";
 import { errorMessage } from "../lib/errors.ts";
-import { corsHeaders } from "./stocktake.ts";
+import { corsHeaders } from "../lib/cors.ts";
 
 // The shopping page's Use by tab (on GitHub Pages) posts here: items frozen, unfrozen or given a new use-by date (../docs/use-by.md). The editor
 // is signed in with Supabase Auth on the page; only EDITORS may save. Saving commits use-by.json, so the site redeploys with the dates baked in.
