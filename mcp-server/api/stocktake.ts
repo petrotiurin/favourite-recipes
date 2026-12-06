@@ -1,4 +1,5 @@
-import { config, assertStocktakeConfigured } from "../lib/config.ts";
+import { assertStocktakeConfigured } from "../lib/config.ts";
+import { corsHeaders } from "../lib/cors.ts";
 import { verifyEditor } from "../lib/auth.ts";
 import { saveStocktake, StocktakeError } from "../lib/shopping-list.ts";
 import { makeCaller } from "../lib/tools.ts";
@@ -7,19 +8,6 @@ import { errorMessage } from "../lib/errors.ts";
 // The shopping page (on GitHub Pages) posts the stocktake here: which items are already at home,
 // fully or partly. The editor is signed in with Supabase Auth on the page; only EDITORS
 // may save. Saving commits shopping-list.json, so the site redeploys with the stocktake baked in.
-
-/** CORS for the site's own origin only (shared with api/use-by.ts). */
-export function corsHeaders(request: Request): Record<string, string> {
-  const origin = request.headers.get("origin");
-  if (origin !== new URL(config.siteUrl).origin) return { Vary: "Origin" };
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
-    "Access-Control-Max-Age": "86400",
-    Vary: "Origin",
-  };
-}
 
 export function OPTIONS(request: Request) {
   return new Response(null, { status: 204, headers: corsHeaders(request) });

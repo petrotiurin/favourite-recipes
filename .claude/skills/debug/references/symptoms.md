@@ -41,6 +41,7 @@ exact text when a line isn't here; these are the ones that come up.
 | `The … and the … are the same OpenRouter key` | Public and editor chat share a key: public traffic can spend the editor budget. Config warning, not an error |
 | `Failed sign-in check (bad token) from visitor …` | An expired/invalid Supabase token was sent; the panel refreshes or asks to sign in again. Many in a row = auth misconfigured (`SUPABASE_URL`/`SUPABASE_ANON_KEY` mismatch between site build and Vercel) |
 | `Purging old chats failed:` | `purge_old_chats()` RPC failed (migration missing or permissions) |
+| `Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/var/task/mcp-server/api/….ts' imported from /var/task/mcp-server/api/….js` (logged at info level, every request incl. `OPTIONS`) | One `api/*.ts` imports another: Vercel compiles each api file to `.js` and ships only `lib/**`, `workflows/**`, `../shared/**` as `.ts`, so the function dies on load and the page sees a network/CORS failure. Move the shared code into `lib/` (`test/api-imports.test.ts` guards this) |
 
 ## The tray
 
