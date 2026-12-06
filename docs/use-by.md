@@ -1,0 +1,201 @@
+# Use-by dates and frozen items: design
+
+Status: **designed, not built.** After each delivery the agent records the use-by date of every item we bought. Recipes
+then mark their ingredients as frozen, use soon or past their date, and a new **Use by** tab on the shopping page lets an
+editor freeze, unfreeze or change a date. The agent can do the same through the MCP server.
+
+The screens were settled on a design canvas (https://claude.ai/artifact/Knm3rTCd14nikbqTDcAXcH): rows 4 to 6 are the
+chosen design, rows 1 to 3 the options turned down.
+
+## Where it sits in the week
+
+It is a separate stage, after the stocktake and the shop:
+
+1. Plan next week and build the shopping list (`plan-recipes`).
+2. Stocktake: cross out what's already at home (the At home tab, `/stocktake`).
+3. The agent shops at Ocado and the order arrives.
+4. **New:** the agent reads each item's use-by date off the Ocado order and saves them in one write.
+5. While cooking, recipes show which ingredients are frozen, need using soon or are past their date.
+
+The dates belong to items, not to a week, so it doesn't matter whether the week switch happens before or after the
+delivery. `start_next_week` is not touched.
+
+## Storage: `use-by.json`
+
+A new repo file at the root, next to `shopping-list.json`. It is a snapshot of the last delivery, not a record of what's
+in the fridge.
+
+```json
+{
+  "delivered": "2026-12-05",
+  "items": {
+    "chicken-thighs": { "use_by": "2026-12-09", "frozen": true },
+    "coriander":      { "use_by": "2026-12-05" },
+    "creme-fraiche":  { "use_by": "2026-12-14" }
+  }
+}
+```
+
+| Rule | Decision |
+| --- | --- |
+| Key | The catalogue item id (`data/ingredients.json`), the same id recipes use in `item` |
+| One entry per item | `use_by` (a plain local date, `YYYY-MM-DD`) and `frozen: true` or nothing |
+| Frozen | Yes or no only; no freezing date. The stored `use_by` is kept but stops counting |
+| Lifetime | The next delivery replaces the whole file. No pruning, no "used up", no amounts, no several packs |
+| Expired items | Kept until the next delivery, so recipes can mark them past their date |
+| Which items | Only things that go off: catalogue `staple` and `skip` items are refused |
+| Dates | Read exactly from the Ocado order: no estimates, no default shelf life |
+| Format | Keys sorted, so a commit's diff shows only what changed |
+
+It is not part of `shopping-list.json` because that file is replaced every time we plan, and the dates must outlive it.
+The stocktake stays where it is (`.claude/rules/shopping-list.md`).
+
+### Why a file and not the database
+
+Both the stocktake and the dates stay as repo files.
+
+- **Files give** a complete page on first paint that works when the backend is down, git history for free, and one way
+  of doing things for all site data (`CLAUDE.md`: the site is static, the backend is the only writer).
+- **Files cost** a commit and a site deploy per save, about a minute before other devices see it. That is fine for one
+  delivery, a few freezes and one stocktake a week; the device that saved shows its change at once (`localStorage`).
+- **A database (Supabase) would give** instant writes with no deploy, but the browser may only call our backend, so
+  every page would fetch at runtime through a new public endpoint, show a loading state and lose the data when the
+  backend is down. The build couldn't read it without a second secret outside the backend, and the stocktake would
+  need its own link to the list it belongs to.
+- **Revisit** if writes become frequent or two people regularly edit the same thing at once. To keep that move cheap,
+  all reads go through one loader per data set (`loadUseBy`, `loadShoppingList`).
+
+## Shared code: `shared/use-by.ts`
+
+- The zod schema for `use-by.json`: the source of truth for the file, used by the build and the server.
+- `recipeUseBy(ingredients, useBy)`: for one recipe, which lines are frozen and which are dated (optional lines left out).
+  It doesn't know what day it is: "use soon" and "past its date" are decided in the browser.
+
+## Backend (`mcp-server/`)
+
+The server stays the only writer. The agent and a signed-in editor both reach `use-by.json` through the same code,
+`mcp-server/lib/use-by.ts` (read, validate, merge or replace, serialise, through a `ChangeSet` like every other write).
+
+```
+Agent ── set_use_by (MCP) ──┐                              ┌── recipe pages: icons on the lines
+                            ├─ lib/use-by.ts ─ use-by.json ─┤   (commit → Pages build)
+Editor ── Use by tab ───────┘   (checks, merges)            └── Use by tab: dates and frozen
+          → /use-by
+```
+
+### MCP tools
+
+| Tool | What it does |
+| --- | --- |
+| `set_use_by({ delivered, items, replace: true })` | Saves a new delivery and drops the previous one |
+| `set_use_by({ items })` | Patches entries: freeze, unfreeze, or a new date (a new bag from the local shop) |
+| `get_use_by` | Lists every item with its date, frozen or not, and the this-week and next-week recipes that use it |
+
+`set_use_by` is also a `batch_changes` action and a tray operation. One call is one commit.
+
+- `item` takes a catalogue id or a name, resolved the same way recipe ingredients are.
+- A new `use_by` clears `frozen` unless `frozen: true` comes with it: a new bag is a fresh one.
+- `frozen: false` unfreezes and keeps the stored date; the tool warns when that date has passed, so the agent asks for
+  a new one.
+- **Refused**, with the fix in the message: an unknown item, a `staple` or `skip` item, a malformed date, an entry with
+  neither a date nor `frozen`.
+- **Warned, not refused:** a date already in the past.
+
+### The `/use-by` endpoint
+
+`mcp-server/api/use-by.ts`, modelled on `api/stocktake.ts`:
+
+- The same CORS check and the same `verifyEditor` (Supabase token, email in `EDITORS`).
+- Body: `{ items: [{ item, frozen?, use_by?, base }] }`. Editors can freeze, unfreeze and change dates.
+- `base` is the `use_by` the page was built with. If the stored one has changed since (the agent refreshed it), that
+  item is refused with 409, so an old page can't overwrite a newer date. Per item, simpler than the stocktake's
+  whole-list check.
+- The site derives the URL from the backend URL it already has (`STOCKTAKE_API_URL`): no new Actions variable.
+
+### Other backend changes
+
+- Add `^use-by\.json$` to `ALLOWED_PATHS` in `lib/github.ts`.
+- A workflow guide, `workflows/use-by.md`, also served as an MCP prompt and by `get_workflow_guide`: open the delivered
+  Ocado order, read each product's use-by, match products to catalogue items using the shopping list's names, make one
+  `set_use_by` with `replace: true`, then report back, including anything that didn't match. It is separate from
+  `ocado-shop` because it happens days later; rules both share go in `workflows/shared/`.
+
+## Site: the recipe page
+
+Each dated ingredient gets one icon in a narrow column on the left of its line, so the icons line up down the list. No
+words and no dates on the lines (canvas row 5).
+
+- **Which recipes:** only those in this week or next week (`current` or `next`). A book recipe that uses chicken doesn't
+  show this delivery's date.
+- **Which lines:** lines whose `item` is in `use-by.json`, optional lines left out.
+- **The column** appears only on recipes with at least one dated ingredient, so most of the book looks as it does today.
+- **One icon per line:** frozen beats the date; otherwise past its date if the use-by is before today, use soon if it is
+  today or tomorrow, nothing if later.
+- **The date** is only in the icon's accessible label and tooltip ("Past its use-by (Sat 5 Dec)").
+
+How the page gets the data:
+
+1. `src/lib/site-data.ts` loads `use-by.json` with the shared schema. A missing file means no dates; an invalid one is
+   warned about and ignored, like `shopping-list.json`, so a bad file never blocks recipe deploys.
+2. `src/components/IngredientList.astro` writes `data-use-by="2026-12-09"` on each dated line, plus `data-frozen` when
+   frozen. The snowflake is drawn at build time.
+3. A small script compares `data-use-by` with today's date in the reader's browser and draws the clock or the
+   past-its-date icon. The page only rebuilds on a commit, so the browser decides what "today" is.
+4. A commit to `use-by.json` redeploys the site with no workflow change: `deploy.yml` only ignores `mcp-server/`.
+
+## Site: the Use by tab
+
+A third tab on the shopping page, after the list and At home (canvas row 6), shown to signed-in editors like At home.
+
+- **The tab:** a fridge icon and the count of items to use soon or past their date, with the accent dot for unsaved
+  changes.
+- **One list, no headings,** ordered by use-by date, soonest first. Frozen items go to the end, because their dates
+  don't count. A changed item moves to its new place straight away.
+- **Each row:** on the left, the item's name and its clock or past-its-date icon; on the right, the date button, then
+  the snowflake button.
+- **The date button:** the same size on every row (120 × 32), a calendar icon and the date ("Today", "Tomorrow",
+  "Mon 14 Dec") centred. Tapping it opens the phone's own date picker (`<input type="date">`). An unsaved change shows a
+  small accent dot pinned to its right edge.
+- **The snowflake button** (44 × 44) freezes or unfreezes. A frozen row shows a muted "Frozen" in the date's place.
+- **Saving:** changes stay in the browser (`localStorage`) until Save, which sends them to `/use-by` in one request:
+  one commit, one deploy. "Save n changes" with undo beside it, as on At home. Until the deploy lands, the saving browser
+  shows its own changes.
+
+## Icons
+
+Three icons mark an ingredient's state and two serve the tab: stroke SVGs on the 24px grid with a 2px round stroke, in
+`src/lib/icons.ts` and the icon table in `design.md`.
+
+| Icon | Meaning | Where | Colour |
+| --- | --- | --- | --- |
+| Snowflake, "Branched": six arms, a fork two-thirds out on each | Frozen | Recipe lines; the tab's button (filled when frozen) | `--text-muted` |
+| Clock outline | Use soon: today or tomorrow | Recipe lines, tab rows | `--accent` |
+| Solid dot with "!" | Past its date | Recipe lines, tab rows | `--accent-ink`, white mark |
+| Fridge | The Use by tab | Shopping page tabs | As the cart and house |
+| Calendar | Opens the date picker | Inside the date button | The button's text colour |
+
+The colours follow `design.md`: colour means something (orange this week, plum drafts, teal next week) and there is no
+blue, red or green for state. So the snowflake is muted ink rather than icy blue, and both time icons use the accent.
+The past-its-date dot is solid so it is the loudest mark on the list.
+
+## Not in this version
+
+- Tracking what's in the kitchen: "used up", amounts, several packs of one item.
+- A freezing date, or estimated shelf lives.
+- Use-by on book recipes outside this week and next week, or in the chat's "what can I make" ranking.
+- Markers on the home page tiles.
+- Moving the stocktake or the dates to the database.
+
+## Build checklist
+
+- [ ] `shared/use-by.ts`: schema and `recipeUseBy`, with Vitest tests.
+- [ ] `mcp-server/lib/use-by.ts` and the `ALLOWED_PATHS` entry.
+- [ ] `set_use_by` and `get_use_by`, the `batch_changes` action and tray operation, with `node --test` tests for the
+      refusals and warnings.
+- [ ] `mcp-server/api/use-by.ts`: auth, CORS, the per-item 409, tested like `stocktake.ts`.
+- [ ] `workflows/use-by.md`, served as a prompt and by `get_workflow_guide`.
+- [ ] The `site-data.ts` loader, the `IngredientList.astro` column and the browser script for today's date.
+- [ ] The Use by tab in `src/islands/Shopping.tsx`: date picker, snowflake toggle, Save.
+- [ ] Icons in `src/lib/icons.ts`, the `design.md` icon table, styles in `styles/style.css`.
+- [ ] An e2e test against the fakes in `mcp-server/scripts/fakes.ts`.
+- [ ] Docs: `.claude/rules/use-by.md`, the layout and docs list in `CLAUDE.md`, the endpoint in `mcp-server/README.md`.
