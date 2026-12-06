@@ -66,8 +66,8 @@ export function assertCanStage(caller: Caller | null | undefined) {
 // --- items -----------------------------------------------------------------------------------------------------------------
 
 /** The card kinds, in Save order (design Q16): switch, this week's drafts, new recipes, added to next week, edits, the list, servings. */
-const KIND_GROUP: Record<TrayKind, number> = { switch: 0, promote: 1, remove: 1, new: 2, next: 3, edit: 4, catalogue: 4.5, list: 5, servings: 6, stocktake: 7 };
-const ACTION_KIND: Record<string, TrayKind> = { start_next_week: "switch", promote_recipe: "promote", remove_draft: "remove", create_recipe: "new", set_week_recipes: "next", update_recipe: "edit", update_catalogue: "catalogue", update_shopping_list: "list", set_shopping_servings: "servings", update_stocktake: "stocktake" };
+const KIND_GROUP: Record<TrayKind, number> = { switch: 0, promote: 1, remove: 1, new: 2, next: 3, edit: 4, catalogue: 4.5, list: 5, servings: 6, stocktake: 7, useby: 8 };
+const ACTION_KIND: Record<string, TrayKind> = { start_next_week: "switch", promote_recipe: "promote", remove_draft: "remove", create_recipe: "new", set_week_recipes: "next", update_recipe: "edit", update_catalogue: "catalogue", update_shopping_list: "list", set_shopping_servings: "servings", update_stocktake: "stocktake", set_use_by: "useby" };
 export const kindOf = (op: { action?: string } | null | undefined): TrayKind | undefined => ACTION_KIND[op?.action as string];
 
 const byCreated = (a: { created_at: string }, b: { created_at: string }): number => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
@@ -434,6 +434,18 @@ function planChange(items: TrayItem[], op: TrayOp, { caller, reason, base, photo
       const item = make(op);
       return { items: [...items, item], item, message: "Staged what's at home" };
     }
+    case "set_use_by": {
+      // one "Use by" card for patches: later ones merge into it (the newest word on an item wins). A new delivery (replace) is its own card.
+      const old = op.replace ? undefined : items.find((i): i is TrayItemOf<"useby"> => i.kind === "useby" && !i.op.replace);
+      if (old) {
+        const byItem = new Map(old.op.items.map((u) => [u.item.trim().toLowerCase(), u]));
+        for (const u of op.items) byItem.set(u.item.trim().toLowerCase(), { ...byItem.get(u.item.trim().toLowerCase()), ...u });
+        const merged = { ...old, op: { ...old.op, items: [...byItem.values()] }, error: null };
+        return { items: items.map((i) => (i === old ? merged : i)), item: merged, message: "Updated the use-by changes in the tray" };
+      }
+      const item = make(op);
+      return { items: [...items, item], item, message: "Staged the use-by changes" };
+    }
     case "set_shopping_servings": {
       const old = find("servings", undefined);
       if (old) {
@@ -695,7 +707,7 @@ export async function regeneratePhoto(id: string, caller: Caller): Promise<TrayI
  * ingredient edits to a next-week recipe wait for Finalise. `inNext`: slugs that are (or will be, through the tray) in next week.
  */
 export function saveNowRule(item: TrayItem, inNext: Set<string>): boolean {
-  if (item.kind === "promote" || item.kind === "stocktake") return true; // neither changes next week
+  if (item.kind === "promote" || item.kind === "stocktake" || item.kind === "useby") return true; // none of them changes next week
   if (item.kind !== "edit") return false;
   const changesIngredients = item.op.ingredients !== undefined || item.op.serves !== undefined;
   return !(changesIngredients && inNext.has(item.op.slug));
@@ -825,12 +837,20 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
         card.preview = [{ name: "At home", items: ups.map((u) => (u.have === true ? `${u.name}: enough` : u.have ? `${u.name}: ${u.have}` : `${u.name}: none`)) }];
         break;
       }
+      case "useby": {
+        const ups = item.op.items || [];
+        const word = (u: (typeof ups)[number]) => [u.use_by ? `use-by ${u.use_by}` : "", u.frozen === true ? "frozen" : u.frozen === false ? "unfrozen" : ""].filter(Boolean).join(", ");
+        card.title = item.op.replace ? `Delivery of ${item.op.delivered}: ${ups.length} use-by date${ups.length === 1 ? "" : "s"}` : `Use by: ${ups.length} item${ups.length === 1 ? "" : "s"}`;
+        card.sub = ups.slice(0, 3).map((u) => `${u.item} ${word(u)}`).join("; ") + (ups.length > 3 ? "; …" : "");
+        card.preview = [{ name: "Use by", items: ups.map((u) => `${u.item}: ${word(u)}`) }];
+        break;
+      }
       case "servings":
         card.title = "Planned servings";
         card.sub = Object.entries(item.op.servings).map(([s, n]) => `${book.get(s)?.title || afterSaveTitle(s)}: ${n}`).join(", ");
         break;
     }
-    if (recipe && !["new", "list", "switch", "servings", "stocktake", "catalogue"].includes(item.kind)) {
+    if (recipe && !["new", "list", "switch", "servings", "stocktake", "catalogue", "useby"].includes(item.kind)) {
       card.recipe = { url: siteUrl(`recipes/${slug}.html`), image: typeof recipe.image === "string" && recipe.image.startsWith("/images/") ? new URL(`${config.siteUrl}${recipe.image}`).href : "" };
     }
     cards.push(card);

@@ -1,6 +1,6 @@
 // Fakes for the outside world, shared by the local dev harness (scripts/dev.ts) and the tests, so nothing here ever
 // touches the real GitHub, OpenRouter or Supabase:
-//   createFakeGitHub    the repo's recipes/, images/ and shopping-list.json read from disk; commits stay in memory
+//   createFakeGitHub    the repo's recipes/, images/, shopping-list.json and use-by.json read from disk; commits stay in memory
 //   createMockOpenRouter a scripted, deterministic chat model that streams OpenAI-format SSE and exercises tool calls
 //   createFakeSupabase  Auth (token check, password and email-code sign-in, refresh, logout) and PostgREST for the chat's tables
 //                       (conversations, messages) and RPCs (rate_limit_hit, purge_old_chats), all in memory
@@ -21,7 +21,7 @@ export function createFakeGitHub({ repo = "petrotiurin/favourite-recipes", clean
     if (!existsSync(base)) continue;
     for (const f of readdirSync(base)) files.set(`${dir}/${f}`, readFileSync(new URL(f, base)));
   }
-  for (const f of ["shopping-list.json", "astro.config.ts"]) if (existsSync(new URL(f, root))) files.set(f, readFileSync(new URL(f, root)));
+  for (const f of ["shopping-list.json", "use-by.json", "astro.config.ts"]) if (existsSync(new URL(f, root))) files.set(f, readFileSync(new URL(f, root)));
   // The fake photo reader (fakeRead below) makes a dish's main ingredient from its title's last word: give those words a catalogue item, so
   // its recipes pass the write-time checks. Only in the fake repo.
   if (files.has("data/ingredients.json")) {

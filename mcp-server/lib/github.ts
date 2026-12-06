@@ -10,6 +10,7 @@ const ALLOWED_PATHS = [
   /^recipes\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/,
   /^images\/recipes\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp)$/,
   /^shopping-list\.json$/,
+  /^use-by\.json$/,
   /^data\/ingredients\.json$/,
 ];
 
@@ -19,7 +20,7 @@ export function isAllowedPath(path: string) {
 
 export function assertAllowedPath(path: string) {
   if (!isAllowedPath(path)) {
-    throw new Error(`Refusing to write "${path}": only recipes/<slug>.md, images/recipes/<slug>.<ext>, shopping-list.json and data/ingredients.json may be changed`);
+    throw new Error(`Refusing to write "${path}": only recipes/<slug>.md, images/recipes/<slug>.<ext>, shopping-list.json, use-by.json and data/ingredients.json may be changed`);
   }
 }
 

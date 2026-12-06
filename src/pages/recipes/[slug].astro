@@ -7,7 +7,8 @@ import IngredientList from "../../components/IngredientList.astro";
 import CookActions from "../../islands/CookActions.tsx";
 import Servings from "../../islands/Servings.tsx";
 import { hasAmounts } from "../../../shared/ingredient-line.ts";
-import { getRecipes } from "../../lib/site-data.ts";
+import { getRecipes, getUseBy } from "../../lib/site-data.ts";
+import { recipeUseBy } from "../../../shared/use-by.ts";
 import { isThisWeek, isNextWeek } from "../../lib/status.ts";
 import { cookRecipe } from "../../lib/recipe-text.ts";
 
@@ -29,6 +30,9 @@ const kicker: { text: string; cls?: string }[] = [
 const scalable = recipe.scalable !== false && hasAmounts(recipe.ingredients);
 // The recipe as the "Cook with Claude" island needs it, and this page's own address for its prompt.
 const cook = { ...cookRecipe(recipe, scalable), pageUrl: new URL(Astro.url.pathname, Astro.site).href };
+// The last delivery's use-by dates (docs/use-by.md), only on this week's and next week's recipes: a book recipe that uses chicken doesn't show
+// this delivery's date.
+const useBy = isThisWeek(recipe) || isNextWeek(recipe) ? recipeUseBy(recipe.ingredients, getUseBy()) : [];
 ---
 <Layout title={`${recipe.title} — Our Favourite Recipes`} bodyClass="recipe-page" pageContext={{ page: "recipe", slug: recipe.slug, title: recipe.title }}>
   <main>
@@ -54,7 +58,7 @@ const cook = { ...cookRecipe(recipe, scalable), pageUrl: new URL(Astro.url.pathn
     <div class="recipe-body">
       <section class="recipe-ingredients">
         <h2>Ingredients</h2>
-        <IngredientList ingredients={recipe.ingredients} scalable={scalable} />
+        <IngredientList ingredients={recipe.ingredients} scalable={scalable} useBy={useBy} />
       </section>
       <div class="recipe-steps">
         <Content />

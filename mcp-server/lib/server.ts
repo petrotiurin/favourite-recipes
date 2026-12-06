@@ -20,6 +20,8 @@ started"), FIRST call get_workflow_guide({ name: "start-next-week" }) and follow
 When the user asks to shop the list at Ocado or at Sainsbury's (fill the basket/trolley), FIRST call
 get_workflow_guide({ name: "ocado-shop" }) or get_workflow_guide({ name: "sainsburys-shop" }) and follow it (also offered as
 the prompts of the same names).
+When a delivery has arrived and the use-by dates are to be recorded, or the user froze, unfroze or replaced something, FIRST call
+get_workflow_guide({ name: "use-by" }) and follow it (also offered as the "use-by" prompt).
 
 One commit = one site deploy, and deploys queue behind each other, so a burst of single-change calls makes the site lag behind for
 minutes. Whenever you make MORE THAN ONE change in a go (several recipes, recipes + set_week_recipes, anything + the shopping

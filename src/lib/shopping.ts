@@ -4,6 +4,9 @@ import crypto from "node:crypto";
 import { DEFAULT_SERVINGS, type Plan, type ShoppingList } from "../../shared/shopping-list.ts";
 import type { ShoppingProps } from "./shopping-state.ts";
 import type { RecipeFrontmatter } from "../../shared/recipe.ts";
+import type { Catalogue } from "../../shared/catalogue.ts";
+import type { UseByFile } from "../../shared/use-by.ts";
+import type { UseByProps } from "./use-by-tab.ts";
 
 type ListedRecipe = Pick<RecipeFrontmatter, "slug" | "title" | "image">;
 
@@ -38,4 +41,12 @@ export function shoppingProps(list: ShoppingList, recipes: readonly ListedRecipe
   const byslug: ShoppingProps["recipes"] = {};
   for (const r of recipes) byslug[r.slug] = { title: r.title, image: imageUrl(r), href: `recipes/${r.slug}.html` };
   return { plan, version, stocktake: list.stocktake || null, sections: list.sections, recipes: byslug, stocktakeApi };
+}
+
+/** The Use by tab's props (docs/use-by.md): every item of the last delivery with its catalogue name; null without one. */
+export function useByProps(file: UseByFile | null, catalogue: Catalogue): UseByProps | null {
+  if (!file || !Object.keys(file.items).length) return null;
+  const rows = Object.entries(file.items).map(([id, e]) => ({ id, name: catalogue[id]?.name ?? id.replace(/-/g, " "), use_by: e.use_by, ...(e.frozen ? { frozen: true as const } : {}) }));
+  const version = crypto.createHash("sha256").update(JSON.stringify([file.delivered, rows])).digest("hex").slice(0, 12);
+  return { delivered: file.delivered, rows, version };
 }

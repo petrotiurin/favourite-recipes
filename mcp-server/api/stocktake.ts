@@ -8,7 +8,8 @@ import { errorMessage } from "../lib/errors.ts";
 // fully or partly. The editor is signed in with Supabase Auth on the page; only EDITORS
 // may save. Saving commits shopping-list.json, so the site redeploys with the stocktake baked in.
 
-function corsHeaders(request: Request): Record<string, string> {
+/** CORS for the site's own origin only (shared with api/use-by.ts). */
+export function corsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get("origin");
   if (origin !== new URL(config.siteUrl).origin) return { Vary: "Origin" };
   return {

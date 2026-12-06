@@ -4,7 +4,7 @@ import type { Week } from "./common.ts";
 import type { CreateRecipeInput, RecipeFrontmatter, UpdateRecipeInput } from "./recipe.ts";
 
 /** The card kinds, in Save order (docs/chatbot-design.md Q16). */
-export type TrayKind = "switch" | "promote" | "remove" | "new" | "next" | "edit" | "catalogue" | "list" | "servings" | "stocktake";
+export type TrayKind = "switch" | "promote" | "remove" | "new" | "next" | "edit" | "catalogue" | "list" | "servings" | "stocktake" | "useby";
 export type TrayStatus = "collecting" | "finalising" | "ready";
 
 // The operations a tray item holds: the batch_changes shape ({ action, ...args }), what lib/operations.ts runOperation applies.
@@ -49,11 +49,17 @@ export interface StocktakeOp {
   /** The list signature the update was made against (a rebuilt list drops it). */
   list_sig?: string;
 }
+export interface UseByOp {
+  action: "set_use_by";
+  items: { item: string; use_by?: string; frozen?: boolean }[];
+  delivered?: string;
+  replace?: boolean;
+}
 export interface ServingsOp {
   action: "set_shopping_servings";
   servings: Servings;
 }
-export type TrayOp = CreateRecipeOp | UpdateRecipeOp | PromoteOp | RemoveDraftOp | SetWeekOp | StartNextWeekOp | ShoppingListOp | CatalogueOp | StocktakeOp | ServingsOp;
+export type TrayOp = CreateRecipeOp | UpdateRecipeOp | PromoteOp | RemoveDraftOp | SetWeekOp | StartNextWeekOp | ShoppingListOp | CatalogueOp | StocktakeOp | ServingsOp | UseByOp;
 export type OpAction = TrayOp["action"];
 
 /** The operation each kind of card holds. */
@@ -68,6 +74,7 @@ export interface OpOfKind {
   list: ShoppingListOp;
   servings: ServingsOp;
   stocktake: StocktakeOp;
+  useby: UseByOp;
 }
 
 /** A staged photo: made in the background ("pending" until it is "ready" in the tray-photos bucket, or "failed"). */

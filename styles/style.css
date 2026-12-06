@@ -683,6 +683,43 @@ main:has(.tile-grid.is-searching) .week-label {
   margin-top: 0.4rem;
 }
 
+/* Use-by marks (docs/use-by.md): on this week's and next week's recipes, a narrow column on the left of every line once any line is from the
+   last delivery, so the marks line up. One icon, no words: the snowflake (frozen, muted ink), the clock (use soon, accent) or the solid
+   dot (past its date, accent ink: the loudest mark). The date is only in the label and tooltip. */
+.recipe-ingredients .use-by-list li {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  column-gap: 0.55rem;
+  align-items: start;
+}
+
+.ub-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ub-mark .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.use-by-list .ub-mark {
+  height: 1.5em;
+}
+
+.ub-mark.is-frozen {
+  color: var(--text-muted);
+}
+
+.ub-mark.is-soon {
+  color: var(--accent);
+}
+
+.ub-mark.is-expired {
+  color: var(--accent-ink);
+}
+
 /* Instructions: each step headed "Step n" in small caps */
 .recipe-steps ol {
   list-style: none;
@@ -1035,6 +1072,11 @@ footer.site-footer {
   background: var(--raised);
   color: var(--text);
   box-shadow: var(--shadow);
+}
+
+/* The editor's third tab, Use by */
+.tabs.has-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .unsaved-dot {
@@ -4114,4 +4156,142 @@ button.chat-attachment-state {
 .chat-belongs .text-button {
   align-self: center;
   min-height: 2.75rem;
+}
+
+/* The Use by tab (docs/use-by.md): one card of the last delivery's items, soonest use-by first, frozen last; no headings. Each row: the name and
+   its mark, a date button of a fixed size (the date centred, the phone's own date picker under it), the snowflake toggle. */
+.ub-delivered {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.ub-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.ub-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.9rem;
+}
+
+.ub-row + .ub-row {
+  border-top: 1px solid var(--line);
+}
+
+.ub-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+}
+
+.ub-name > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.ub-row.is-frozen .ub-name > span:first-child {
+  color: var(--text-muted);
+}
+
+.ub-date {
+  position: relative;
+  flex: none;
+  width: 120px;
+  height: 32px;
+}
+
+.ub-date-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ub-date-face .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.ub-frozen-word {
+  border-style: dashed;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+/* The real date input sits over the face, invisible: a tap opens the phone's own picker. */
+.ub-date-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ub-date-input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.ub-date:has(.ub-date-input:focus-visible) .ub-date-face {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ub-date .unsaved-dot {
+  position: absolute;
+  top: 50%;
+  right: -3px;
+  transform: translate(50%, -50%);
+  pointer-events: none;
+}
+
+.ub-row.is-changed .ub-date-face {
+  border-color: var(--accent);
+}
+
+.ub-freeze.icon-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.ub-freeze .icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.ub-freeze[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--track);
+  border-color: var(--text-muted);
 }

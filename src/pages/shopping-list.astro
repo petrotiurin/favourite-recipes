@@ -10,9 +10,9 @@ import Icon from "../components/Icon.astro";
 import Shopping from "../islands/Shopping.tsx";
 import AccountButton from "../islands/SignIn.tsx";
 import { DEFAULT_SERVINGS } from "../../shared/servings.ts";
-import { stocktakeAuth } from "../lib/env.ts";
-import { formatDate, planOf, shoppingProps } from "../lib/shopping.ts";
-import { getRecipes, getShoppingList } from "../lib/site-data.ts";
+import { stocktakeAuth, useByApi } from "../lib/env.ts";
+import { formatDate, planOf, shoppingProps, useByProps } from "../lib/shopping.ts";
+import { getCatalogue, getRecipes, getShoppingList, getUseBy } from "../lib/site-data.ts";
 
 const shopping = getShoppingList(await getRecipes());
 const list = shopping?.list ?? null;
@@ -26,6 +26,8 @@ for (const r of recipes) {
 const plan = list ? planOf(list) : {};
 const updated = list ? formatDate(list.updated) : "";
 const stocktakeApi = stocktakeAuth()?.api ?? null;
+// The Use by tab (docs/use-by.md): the last delivery's dates, for a signed-in editor.
+const useBy = useByProps(getUseBy(), getCatalogue());
 ---
 <Layout title="Shopping list — Our Favourite Recipes" bodyClass="shopping-page" pageContext={{ page: "shopping" }}>
   <main>
@@ -42,7 +44,7 @@ const stocktakeApi = stocktakeAuth()?.api ?? null;
             {recipes.map((r) => <a href={`recipes/${r.slug}.html`}><Photo image={r.image} slug={r.slug} kind="thumb" loading="lazy" /><span>{r.title}</span><small class="planned">for {plan[r.slug] || DEFAULT_SERVINGS}</small></a>)}
           </div>
         </details>
-        <Shopping client:load {...shoppingProps(list, recipes, stocktakeApi, plan, (r) => thumbUrls.get(r.slug) ?? r.image)} />
+        <Shopping client:load {...shoppingProps(list, recipes, stocktakeApi, plan, (r) => thumbUrls.get(r.slug) ?? r.image)} useBy={useBy} useByApi={useBy ? useByApi() : null} />
       </Fragment>
     ) : (
       <p class="shopping-empty">Nothing to buy right now. The list appears here once next week's recipes are planned and a shopping list has been made for them.</p>

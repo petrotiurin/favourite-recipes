@@ -465,3 +465,125 @@ describe("as the signed-in editor", () => {
     expect(q(".fill-row")).toBeNull();
   });
 });
+
+describe("the Use by tab (signed-in editor)", () => {
+  const UB_API = "https://api.test/use-by";
+  const useBy = {
+    delivered: "2026-12-05",
+    version: "u1",
+    rows: [
+      { id: "milk", name: "Milk", use_by: "2026-12-12" },
+      { id: "coriander", name: "Coriander", use_by: "2026-12-05" },
+      { id: "chicken", name: "Chicken breasts", use_by: "2026-12-09", frozen: true as const },
+      { id: "spinach", name: "Spinach", use_by: "2026-12-07" },
+    ],
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
+    signIn();
+  });
+  afterEach(() => vi.useRealTimers());
+  const mountUb = (over: Partial<ShoppingProps> = {}) => mount(props({ stocktakeApi: API, useBy, useByApi: UB_API, ...over }));
+  const open = () => click(q('[data-tab="useby"]'));
+  const names = () => text(".ub-name > span:first-child");
+  const dates = () => qa(".ub-date-face").map((e) => e.textContent);
+  const setDate = (id: string, value: string) =>
+    act(() => {
+      const input = q(`[data-date="${id}"]`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+  it("is a third tab with a fridge and the count to use soon or past their date, only with dates and an endpoint", () => {
+    mountUb();
+    const tab = q('[data-tab="useby"]')!;
+    expect(tab.getAttribute("aria-label")).toBe("Use by, 2 to use soon or past their date");
+    expect(tab.querySelector("span")!.textContent).toBe("2");
+    expect(q(".tabs")!.classList.contains("has-three")).toBe(true);
+    act(() => void render(null, root));
+    mountUb({ useByApi: null });
+    expect(q('[data-tab="useby"]')).toBeNull();
+    act(() => void render(null, root));
+    mountUb({ useBy: null });
+    expect(q('[data-tab="useby"]')).toBeNull();
+  });
+
+  it("lists the delivery soonest first and frozen last, no headings, each with its mark, a date button and a snowflake", () => {
+    mountUb();
+    open();
+    expect(q(".ub-delivered")!.textContent).toBe("Delivered yesterday");
+    expect(names()).toEqual(["Coriander", "Spinach", "Milk", "Chicken breasts"]);
+    expect(dates()).toEqual(["Yesterday", "Tomorrow", "Sat 12 Dec", "Frozen"]);
+    expect(qa(".ub-row").map((r) => r.querySelector(".ub-mark")?.getAttribute("aria-label") ?? null)).toEqual(["Past its use-by (Sat 5 Dec)", "Use soon: use-by tomorrow (Mon 7 Dec)", null, null]);
+    expect(qa(".ub-freeze").map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "true"]);
+    expect(q('[data-date="chicken"]')).toBeNull(); // a frozen row has no date to pick
+    expect(q(".ub-rows h2, .ub-rows h3")).toBeNull();
+  });
+
+  it("freezing, unfreezing and a new date are kept until Save; a changed item moves at once; undo drops them", () => {
+    mountUb();
+    open();
+    click(q('[data-freeze="coriander"]'));
+    expect(names()).toEqual(["Spinach", "Milk", "Coriander", "Chicken breasts"]);
+    expect(q('[data-tab="useby"]')!.getAttribute("aria-label")).toBe("Use by, 1 to use soon or past their date, unsaved changes");
+    setDate("milk", "2026-12-06");
+    expect(names()).toEqual(["Milk", "Spinach", "Coriander", "Chicken breasts"]);
+    expect(dates()[0]).toBe("Today");
+    expect(qa(".ub-row.is-changed .unsaved-dot").length).toBe(2);
+    expect(q('[data-act="save-use-by"]')!.getAttribute("aria-label")).toBe("Save 2 changes");
+    expect(JSON.parse(localStorage.getItem("use-by-draft:u1")!)).toEqual({ coriander: { use_by: "2026-12-05", frozen: true }, milk: { use_by: "2026-12-06" } });
+    // kept across a reload
+    act(() => void render(null, root));
+    mountUb();
+    open();
+    expect(q(".save-count")!.textContent).toBe("2");
+    click(q('[data-act="discard-use-by"]'));
+    expect(names()).toEqual(["Coriander", "Spinach", "Milk", "Chicken breasts"]);
+    expect(localStorage.getItem("use-by-draft:u1")).toBeNull();
+    expect(q(".saved-state")!.textContent).toBe("Everything saved");
+  });
+
+  it("Save sends the changes in one request with the dates the page knew; then they count as saved", async () => {
+    mountUb();
+    open();
+    click(q('[data-freeze="chicken"]')); // out of the freezer
+    click(q('[data-freeze="spinach"]'));
+    fetchMock.mockResolvedValueOnce(json({ ok: true, changed: 2 }));
+    await act(async () => {
+      click(q('[data-act="save-use-by"]'));
+      await flush();
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(UB_API);
+    expect(init.headers).toEqual({ Authorization: "Bearer tok", "Content-Type": "application/json" });
+    expect(JSON.parse(init.body)).toEqual({
+      items: [
+        { item: "chicken", use_by: "2026-12-09", frozen: false, base: "2026-12-09" },
+        { item: "spinach", use_by: "2026-12-07", frozen: true, base: "2026-12-07" },
+      ],
+    });
+    expect(q(".saved-state")!.textContent).toBe("Saved just now");
+    expect(JSON.parse(localStorage.getItem("use-by-saved:u1")!)).toEqual({ chicken: { use_by: "2026-12-09" }, spinach: { use_by: "2026-12-07", frozen: true } });
+    // the next visit, before the site redeployed, shows what was saved
+    act(() => void render(null, root));
+    mountUb();
+    open();
+    expect(names()).toEqual(["Coriander", "Chicken breasts", "Milk", "Spinach"]);
+    expect(q('[data-act="save-use-by"]')).toBeNull();
+  });
+
+  it("says the server's reason when it refuses (409: the agent changed a date), and keeps the edits", async () => {
+    mountUb();
+    open();
+    setDate("milk", "2026-12-20");
+    fetchMock.mockResolvedValueOnce(json({ error: "Milk changed since this page was loaded. Reload the page and make the change again." }, 409));
+    await act(async () => {
+      click(q('[data-act="save-use-by"]'));
+      await flush();
+    });
+    expect(q(".shopping-status.is-error")!.textContent).toMatch(/^Milk changed since this page was loaded/);
+    expect(q(".save-count")!.textContent).toBe("1");
+    expect(localStorage.getItem("use-by-saved:u1")).toBeNull();
+  });
+});

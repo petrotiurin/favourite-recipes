@@ -443,6 +443,8 @@ const STATUS: Record<string, string> = {
   stage_shopping_list_edits: "Updating the shopping list…",
   stage_set_shopping_servings: "Adding that to the tray…",
   stage_stocktake: "Adding what's at home to the tray…",
+  stage_use_by: "Adding the use-by change to the tray…",
+  get_use_by: "Checking the use-by dates…",
   get_tray: "Reading next week's recipes…",
   resolve_clash: "Sorting that out…",
   drop_tray_item: "Taking that out of the tray…",

@@ -1,21 +1,49 @@
 ---
 // A recipe's ingredients, rendered from the data (docs/structured-ingredients.md): in sections when the lines have `section`, each number a
 // `.qty` with `data-qty` (and the unit word a `.qty-unit`) that the servings selector rescales when `scalable`.
+// `useBy` (docs/use-by.md): each line's entry in use-by.json, or null, in the same order (recipeUseBy). When any line has one, every line
+// gets a narrow left column so the marks line up: a frozen line's snowflake is drawn here; a dated one carries `data-use-by` and the
+// browser draws its clock or past-its-date mark against today (src/lib/use-by-marks.ts). No words or dates on the lines.
 import { ingredientGroups, ingredientHtml, type Ingredient } from "../../shared/ingredient-line.ts";
+import { useByLabel, type UseByEntry } from "../../shared/use-by-state.ts";
+import Icon from "./Icon.astro";
 
 interface Props {
   ingredients: readonly Ingredient[];
   scalable: boolean;
+  useBy?: readonly (UseByEntry | null)[];
 }
-const { ingredients, scalable } = Astro.props;
+const { ingredients, scalable, useBy = [] } = Astro.props;
 const groups = ingredientGroups(ingredients);
+const entryOf = new Map(ingredients.map((ing, i) => [ing, useBy[i] ?? null]));
+const marked = useBy.some(Boolean);
+// The frozen label doesn't depend on the day; any `today` will do.
+const frozenLabel = (e: UseByEntry) => useByLabel(e, e.use_by)!;
 ---
 {ingredients.length === 0 && <p>Ingredients not yet recorded.</p>}
 {groups.map((g) => (
   <Fragment>
     {g.section && <h3 class="ingredient-section">{g.section}</h3>}
-    <ul>
-      {g.items.map((i) => <li set:html={ingredientHtml(i, { scalable })} />)}
+    <ul class={marked ? "use-by-list" : undefined}>
+      {g.items.map((i) => {
+        const e = entryOf.get(i);
+        if (!marked) return <li set:html={ingredientHtml(i, { scalable })} />;
+        return (
+          <li data-use-by={e?.use_by} data-frozen={e?.frozen ? "" : undefined}>
+            {e?.frozen ? (
+              <span class="ub-mark is-frozen" role="img" aria-label={frozenLabel(e)} title={frozenLabel(e)}><Icon name="snowflake" /></span>
+            ) : (
+              <span class="ub-mark" />
+            )}
+            <span class="ub-text" set:html={ingredientHtml(i, { scalable })} />
+          </li>
+        );
+      })}
     </ul>
   </Fragment>
 ))}
+<script>
+  // Bundled once per page; does nothing on a recipe with no dated lines.
+  import { startUseByMarks } from "../lib/use-by-marks.ts";
+  startUseByMarks();
+</script>

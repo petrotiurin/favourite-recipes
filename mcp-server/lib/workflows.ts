@@ -17,7 +17,7 @@ const read = (name: string, seen: string[] = []): string => {
 };
 
 /** The workflows, in the order they are offered. */
-export const WORKFLOW_NAMES = ["plan-recipes", "start-next-week", "ocado-shop", "sainsburys-shop"] as const;
+export const WORKFLOW_NAMES = ["plan-recipes", "start-next-week", "ocado-shop", "sainsburys-shop", "use-by"] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 
 export interface Workflow {
@@ -61,6 +61,14 @@ export const WORKFLOWS: Record<WorkflowName, Workflow> = {
       "the family's product rules (free range chicken, lactose-free yoghurt…), never checks out.",
     request: "Anything on top of the shopping list (\"also 2 more avocados\", \"skip the pecans\"), or a pasted list instead of it.",
     text: read("sainsburys-shop"),
+  },
+  "use-by": {
+    title: "Record use-by dates",
+    description:
+      "After a delivery arrives: read each product's use-by off the delivered Ocado order, match it to the shopping list's catalogue items and save them " +
+      "all in ONE set_use_by (replace: true). Also for later changes: freezing, unfreezing or a new pack's date.",
+    request: "The delivery day, or what changed (\"I froze the chicken\", \"new coriander, use by Friday\").",
+    text: read("use-by"),
   },
 };
 

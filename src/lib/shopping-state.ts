@@ -6,6 +6,7 @@ import { formatAmount, formatNumber, withUnit } from "../../shared/quantity.ts";
 import { DEFAULT_SERVINGS } from "../../shared/servings.ts";
 import { neededAmount, parseQuantity, type Plan } from "../../shared/shopping-quantity.ts";
 import type { ShoppingItem } from "../../shared/shopping-list.ts";
+import type { UseByProps } from "./use-by-tab.ts";
 
 export const MAX_SERVINGS = 12;
 /** A row shows at most this many recipe photos, then "+n". */
@@ -28,6 +29,10 @@ export interface ShoppingProps {
   recipes: Record<string, RecipeRef>;
   /** The /stocktake endpoint, when this build lets an editor save a stocktake. */
   stocktakeApi: string | null;
+  /** The last delivery's use-by dates for the Use by tab (docs/use-by.md), or null when there are none. */
+  useBy?: UseByProps | null;
+  /** The /use-by endpoint, when this build lets an editor change them. */
+  useByApi?: string | null;
 }
 
 /** Ids of the items at home: true (enough) or how much, in the item's own unit. */

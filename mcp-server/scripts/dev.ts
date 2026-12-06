@@ -5,7 +5,7 @@
 //   npm run dev -- --no-build               (reuse the existing ../dist)
 //
 //   http://localhost:4000/favourite-recipes/   the built site (../dist, under the site's base path), built with CHAT_API_URL=http://localhost:8787/chat
-//   http://localhost:8787   the backend: /chat (+ /chat/me, /chat/conversations, /chat/feedback), /stocktake, /upload, /mcp (the api/*.ts
+//   http://localhost:8787   the backend: /chat (+ /chat/me, /chat/conversations, /chat/feedback), /stocktake, /use-by, /upload, /mcp (the api/*.ts
 //                           handlers, as Vercel would run them)
 //   http://localhost:54321  the fake Supabase (Auth + the chat tables), so the real sign-in sheet works in the browser
 //
@@ -138,6 +138,7 @@ globalThis.fetch = async (input: any, init: any) => {
 const handlers: Record<string, any> = {
   "/chat": await import("../api/chat.ts"),
   "/stocktake": await import("../api/stocktake.ts"),
+  "/use-by": await import("../api/use-by.ts"),
   "/upload": await import("../api/upload.ts"),
   "/mcp": await import("../api/mcp.ts"),
 };
@@ -212,5 +213,5 @@ const site = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream", "cache-control": "no-store" }).end(readFileSync(file));
 });
 
-api.listen(API_PORT, () => console.log(`Backend  http://localhost:${API_PORT}  (/chat, /chat/*, /stocktake, /upload, /mcp)`));
+api.listen(API_PORT, () => console.log(`Backend  http://localhost:${API_PORT}  (/chat, /chat/*, /stocktake, /use-by, /upload, /mcp)`));
 site.listen(SITE_PORT, () => console.log(`Site     http://localhost:${SITE_PORT}${SITE_BASE}/   (open this; the chat bubble is bottom right)`));

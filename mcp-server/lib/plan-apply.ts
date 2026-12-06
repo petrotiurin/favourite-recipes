@@ -148,7 +148,7 @@ export type ChatLineItem = { photo?: unknown } & (
   | { kind: "new"; op: { title: string; draft?: boolean; week?: string } }
   | { kind: "next"; op: { slugs?: string[]; add: boolean } }
   | { kind: "edit"; op: UpdateRecipeInput }
-  | { kind: "catalogue" | "list" | "servings" | "stocktake"; op?: unknown }
+  | { kind: "catalogue" | "list" | "servings" | "stocktake" | "useby"; op?: unknown }
 );
 
 /** What chatLine reads from an item's outcome (the dry run's or the save's). */
@@ -195,6 +195,8 @@ export function chatLine(item: ChatLineItem, r: ChatLineResult, title: (slug: st
       return "Planned servings updated";
     case "stocktake":
       return `What's at home updated (${r.changed?.length ?? 0} item${r.changed?.length === 1 ? "" : "s"})`;
+    case "useby":
+      return `Use-by dates updated (${r.changed?.length ?? 0} item${r.changed?.length === 1 ? "" : "s"})`;
     default:
       return null;
   }
