@@ -20,7 +20,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
 - `src/pages/`: one file per URL (`index.astro`, `next-week.astro`, `shopping-list.astro`, `recipes/[slug].astro`; the recipe's Markdown
   body is rendered by Astro's Markdown from the `recipes` collection, `src/content.config.ts`).
 - `src/components/`: `Layout.astro` (the shell, the `#page-context` JSON, the bundled stylesheet and the reload-once guard), `SiteBar`, `Tile`,
-  `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`), `Icon`. Their tests
+  `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`; with `useBy`, given only for recipes in this week or next week, each line gets a `.ub-mark`: the snowflake drawn at build time, the clock or the past-its-date dot by `src/lib/use-by-marks.ts` in the browser, which knows today), `Icon`. Their tests
   (`components.test.ts`) use Astro's Container API and run in the node environment.
 - `src/lib/`: site-only helpers (`status.ts` for the week and draft rules, `week.ts` for the home page's order, `shopping.ts` for the
   shopping page's numbers and data, `recipe-text.ts` for the "Cook with Claude" text, `env.ts` for the build's public variables,
@@ -39,7 +39,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
     `src/lib/recipe-text.ts`, passed as props; `cook-prompt.ts`); a link the user taps, not a network call. It follows the picker through the
     store `src/lib/servings.ts` (`@preact/signals`).
   - `Shopping.tsx` (`client:load`, shopping page): the whole list, drawn once at build time and taken over in the browser (no separate static markup or script); data comes in as props (`shoppingProps` in `src/lib/shopping.ts`, no `#shopping-data`). Servings card, ticks, recipe photos,
-    the editor's "At home" tab and the stocktake `fetch` to `/stocktake` (`.claude/rules/shopping-list.md`). What this browser kept (`localStorage` keys
+    the editor's "At home" tab and the stocktake `fetch` to `/stocktake`, and the Use by tab (`UseByTab.tsx`, its logic `src/lib/use-by-tab.ts`, the `fetch` to `/use-by`) (`.claude/rules/shopping-list.md`). What this browser kept (`localStorage` keys
     unchanged, `shopping-state.ts`) and who is signed in are read in a layout effect after the first render (`useHydrated` in `src/lib/hydrated.ts`), so
     hydration starts from what the build wrote. Its quantity maths is `shared/shopping-quantity.ts` and `formatAmount` in `shared/quantity.ts`, which
     the build-time page uses too (one render); they have no zod, which a browser module must not import.

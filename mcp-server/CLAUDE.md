@@ -5,7 +5,7 @@ Settings, routes and deploys are in `README.md`; the chat's design is in `../doc
 `../.claude/rules/chat.md`; the shopping list's format in `../.claude/rules/shopping-list.md`.
 
 - It serves the MCP tools for agents (`/mcp`: add/edit recipes by committing `recipes/*.md` and `images/recipes/*` to `main`),
-  `/stocktake` and `/chat` for the site. It never ships anything into `dist/`.
+  `/stocktake`, `/use-by` and `/chat` for the site. It never ships anything into `dist/`.
 - Every write is a commit to `main` and every commit is a site deploy, so writes are batched (`batch_changes`, one Save per tray).
 - It holds the validation rules. A recipe's fields and ingredient rules are the zod schemas in `../shared/recipe.ts` (the site's build
   validates every recipe with the same ones): the tools take their ingredient fields from there and `lib/catalogue.ts` reports its problems
@@ -18,9 +18,10 @@ Settings, routes and deploys are in `README.md`; the chat's design is in `../doc
   and assert the role themselves. A new tool goes in the registry with its access level, and the registry test
   (`test/tools.test.ts`) covers it automatically. `toolDefinitions(role)` turns the zod schemas into OpenAI-style function tools.
 - `lib/cache.ts`: a short in-memory cache (60s, cleared on commit) behind `search_recipes` and the chat catalogue.
+- `lib/use-by.ts`: `use-by.json` (`../docs/use-by.md`): the merge rules (`mergeUseBy`, pure), `set_use_by`, the shopping page's `/use-by` save (stale `base` is a 409) and `get_use_by`'s report.
 - `lib/catalogue.ts`: the ingredient catalogue (`../data/ingredients.json`): name resolution, conversions, the write-time ingredient
   checks, `applyCatalogueChange`.
-- `workflows/`: the agent workflows the server serves (`plan-recipes.md`, `start-next-week.md`, `ocado-shop.md`, `sainsburys-shop.md`) as MCP prompts and
+- `workflows/`: the agent workflows the server serves (`plan-recipes.md`, `start-next-week.md`, `ocado-shop.md`, `sainsburys-shop.md`, `use-by.md`) as MCP prompts and
   through `get_workflow_guide`; `shared/` holds the rules several guides include (every shop flow; `week-switch.md` in plan-recipes and start-next-week) (change a shared rule there, shop-specific
   products in the shop's own guide). A server deploy updates them for every client.
 - **TypeScript, run as written.** `api/`, `lib/`, `scripts/` and `test/` are `.ts` (strict, `erasableSyntaxOnly`: no enums, namespaces or

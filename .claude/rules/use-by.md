@@ -1,0 +1,18 @@
+# Use-by dates and frozen items
+
+The design and its reasons are `docs/use-by.md`; read it before changing any of this.
+
+- **The file.** `use-by.json` at the repo root: `{ "delivered": "YYYY-MM-DD", "items": { "<catalogue id>": { "use_by": "YYYY-MM-DD", "frozen": true? } } }`,
+  keys sorted. Only the MCP server writes it (`mcp-server/lib/use-by.ts`, `ALLOWED_PATHS`); never hand-edit it. The schema is `shared/use-by.ts` (zod);
+  the browser imports only `shared/use-by-state.ts` (no zod): the state of a date (frozen, then expired before today, then soon today or tomorrow) and its words.
+- **Writers.** `set_use_by` (agents, `batch_changes`): after a delivery `replace: true` with `delivered` and a date for every item (the file is replaced);
+  later, single items. A new `use_by` clears `frozen` unless `frozen: true` comes with it; `frozen: false` keeps the stored date and warns if it has
+  passed. Staple and skip catalogue items are refused. `stage_use_by` is the chat's version (a "Use by" tray card, Save now eligible). The shopping
+  page's Use by tab saves through `POST /use-by` with each item's `base`; a stored date that moved is a 409 and nothing is saved.
+- **Today** is the browser's own date on the site (`localToday()`; the marks are redrawn on `visibilitychange` and `pageshow`) and Europe/London on
+  the server (`homeToday()`). The build never decides "soon" or "expired": it writes `data-use-by` / `data-frozen` and the snowflake only.
+- **Where it shows.** Recipe pages in this week or next week (`IngredientList.astro` with `useBy`, `src/lib/use-by-marks.ts`); the shopping page's
+  Use by tab for a signed-in editor (`src/islands/UseByTab.tsx`, `src/lib/use-by-tab.ts`, edits kept per build in `localStorage` under
+  `use-by-saved:<v>` / `use-by-draft:<v>`). Not on tiles, book recipes or the chat's "what can I make".
+- **A bad file** only warns: the build carries on without marks (`getUseBy()` in `src/lib/site-data.ts`).
+- Try it with `cd mcp-server && npm run dev` after putting a `use-by.json` in the repo (the fakes seed one for the backend).

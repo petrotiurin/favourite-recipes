@@ -4,10 +4,14 @@ import path from "node:path";
 import { getCollection, type CollectionEntry } from "astro:content";
 import type { RecipeFrontmatter } from "../../shared/recipe.ts";
 import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
+import { loadUseBy, type UseByFile } from "../../shared/use-by.ts";
+import type { Catalogue } from "../../shared/catalogue.ts";
 import { byStatusThenTitle } from "./status.ts";
 
 const ROOT = process.cwd();
 const SHOPPING_LIST_FILE = path.join(ROOT, "shopping-list.json");
+const USE_BY_FILE = path.join(ROOT, "use-by.json");
+const CATALOGUE_FILE = path.join(ROOT, "data", "ingredients.json");
 
 /** A recipe as the pages read it: its frontmatter (validated by the recipes collection, src/content.config.ts) plus `body` (the Markdown), `file` and the collection `entry` (what Astro renders the Markdown from). */
 export type Recipe = RecipeFrontmatter & { body: string; file: string; entry: CollectionEntry<"recipes"> };
@@ -46,4 +50,20 @@ export function getShoppingList(allRecipes: Recipe[]): { list: ShoppingList; rec
   if (!list) return null;
   const covered = new Set(Array.isArray(list.recipes) ? list.recipes : []);
   return { list, recipes: allRecipes.filter((r) => covered.has(r.slug)) };
+}
+
+let useBy: UseByFile | null | undefined;
+
+/**
+ * The use-by dates of the last delivery (use-by.json, docs/use-by.md), written by the agent and the shopping page's Use by tab through the
+ * backend. A missing file means no dates; an invalid one is warned about and ignored, like the shopping list, so a bad file never blocks a deploy.
+ */
+export function getUseBy(): UseByFile | null {
+  if (useBy === undefined) useBy = fs.existsSync(USE_BY_FILE) ? loadUseBy(fs.readFileSync(USE_BY_FILE, "utf8"), (message) => console.warn(message)) : null;
+  return useBy;
+}
+
+/** The ingredient catalogue (data/ingredients.json; the recipes collection already checked it against its schema), for item names. */
+export function getCatalogue(): Catalogue {
+  return fs.existsSync(CATALOGUE_FILE) ? (JSON.parse(fs.readFileSync(CATALOGUE_FILE, "utf8")) as Catalogue) : {};
 }

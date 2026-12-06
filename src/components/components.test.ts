@@ -54,6 +54,29 @@ describe("IngredientList", () => {
   it("says when nothing is recorded", async () => {
     expect(await render(IngredientList, { props: { ingredients: [], scalable: true } })).toContain("<p>Ingredients not yet recorded.</p>");
   });
+
+  it("with use-by dates: a left column on every line, the snowflake drawn for frozen lines, the dates left for the browser", async () => {
+    const useBy = [{ use_by: "2026-12-07" }, null, null, { use_by: "2026-12-09", frozen: true as const }];
+    const doc = dom(await render(IngredientList, { props: { ingredients, scalable: true, useBy } }));
+    const lis = [...doc.querySelectorAll("li")];
+    expect([...doc.querySelectorAll("ul")].every((ul) => ul.classList.contains("use-by-list"))).toBe(true);
+    expect(lis.map((li) => li.querySelector(".ub-mark") !== null)).toEqual([true, true, true, true]);
+    expect(lis.map((li) => li.getAttribute("data-use-by"))).toEqual(["2026-12-07", null, null, "2026-12-09"]);
+    expect(lis.map((li) => li.hasAttribute("data-frozen"))).toEqual([false, false, false, true]);
+    // no words and no dates on the line: the frozen one is an icon with a label
+    expect(lis[0].querySelector(".ub-mark")!.innerHTML).toBe("");
+    const frozen = lis[3].querySelector(".ub-mark")!;
+    expect(frozen.getAttribute("aria-label")).toBe("Frozen (use-by was Wed 9 Dec)");
+    expect(frozen.querySelector("svg")).not.toBeNull();
+    expect(lis[3].querySelector(".ub-text")!.textContent).toBe("2 tbsp soy sauce");
+    expect(doc.querySelectorAll(".qty").length).toBe(4); // the servings picker still finds every amount
+  });
+
+  it("without any dated line it is the plain list", async () => {
+    const html = await render(IngredientList, { props: { ingredients, scalable: true, useBy: [null, null, null, null] } });
+    expect(html).not.toContain("use-by-list");
+    expect(html).not.toContain("ub-mark");
+  });
 });
 
 describe("Layout", () => {

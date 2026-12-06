@@ -1,6 +1,6 @@
 // Fakes for the outside world, shared by the local dev harness (scripts/dev.ts) and the tests, so nothing here ever
 // touches the real GitHub, OpenRouter or Supabase:
-//   createFakeGitHub    the repo's recipes/, images/ and shopping-list.json read from disk; commits stay in memory
+//   createFakeGitHub    the repo's recipes/, images/, shopping-list.json and use-by.json read from disk; commits stay in memory
 //   createMockOpenRouter a scripted, deterministic chat model that streams OpenAI-format SSE and exercises tool calls
 //   createFakeSupabase  Auth (token check, password and email-code sign-in, refresh, logout) and PostgREST for the chat's tables
 //                       (conversations, messages) and RPCs (rate_limit_hit, purge_old_chats), all in memory
@@ -21,7 +21,7 @@ export function createFakeGitHub({ repo = "petrotiurin/favourite-recipes", clean
     if (!existsSync(base)) continue;
     for (const f of readdirSync(base)) files.set(`${dir}/${f}`, readFileSync(new URL(f, base)));
   }
-  for (const f of ["shopping-list.json", "astro.config.ts"]) if (existsSync(new URL(f, root))) files.set(f, readFileSync(new URL(f, root)));
+  for (const f of ["shopping-list.json", "use-by.json", "astro.config.ts"]) if (existsSync(new URL(f, root))) files.set(f, readFileSync(new URL(f, root)));
   // The fake photo reader (fakeRead below) makes a dish's main ingredient from its title's last word: give those words a catalogue item, so
   // its recipes pass the write-time checks. Only in the fake repo.
   if (files.has("data/ingredients.json")) {
@@ -151,6 +151,18 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
       return tray("stage_stocktake", { items }, "I'll note that in the tray.");
     }
     if (lastCall.name === "stage_stocktake") return done("It's in the tray as an At home card. Tap Save now on it when you're ready; it doesn't touch next week.", "What's left to buy?");
+  }
+  // "I froze the brie" / "I took the brie out of the freezer": read the use-by dates, stage the change (docs/use-by.md)
+  const froze = user.match(/\b(?:i |we )?(froze|unfroze|took) (?:the )?([a-z -]+?)(?: out of the freezer)?[.!]?$/);
+  if (froze) {
+    if (!lastCall) return tray("get_use_by", {}, "Let me check the use-by dates.");
+    if (lastCall.name === "get_use_by") {
+      const word = froze[2].trim().replace(/s$/, "");
+      const line = String(lastResult.content).split("\n").find((l) => l.split(" | ").length === 5 && l.split(" | ")[1].toLowerCase().includes(word));
+      if (!line) return done(`${froze[2]} isn't in the last delivery, so there's no date to change.`, "What needs using up?");
+      return tray("stage_use_by", { items: [{ item: line.split(" | ")[0], frozen: froze[1] === "froze" }] }, "I'll note that in the tray.");
+    }
+    if (lastCall.name === "stage_use_by") return done("It's in the tray as a Use by card. Tap Save now on it when you're ready; it doesn't touch next week.", "What needs using up?");
   }
   // photos the user attached: the mock never sees them either. It sends them to the photo reader and ends its turn.
   const full = contentText(msgs[lastUserIdx]);

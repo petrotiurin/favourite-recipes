@@ -13,6 +13,7 @@ export const TRAY_KINDS = {
   list: { label: "List", cls: "" },
   servings: { label: "Servings", cls: "" },
   stocktake: { label: "At home", cls: "" },
+  useby: { label: "Use by", cls: "" },
 } as const;
 export type TrayKind = keyof typeof TRAY_KINDS;
 

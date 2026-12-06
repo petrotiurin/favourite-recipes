@@ -105,6 +105,17 @@ Others: **arrow out of a box** (opens in another app or site), **arrow** (goes t
 to buy), **check** (ticked, saved), **− / +** (fewer / more), **undo arrow** (drop unsaved changes), **person** (sign in),
 **×** (close or drop), **thumbs** (feedback).
 
+**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week and on the Use by tab, each with
+its label as `title` and `aria-label`; no new hues, only these tokens:
+
+| Icon | Meaning |
+| --- | --- |
+| Snowflake (`--text-muted`) | Frozen: the date no longer counts; on the Use by tab, the freeze toggle (`--accent` when pressed) |
+| Clock (`--accent`) | Use soon: its use-by is today or tomorrow |
+| Filled dot (`--accent-ink`) | Past its use-by |
+
+Also **fridge** (the Use by tab) and **calendar** (a date you can change).
+
 ## Components
 
 The shared pieces, in `styles/style.css`. Reuse one before inventing a new one; a new pattern that several screens will share

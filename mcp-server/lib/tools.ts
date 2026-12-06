@@ -13,6 +13,7 @@ import { ingredientObject } from "../../shared/recipe.ts";
 import { SECTIONS, SHOP_UNITS } from "./catalogue.ts";
 import { ingredientsOf } from "./recipe-format.ts";
 import { recipesFromHome } from "./at-home.ts";
+import { setUseBy, useByReport, changeLines } from "./use-by.ts";
 import { runOperation, weekLines, switchLines, checkSwitchOrder } from "./operations.ts";
 import type { OperationOutcome } from "./operations.ts";
 import { errorMessage } from "./errors.ts";
@@ -239,6 +240,23 @@ const switchShape = {
   allow_empty: z.boolean().optional().describe("Only when the user wants to start an EMPTY next week (this week ends up empty too). Refused without it."),
 };
 
+// docs/use-by.md: an item's use-by date and whether it is in the freezer.
+const useByItemsSchema = z
+  .array(
+    z.object({
+      item: z.string().min(1).describe("The catalogue item id (as on the shopping list / in get_recipe's ingredients), or its name"),
+      use_by: z.string().optional().describe("The use-by date printed on the pack, YYYY-MM-DD, exactly as Ocado gives it: never estimate one"),
+      frozen: z.boolean().optional().describe("true: it went into the freezer (its date stops counting); false: it came out"),
+    })
+  )
+  .min(1)
+  .max(80);
+const useByShape = {
+  items: useByItemsSchema,
+  delivered: z.string().optional().describe("With replace: the day the delivery arrived, YYYY-MM-DD"),
+  replace: z.boolean().optional().describe("true: a NEW delivery: these items replace every saved date. Leave out to change single items (freeze, unfreeze, a new date)"),
+};
+
 const operationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create_recipe"), ...createShape }).describe("Same fields as the create_recipe tool"),
   z.object({ action: z.literal("update_recipe"), ...updateShape }).describe("Same fields as the update_recipe tool"),
@@ -259,6 +277,7 @@ const operationSchema = z.discriminatedUnion("action", [
   z
     .object({ action: z.literal("set_shopping_servings"), servings: servingsSchema })
     .describe("Same as the set_shopping_servings tool."),
+  z.object({ action: z.literal("set_use_by"), ...useByShape }).describe("Same as the set_use_by tool."),
 ]);
 
 /**
@@ -414,6 +433,8 @@ export async function stagedLabel(item: TrayItem | null | undefined): Promise<st
       return "planned servings";
     case "stocktake":
       return "what's at home";
+    case "useby":
+      return "use-by dates";
     default:
       return "";
   }
@@ -740,6 +761,22 @@ const STAGE_TOOLS: ToolDef[] = [
       // refuse bad input up front (unknown names, amounts the list can't take) with the page's own rules, rather than staging a card with a problem
       applyStocktake(list, mergeStocktake(list, items).items);
       return staged({ op: { action: "update_stocktake", items, list_sig: listSignature(list) }, reason }, ctx);
+    }),
+  }),
+  defineTool({
+    name: "stage_use_by",
+    title: "Stage use-by changes",
+    description:
+      "Stage a change to the use-by dates of the last delivery: freeze or unfreeze an item (\"I froze the chicken\"), or give it a new use-by date (a new pack from the local shop). " +
+      "Goes into the tray as one \"Use by\" card a person saves (it doesn't touch next week, so Save now works). Items by catalogue id or name. " +
+      "Only real dates the user gives (YYYY-MM-DD); never guess one. A new date unfreezes it unless frozen: true comes with it. Several calls merge into the same card.",
+    inputSchema: { items: useByItemsSchema, reason: reasonSchema },
+    access: "stage",
+    handler: safe(async ({ items, reason }, ctx) => {
+      needChat(ctx);
+      // refuse bad input up front (unknown items, staples, bad dates) with the same rules Save uses, rather than staging a card with a problem
+      await setUseBy({ items }, new ChangeSet(await warmReads()), ctx.caller);
+      return staged({ op: { action: "set_use_by", items }, reason }, ctx);
     }),
   }),
   defineTool({
@@ -1283,6 +1320,36 @@ export const TOOLS: ToolDef[] = [
         : ["Nothing changed: those recipes are already planned like that."];
       if (changed.length) lines.push("", `Changed: ${changed.map(([slug, n]) => `${slug} -> ${n}`).join(", ")}`);
       return ok([...lines, "", "Planned servings:", ...servingsLines(list)].join("\n"));
+    }),
+  }),
+  defineTool({
+    name: "get_use_by",
+    title: "Get use-by dates",
+    description:
+      "The use-by dates of the last delivery (use-by.json): every item with its date, whether it is frozen, needs using soon (today or tomorrow) or is past its date, " +
+      "and the recipes in this week and next week that use it. Use it before changing dates, and for \"what needs using up?\".",
+    inputSchema: {},
+    access: "read",
+    handler: safe(async () => ok((await useByReport()).join("\n"))),
+  }),
+  defineTool({
+    name: "set_use_by",
+    title: "Set use-by dates",
+    description:
+      "Save use-by dates (docs: get_workflow_guide({ name: \"use-by\" })). After a delivery: ONE call with replace: true, delivered (the day it came) and every perishable item " +
+      "with its use_by read from the Ocado order: it replaces the previous delivery's dates. Later, without replace, change single items: frozen: true / false (went into or out of the freezer), " +
+      "or a new use_by (a new pack; it is then not frozen unless frozen: true comes with it). Items by catalogue id (as on the shopping list) or name; pantry staples and never-bought items are refused. " +
+      "Dates are YYYY-MM-DD exactly as printed: never estimate one. Recipes in this week and next week then show which ingredients are frozen, need using soon or are past their date. Commits use-by.json to main.",
+    inputSchema: useByShape,
+    access: "write",
+    handler: safe(async ({ items, delivered, replace }, { caller }) => {
+      const r = await setUseBy({ items, delivered, replace }, undefined, caller);
+      const lines = r.commit
+        ? [`Saved and committed to main: ${r.commit.url}`, `Recipes show it in about a minute at ${config.siteUrl}/`]
+        : ["Nothing changed: the dates were already saved like that."];
+      if (r.changed.length) lines.push("", replace ? `The ${r.file.delivered} delivery (${Object.keys(r.file.items).length} items):` : "Changed:", ...changeLines(r.changed).map((l) => `- ${l}`));
+      if (r.warnings.length) lines.push("", "Warnings (saved anyway; tell the user):", ...r.warnings.map((w) => `- ${w}`));
+      return ok(lines.join("\n"));
     }),
   }),
   defineTool({

@@ -24,3 +24,17 @@ export function stocktakeAuth(env: NodeJS.ProcessEnv = process.env): { supabaseU
   if (!auth || !env.STOCKTAKE_API_URL) return null;
   return { ...auth, api: env.STOCKTAKE_API_URL };
 }
+
+/**
+ * The shopping page's Use by tab saves to the backend's /use-by (docs/use-by.md), next to /stocktake: its URL is derived from STOCKTAKE_API_URL,
+ * so no new Actions variable. null on builds without the stocktake: the tab is for signed-in editors only, so there is none then.
+ */
+export function useByApi(env: NodeJS.ProcessEnv = process.env): string | null {
+  const stocktake = stocktakeAuth(env)?.api;
+  if (!stocktake) return null;
+  try {
+    return new URL("use-by", stocktake).href;
+  } catch {
+    return null;
+  }
+}

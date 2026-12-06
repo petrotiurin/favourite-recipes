@@ -18,26 +18,35 @@ import {
   type Aisle, type Have, type Local, type RecipeRef, type Row, type ShoppingProps,
 } from "../lib/shopping-state.ts";
 import Icon from "./Icon.tsx";
+import UseByView from "./UseByTab.tsx";
+import { localToday } from "../../shared/use-by-state.ts";
+import { afterSave, changedIds, loadUseByLocal, savePayload, saveUseByLocal, urgentCount, withEdit, type UseByLocal } from "../lib/use-by-tab.ts";
 
 interface Notice {
   text: string;
   error?: boolean;
 }
+type Tab = State["tab"];
 interface State extends Local {
   perRecipeOpen: boolean;
   savedNow: boolean;
-  tab: "list" | "home"; // home is for the editor
+  tab: "list" | "home" | "useby"; // home and useby are for the editor
   homeOpen: boolean; // the "Already at home" fold
   openFor: string[]; // ids of the rows whose recipe names are shown
   message: Notice | null;
   busy: boolean;
+  /** The Use by tab: what this browser saved or hasn't saved yet, and today's date (known only in the browser). */
+  ub: UseByLocal;
+  today: string | null;
+  ubSavedNow: boolean;
 }
 
 const tf = (b: boolean): "true" | "false" => (b ? "true" : "false");
 const SHOP_COPY = { title: "Update what's at home", lede: "Sign in once and you can mark what you already have." };
 
 export default function Shopping(props: ShoppingProps) {
-  const { plan, version, recipes, stocktakeApi } = props;
+  const { plan, version, recipes, stocktakeApi, useBy = null, useByApi = null } = props;
+  const ubRows = useBy?.rows ?? [];
   const aisles = useRef<Aisle[]>(null as unknown as Aisle[]);
   if (!aisles.current) aisles.current = buildAisles(props.sections);
   const rows = aisles.current.flatMap((a) => a.rows);
@@ -48,6 +57,7 @@ export default function Shopping(props: ShoppingProps) {
   const [state, setState] = useState<State>(() => ({
     ...initialLocal(props, aisles.current),
     perRecipeOpen: false, savedNow: false, tab: "list", homeOpen: false, openFor: [], message: null, busy: false,
+    ub: { saved: {}, draft: {} }, today: null, ubSavedNow: false,
   }));
   // The latest state, readable straight after an update (a handler runs more than once between two draws, e.g. while sliding).
   const latest = useRef(state);
@@ -60,7 +70,7 @@ export default function Shopping(props: ShoppingProps) {
 
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
-    update(loadLocal(props, aisles.current));
+    update({ ...loadLocal(props, aisles.current), ...(useBy ? { ub: loadUseByLocal(useBy) } : {}), today: localToday() });
     setReady(true);
   }, []);
   // The editor: signed in, on a build that can save a stocktake. Nobody is signed in until the browser has been asked.
@@ -77,7 +87,10 @@ export default function Shopping(props: ShoppingProps) {
     });
   }, []);
 
-  const tab = state.tab === "home" && editor ? "home" : "list";
+  // The Use by tab: an editor's, on a build that can save it, when the last delivery has dates.
+  const useByTab = editor && !!useBy && !!useByApi;
+  const tab: Tab = state.tab === "home" && editor ? "home" : state.tab === "useby" && useByTab ? "useby" : "list";
+  const ubChanged = useBy ? changedIds(ubRows, state.ub).length : 0;
   const servings = state.servings;
   const effective = (editor && state.draft ? state.draft : state.have) as Have;
   const changed = changedCount(rows, state.draft, state.have);
@@ -234,6 +247,41 @@ export default function Shopping(props: ShoppingProps) {
     }
   };
 
+  // --- the Use by tab (docs/use-by.md): edits kept per build until Save, which sends them in one go to /use-by ---
+  const setUb = (ub: UseByLocal, extra: Partial<State> = {}) => {
+    update({ ub, ubSavedNow: false, ...extra });
+    saveUseByLocal(useBy!.version, ub);
+  };
+  const onUbDate = (id: string, date: string) => setUb(withEdit(ubRows, latest.current.ub, id, { use_by: date })); // a new date is a fresh pack: not frozen
+  const onUbFreeze = (id: string, frozen: boolean) => {
+    const s = latest.current;
+    const row = ubRows.find((r) => r.id === id)!;
+    const current = s.ub.draft[id] ?? s.ub.saved[id] ?? row;
+    setUb(withEdit(ubRows, s.ub, id, { use_by: current.use_by, ...(frozen ? { frozen: true } : {}) }));
+  };
+  async function saveUseBy() {
+    const s = latest.current;
+    const items = savePayload(ubRows, s.ub);
+    if (!items.length) return;
+    update({ message: null, busy: true });
+    try {
+      const token = await auth.getAccessToken();
+      if (!token) {
+        auth.sessionExpired("Your sign-in has expired. Sign in again to save; your changes are kept.");
+        return;
+      }
+      const res = await fetch(useByApi!, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
+      const body: { error?: string } = await res.json().catch(() => ({}));
+      if (res.ok) setUb(afterSave(ubRows, latest.current.ub), { ubSavedNow: true });
+      else if (res.status === 401) auth.sessionExpired(body.error || "Sign in again to save; your changes are kept.");
+      else update({ message: { text: body.error || "Saving failed. Try again.", error: true } });
+    } catch {
+      update({ message: { text: "Couldn't reach the server. Check your connection and try again.", error: true } });
+    } finally {
+      update({ busy: false });
+    }
+  }
+
   // --- pieces ---
   const message = state.message && (
     <p class={`shopping-status${state.message.error ? " is-error" : ""}`} role="status">{state.message.text}</p>
@@ -267,7 +315,7 @@ export default function Shopping(props: ShoppingProps) {
   const tabs = () => {
     const c = counts(rows, effective, servings);
     const dirty = changed > 0;
-    const tabButton = (id: "list" | "home", icon: "cart" | "house", count: number, label: string, extra?: JSX.Element | false) => (
+    const tabButton = (id: Tab, icon: "cart" | "house" | "fridge", count: number, label: string, extra?: JSX.Element | false) => (
       <button type="button" role="tab" data-tab={id} aria-selected={tf(tab === id)} aria-label={label} onClick={() => update({ tab: id, message: null })}>
         <Icon name={icon} />
         <span>{count}</span>
@@ -275,9 +323,13 @@ export default function Shopping(props: ShoppingProps) {
       </button>
     );
     return (
-      <div class="tabs" role="tablist" id="shop-tabs">
+      <div class={`tabs${useByTab ? " has-three" : ""}`} role="tablist" id="shop-tabs">
         {tabButton("list", "cart", c.buy, `Shopping list, ${c.buy} to buy`)}
         {tabButton("home", "house", c.home, `At home, ${c.home} items${dirty ? ", unsaved changes" : ""}`, dirty && <span class="unsaved-dot" />)}
+        {useByTab && (() => {
+          const urgent = urgentCount(ubRows, state.ub, state.today);
+          return tabButton("useby", "fridge", urgent, `Use by, ${urgent} to use soon or past their date${ubChanged ? ", unsaved changes" : ""}`, ubChanged > 0 && <span class="unsaved-dot" />);
+        })()}
       </div>
     );
   };
@@ -527,7 +579,18 @@ export default function Shopping(props: ShoppingProps) {
     <div id="shopping-app" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
       {editor && tabs()}
       {/* keyed, so a tab's markup is never reused for the other's (the DOM is drawn fresh, like the script did) */}
-      {tab === "home" ? <Fragment key="home">{homeView()}</Fragment> : <Fragment key="list">{listView()}</Fragment>}
+      {tab === "home" ? (
+        <Fragment key="home">{homeView()}</Fragment>
+      ) : tab === "useby" ? (
+        <Fragment key="useby">
+          <UseByView
+            rows={ubRows} local={state.ub} today={state.today} delivered={useBy!.delivered} changed={ubChanged} busy={state.busy} savedNow={state.ubSavedNow}
+            message={message} onDate={onUbDate} onFreeze={onUbFreeze} onSave={() => void saveUseBy()} onUndo={() => setUb({ ...latest.current.ub, draft: {} })}
+          />
+        </Fragment>
+      ) : (
+        <Fragment key="list">{listView()}</Fragment>
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from "./recipes.ts";
 import { updateShoppingList, buildAndSaveShoppingList, setShoppingServings, updateStocktake, builtReport } from "./shopping-list.ts";
 import { stageCatalogueChanges } from "./recipes.ts";
+import { setUseBy, changeLines } from "./use-by.ts";
 import type { ChangeSet } from "./github.ts";
 import type { Caller } from "./types/common.ts";
 import type { ListRow, SetWeekResult, StartNextWeekResult, SwitchReport } from "./types/recipe.ts";
@@ -81,6 +82,12 @@ export async function runOperation(op: TrayOp, cs: ChangeSet, caller: Caller | n
       // chat only (the tray's "At home" card); not a batch_changes operation
       const r = await updateStocktake(op.items, cs, caller, { signature: op.list_sig });
       return { ...r, lines: [`At home: ${r.changed.map((c) => `${c.name} ${c.have === true ? "(enough)" : c.have ? c.have : "(none)"}`).join(", ")}`] };
+    }
+    case "set_use_by": {
+      // docs/use-by.md: a delivery's use-by dates (replace: true) or a patch (freeze, unfreeze, a new date); doesn't touch next week
+      const r = await setUseBy({ delivered: op.delivered, items: op.items, replace: op.replace }, cs, caller);
+      const head = op.replace ? `Use-by dates: the ${r.file.delivered} delivery, ${Object.keys(r.file.items).length} item(s)` : r.changed.length ? `Use-by dates: ${r.changed.length} item(s) changed` : "set_use_by: nothing changed";
+      return { ...r, lines: [head, ...changeLines(r.changed).map((l) => `  ${l}`), ...warn(r.warnings)] };
     }
     default:
       throw new UserError(`Unknown action "${(op as { action?: unknown }).action}"`);
