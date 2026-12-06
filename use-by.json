@@ -1,0 +1,121 @@
+{
+  "delivered": "2026-12-03",
+  "items": {
+    "avocado": {
+      "use_by": "2026-12-08"
+    },
+    "basil": {
+      "use_by": "2026-12-07"
+    },
+    "brie": {
+      "use_by": "2026-12-29"
+    },
+    "broccoli": {
+      "use_by": "2026-12-07"
+    },
+    "brussels-sprouts": {
+      "use_by": "2026-12-08"
+    },
+    "carrot": {
+      "use_by": "2026-12-11"
+    },
+    "celery": {
+      "use_by": "2026-12-08"
+    },
+    "cherry-tomatoes": {
+      "use_by": "2026-12-09"
+    },
+    "chicken-breast": {
+      "use_by": "2026-12-08"
+    },
+    "cod-fillets": {
+      "use_by": "2026-12-08"
+    },
+    "coriander": {
+      "use_by": "2026-12-07"
+    },
+    "cottage-cheese": {
+      "use_by": "2026-12-20"
+    },
+    "cucumber": {
+      "use_by": "2026-12-08"
+    },
+    "dill": {
+      "use_by": "2026-12-08"
+    },
+    "english-muffins": {
+      "use_by": "2026-12-25"
+    },
+    "feta": {
+      "use_by": "2027-05-01"
+    },
+    "fig": {
+      "use_by": "2026-12-08"
+    },
+    "fish-pie-mix": {
+      "use_by": "2026-12-07"
+    },
+    "greek-yogurt": {
+      "use_by": "2026-12-19"
+    },
+    "green-apple": {
+      "use_by": "2026-12-12"
+    },
+    "leek": {
+      "use_by": "2026-12-08"
+    },
+    "lime": {
+      "use_by": "2026-12-08"
+    },
+    "milk": {
+      "use_by": "2026-12-15"
+    },
+    "minced-chicken": {
+      "use_by": "2026-12-07"
+    },
+    "onion": {
+      "use_by": "2026-12-16"
+    },
+    "orange": {
+      "use_by": "2026-12-09"
+    },
+    "pancetta": {
+      "use_by": "2026-12-18"
+    },
+    "parma-ham": {
+      "use_by": "2027-01-19"
+    },
+    "parsley": {
+      "use_by": "2026-12-08"
+    },
+    "puff-pastry": {
+      "use_by": "2028-04-30",
+      "frozen": true
+    },
+    "shallot": {
+      "use_by": "2026-12-12"
+    },
+    "smoked-cheddar": {
+      "use_by": "2027-02-01"
+    },
+    "smoked-salmon": {
+      "use_by": "2026-12-12"
+    },
+    "spinach": {
+      "use_by": "2026-12-09"
+    },
+    "spring-onion": {
+      "use_by": "2026-12-06"
+    },
+    "strawberries": {
+      "use_by": "2026-12-06"
+    },
+    "sweetcorn": {
+      "use_by": "2028-10-26",
+      "frozen": true
+    },
+    "tomato": {
+      "use_by": "2026-12-08"
+    }
+  }
+}
