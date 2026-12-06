@@ -20,7 +20,7 @@ import type { CommitResult } from "./github.ts";
 import type { Caller, Week } from "./types/common.ts";
 import type { CreateRecipeInput, Ingredient, ImageInput, IngredientRow, ListRow, RecipeSummary, StoredIngredient, UpdateRecipeInput } from "./types/recipe.ts";
 import type { CatalogueChange } from "./types/catalogue.ts";
-import type { ListEdit, ShoppingList, ShoppingSectionInput, StoredShoppingList } from "./types/shopping.ts";
+import type { ListEdit, Servings, ShoppingList, ShoppingSectionInput, StoredShoppingList } from "./types/shopping.ts";
 import type { PhotoNumber, PhotoReadRow } from "./types/rows.ts";
 import type { TrayItem, TrayItemOf, TrayOp } from "./types/tray.ts";
 import type { ChatToolContext, DispatchContext, FunctionTool, ToolAccess, ToolContext, ToolDef, ToolResult } from "./types/tools.ts";
@@ -66,6 +66,9 @@ import {
   editLabel,
   builtReport,
   stocktakeLines,
+  planOf,
+  planFor,
+  scaledQuantity,
   servingsLines,
   ShoppingListError,
   DEFAULT_SERVINGS,
@@ -259,17 +262,17 @@ const operationSchema = z.discriminatedUnion("action", [
 ]);
 
 /**
- * The stored list as a compact table for the chat: "Section | Name | quantity | have | recipes", recipes as R1, R2 (a legend first).
- * Names are exactly what stage_stocktake wants.
+ * The list as a compact table for the chat: "Section | Name | needed | have | recipes", recipes as R1, R2 (a legend first), amounts at
+ * `plan` (the site's plan unless overridden), never the stored base. Names are exactly what stage_stocktake wants.
  */
-export function compactListLines(list: ShoppingList): string[] {
+export function compactListLines(list: ShoppingList, plan: Servings = planOf(list)): string[] {
   const slugs = [...new Set((list.sections || []).flatMap((s) => s.items.flatMap((i) => i.recipes || [])))];
   const tag = new Map<string, string>(slugs.map((slug, i) => [slug, `R${i + 1}`]));
   const have = (h: boolean | number | undefined) => (h === true ? "at home" : typeof h === "number" ? `have ${h}` : "");
   return [
-    `Stored list${list.stocktake ? ` (stocktake ${list.stocktake})` : ""}, 2-serving amounts, one line per item: Section | Name | quantity | at home | recipes`,
+    `Every item (exact names for stage_stocktake${list.stocktake ? `; stocktake ${list.stocktake}` : ""}), one line per item: Section | Name | needed at the servings above | at home | recipes`,
     ...(slugs.length ? [`Recipes: ${slugs.map((s) => `${tag.get(s)}=${s}`).join(", ")}`] : []),
-    ...(list.sections || []).flatMap((s) => s.items.map((i) => [s.name, i.name, i.quantity || "", have(i.have), (i.recipes || []).map((r) => tag.get(r)).join(",")].join(" | "))),
+    ...(list.sections || []).flatMap((s) => s.items.map((i) => [s.name, i.name, scaledQuantity(i, plan), have(i.have), (i.recipes || []).map((r) => tag.get(r)).join(",")].join(" | "))),
   ];
 }
 
@@ -682,7 +685,7 @@ const STAGE_TOOLS: ToolDef[] = [
     name: "stage_shopping_list_edits",
     title: "Change the staged shopping list",
     description:
-      "The shopping list in the tray is built by the site from next week's recipes (every amount converted, scaled to 2 servings and added up), and rebuilt on every change: never write a list. " +
+      "The shopping list in the tray is built by the site from next week's recipes (every amount converted and added up, each recipe at its planned servings), and rebuilt on every change: never write a list. " +
       "Use this for the review at Finalise list (only what the site's note flags) and for the user's own asks (\"skip the fancy salt\", \"double the rice\"), as small patches on items by their catalogue id (the ids are in get_tray's list and the note): " +
       "round_up (a counted item to a whole number at the planned servings), merge [into, from] (two items that are the same thing), note { item, text } (buying info, never amounts or recipes), move { item, section }, rename { item, name }, drop (leave it off this week), scale { item, factor }. " +
       "remember: true on merge / move / rename when it's generally true (it becomes an ingredient catalogue change, for every week). A newer patch to the same item replaces the older one; a bad patch is refused on its own.",
@@ -769,7 +772,7 @@ const STAGE_TOOLS: ToolDef[] = [
     name: "get_tray",
     title: "Read the plan tray",
     description:
-      "Read the plan tray: its cards, the recipes that will be in next week AFTER Save, and the shopping list the site built for them (one line per item with its catalogue id, 2-serving amount and recipes), " +
+      "Read the plan tray: its cards, the recipes that will be in next week AFTER Save, and the shopping list the site built for them (one line per item with its catalogue id, amount at the planned servings and recipes), " +
       "with what the site flags for review and the optional items. Use it for the Finalise review and when the user asks about the staged list. It reads only; it changes nothing.",
     inputSchema: { include_recipes: z.boolean().optional().describe("Include each next-week recipe's ingredient lines (default false)") },
     access: "stage",
@@ -789,10 +792,14 @@ const STAGE_TOOLS: ToolDef[] = [
       const r = listItem ? results.get(listItem.id) : undefined;
       if (listItem && r?.result?.built && r.result.list) {
         const { built, list } = r.result;
-        lines.push("", "Shopping list built by the site (2-serving amounts; item id | name | quantity | note | recipes):");
+        // Amounts at the servings planned for after Save: the list's plan with any staged servings card on top.
+        const staged = tray?.items?.find((i): i is TrayItemOf<"servings"> => i.kind === "servings")?.op.servings || {};
+        const plan = { ...planOf(list), ...Object.fromEntries(Object.entries(staged).filter(([slug]) => (list.recipes || []).includes(slug))) };
+        lines.push("", `Servings per recipe after Save: ${Object.entries(plan).map(([slug, n]) => `${slug} ${n}`).join(", ")}`);
+        lines.push("Shopping list built by the site, amounts already at those servings (item id | name | needed | note | recipes):");
         for (const sec of list.sections) {
           const byName = new Map<string, string>([...built.rows.values()].map((row) => [row.name, row.item]));
-          for (const i of sec.items) lines.push(`${sec.name}: ${byName.get(i.name)} | ${i.name} | ${i.quantity || ""} | ${i.note || ""} | ${i.recipes!.join(",")}`);
+          for (const i of sec.items) lines.push(`${sec.name}: ${byName.get(i.name)} | ${i.name} | ${scaledQuantity(i, plan)} | ${i.note || ""} | ${i.recipes!.join(",")}`);
         }
         if ((listItem.op.edits || []).length) lines.push(`Patches already staged: ${(listItem.op.edits || []).map((e) => editLabel(e, built.rows)).join("; ")}`);
         lines.push(...builtReport(built));
@@ -1198,10 +1205,18 @@ export const TOOLS: ToolDef[] = [
       "empty, e.g. just after start_next_week: the page keeps showing the last list) or 'none'. " +
       "Also lists next week's recipes so you know which ones to combine, and the user's " +
       "planned servings per recipe and stocktake: items already at home (have: true) or partly at home (have: <amount in the item's unit>), " +
-      "with what is left to buy at the planned servings.",
-    inputSchema: {},
+      "with what is left to buy. Call it with NO arguments: every amount is already scaled to the servings planned on the site for each recipe " +
+      "(all at 4, all at 2, or some at 4 and some at 2: whatever the shopping page is set to) and minus what's at home. The \"To buy\" amounts are FINAL: " +
+      "shop them exactly as they are, never double or rescale them yourself. override_servings is only for when the user explicitly asks for different " +
+      "servings than the site's plan for this answer (\"just 2 of everything\", \"the pie for 6 this time\").",
+    inputSchema: {
+      override_servings: z
+        .union([z.number().int().min(1).max(MAX_SERVINGS), servingsSchema])
+        .optional()
+        .describe(`Leave out (the default): amounts follow the servings planned on the site. ONLY when the user explicitly asks for different servings: overrides the site's plan for this answer only (nothing is saved; set_shopping_servings changes the plan on the site). One number for every recipe (e.g. 2), or { slug: n } for some recipes, the rest keeping the site's plan.`),
+    },
     access: "read",
-    handler: safe(async (_args, ctx) => {
+    handler: safe(async ({ override_servings }, ctx) => {
       const { list, next, status } = await getShoppingList();
       const note: Record<string, string> = {
         outdated: " (next week's recipes changed; the site still shows the old list until you call update_shopping_list)",
@@ -1214,8 +1229,11 @@ export const TOOLS: ToolDef[] = [
         next.length ? "Next week's recipes (the ones to combine):" : "Next week has no recipes yet.",
         ...next.map((r) => `- ${r.title} (${r.slug})${r.draft ? " [draft]" : ""}`),
       ];
-      // In chat the stored list is a compact table (one line per item): the pretty JSON is ~20k characters and gets cut by the chat's result cap.
-      if (list) lines.push("", ...stocktakeLines(list), "", ...(ctx?.chat ? compactListLines(list) : ["Stored list:", "```json", JSON.stringify(list, null, 2), "```"]));
+      if (list) {
+        lines.push("", ...stocktakeLines(list, override_servings));
+        // In chat, also every item with its recipes (the names stage_stocktake wants), at the same servings.
+        if (ctx?.chat) lines.push("", ...compactListLines(list, planFor(list, override_servings)));
+      }
       return ok(lines.join("\n"));
     }),
   }),
@@ -1230,7 +1248,7 @@ export const TOOLS: ToolDef[] = [
       "and links them on the page. Commits shopping-list.json to main. The page keeps showing the saved list until you call this again, " +
       "so call it after changing next week. Fails if next week has no recipes.",
     inputSchema: {
-      build: z.literal(true).optional().describe("Recommended: the server builds the list from next week's recipes and the ingredient catalogue (converted, scaled to 2 servings, added up, each recipe's share). Then only review it: pass edits for what needs judgement."),
+      build: z.literal(true).optional().describe("Recommended: the server builds the list from next week's recipes and the ingredient catalogue (converted, added up, each recipe's share; get_shopping_list then shows it at the planned servings). Then only review it: pass edits for what needs judgement."),
       edits: z.array(listEditSchema).optional().describe("With build: patches on the built list (round_up, merge, note, move, rename, drop, scale), by catalogue item id"),
       sections: sectionsSchema.optional().describe("Only without build: a list you combined yourself (the old way)."),
       servings: servingsSchema

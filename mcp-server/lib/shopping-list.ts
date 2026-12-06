@@ -315,10 +315,32 @@ const fmtAmount = (amount: number | boolean | null | undefined, unit: string): s
 /** The planned servings as text, e.g. "- spicy-tuna-loaded-sweet-potato: 1". */
 export const servingsLines = (list: ShoppingList | null | undefined): string[] => Object.entries(planOf(list)).map(([slug, n]) => `- ${slug}: ${n}`);
 
-/** What to buy at the planned servings (minus the stocktake, if any) and what to skip, for get_shopping_list. */
-export function stocktakeLines(list: ShoppingList | null | undefined): string[] {
+/**
+ * The servings get_shopping_list reports at: the plan saved on the site (what the shopping page opens on), or, only when the user
+ * asked for other servings, an override (one number for every recipe, or { slug: n } on top of the saved plan). An override is never saved.
+ */
+export function planFor(list: ShoppingList | null | undefined, override?: number | Servings): Servings {
+  const saved = planOf(list);
+  if (override === undefined) return saved;
+  if (typeof override === "number") return Object.fromEntries(Object.keys(saved).map((slug) => [slug, override]));
+  validateServings(override, Object.keys(saved), "on the saved shopping list");
+  return { ...saved, ...override };
+}
+
+/** An item's quantity at `plan` (e.g. "800ml", "3", "2 bunch"), or its stored text when it has no amount. What agents are shown, never the base. */
+export function scaledQuantity(item: ShoppingItem, plan: Plan): string {
+  const q = parseQuantity(item.quantity);
+  return q ? fmtAmount(neededAmount(item, plan), q.unit) : item.quantity || "";
+}
+
+/**
+ * What to buy (minus the stocktake, if any) and what to skip, for get_shopping_list. The amounts are FINAL: already worked out for
+ * each recipe's servings (the plan saved on the site, or `override`), so the agent shops them as they are and never scales them.
+ */
+export function stocktakeLines(list: ShoppingList | null | undefined, override?: number | Servings): string[] {
   if (!list?.sections?.length) return [];
-  const plan = planOf(list);
+  const plan = planFor(list, override);
+  const overridden = override !== undefined;
   const buy: string[] = [];
   const home: string[] = [];
   for (const s of list.sections) {
@@ -332,14 +354,19 @@ export function stocktakeLines(list: ShoppingList | null | undefined): string[] 
       else buy.push(`- ${s.name} / ${item.name}${needText ? `: ${needText}` : ""}${note}`);
     }
   }
+  const people = new Set(Object.values(plan));
+  const only = people.size === 1 ? [...people][0] : 0;
+  const forWhom = only ? `${only} serving${only === 1 ? "" : "s"} of every recipe` : "each recipe's servings listed above";
   return [
-    "Planned servings per recipe (the page opens on these; the user can change them there):",
-    ...servingsLines(list),
+    overridden
+      ? "Servings per recipe: OVERRIDE for this answer only (the plan saved on the site and the shopping page are unchanged; set_shopping_servings saves a plan):"
+      : "Servings per recipe, as planned on the site (the shopping page opens on these; already applied to every amount below):",
+    ...Object.entries(plan).map(([slug, n]) => `- ${slug}: ${n}`),
     "",
     list.stocktake
       ? `Stocktake saved ${list.stocktake}: the user has marked what's already at home.`
       : "Stocktake: none saved, so everything on the list is to buy.",
-    "To buy, at the planned servings (buy only these amounts):",
+    `To buy (FINAL amounts: already worked out for ${forWhom}${list.stocktake ? ", minus what's at home" : ""}. Buy exactly these; never multiply or scale them again):`,
     ...(buy.length ? buy : ["- nothing: everything is at home"]),
     ...(list.stocktake ? ["", "Already at home (skip):", ...(home.length ? home : ["- nothing"])] : []),
   ];

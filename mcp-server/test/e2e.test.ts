@@ -802,6 +802,26 @@ test("stocktake: only a signed-in editor saves what's at home, for the list the 
   assert.equal(replanned.servings["steamed-rice"], 1);
   assert.match(await shopping(), /Red lentils: 50g \[have 150g of 200g\]/);
   assert.match(await shopping(), /Fresh produce \/ Red onions: 1\.5 \(for both\)\n/);
+
+  // With no arguments every amount is at the site's plan, headed as final; the stored 2-serving base is never returned.
+  const plain = await shopping();
+  assert.match(plain, /Servings per recipe, as planned on the site/);
+  assert.match(plain, /To buy \(FINAL amounts: already worked out for 1 serving of every recipe, minus what's at home\. Buy exactly these; never multiply or scale them again\)/);
+  assert.ok(!plain.includes("```json") && !plain.includes('"quantity"'), "the stored base is never in the answer");
+
+  // override_servings recomputes the answer for other servings and saves nothing.
+  const commitsBefore = commitLog.length;
+  const allTwo = await shopping("get_shopping_list", { override_servings: 2 });
+  assert.match(allTwo, /OVERRIDE for this answer only/);
+  assert.match(allTwo, /already worked out for 2 servings of every recipe/);
+  assert.match(allTwo, /Red lentils: 250g \[have 150g of 400g\]/);
+  const oneRecipe = await shopping("get_shopping_list", { override_servings: { "steamed-rice": 2 } });
+  assert.match(oneRecipe, /Red lentils: 250g \[have 150g of 400g\]/);
+  const badWhatIf = await client.callTool({ name: "get_shopping_list", arguments: { override_servings: { "harissa-tuna-pitta": 2 } } });
+  assert.ok(badWhatIf.isError);
+  assert.equal(commitLog.length, commitsBefore);
+  assert.equal(JSON.parse(files.get("shopping-list.json").toString()).servings["steamed-rice"], 1);
+  assert.match(await shopping(), /Red lentils: 50g \[have 150g of 200g\]/);
   const commits2 = commitLog.length;
   const same = await client.callTool({ name: "set_shopping_servings", arguments: { servings: { "steamed-rice": 1 } } });
   assert.match(text(same), /Nothing changed/);

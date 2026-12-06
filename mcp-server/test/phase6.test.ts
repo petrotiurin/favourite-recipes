@@ -240,7 +240,7 @@ test("the tray reports next week as it will be after Save (staged recipes includ
 
 // --- chat result sizes -----------------------------------------------------------------------------------------------------------
 
-test("get_shopping_list in chat is a compact table that fits the result cap for the real list; /mcp output is unchanged", async () => {
+test("get_shopping_list in chat is a compact table at the planned servings that fits the result cap for the real list; the stored file is never returned", async () => {
   const { readFileSync } = await import("node:fs");
   const real = JSON.parse(readFileSync(new URL("../../shopping-list.json", import.meta.url), "utf8"));
   const names = real.sections.flatMap((s: any) => s.items.map((i: any) => i.name));
@@ -248,12 +248,16 @@ test("get_shopping_list in chat is a compact table that fits the result cap for 
   putList(real);
   const inChat = (await tools.dispatch("get_shopping_list", {}, editor(), { chat: { emit() {} } })).content[0].text;
   const viaMcp = (await tools.dispatch("get_shopping_list", {}, tools.makeCaller({ role: "agent" }))).content[0].text;
-  assert.ok(viaMcp.includes("```json"), "/mcp keeps the pretty JSON");
+  assert.ok(!viaMcp.includes("```json") && !inChat.includes("```json"), "the stored file is never returned");
   assert.ok(!inChat.includes("```json"));
   assert.ok(inChat.length < 24000, `chat result is ${inChat.length} characters`);
-  assert.ok(viaMcp.length > inChat.length);
   for (const name of names) assert.ok(inChat.includes(` | ${name} | `), `${name} is in the compact list`);
   assert.match(inChat, /Recipes: R1=/);
+  assert.match(inChat, /needed at the servings above/);
+  // the table's amounts are at the site's plan, not the stored 2-serving base
+  const one = real.sections.flatMap((s: any) => s.items).find((i: any) => /^\d+(\.\d+)?$/.test(i.quantity || "") && (i.recipes || []).length === 1);
+  const n = real.servings?.[one.recipes[0]] ?? 4;
+  assert.ok(inChat.includes(` | ${one.name} | ${Math.round(((Number(one.quantity) * n) / 2) * 100) / 100} | `), `${one.name} is at ${n} servings in the table`);
   // whatever the cap cuts must not be the list: the cap for this tool holds all of it
   const { readFileSync: _r } = await import("node:fs");
   void _r;
