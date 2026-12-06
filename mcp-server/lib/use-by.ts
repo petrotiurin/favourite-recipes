@@ -27,7 +27,7 @@ export interface UseByInput {
   frozen?: boolean;
 }
 
-/** One entry that changed: before (null: new) and after. */
+/** One entry a call recorded: before (null: new) and after. A delivery lists all of its items; a patch only those it changed. */
 export interface UseByChange {
   id: string;
   name: string;
@@ -138,7 +138,8 @@ export function mergeUseBy(
       warnings.push(hasDate ? `${name} (${id}): its use-by, ${shortDay(use_by)}, has already passed` : `${name} (${id}) is unfrozen, but its use-by (${shortDay(use_by)}) has already passed: ask for a new date if it's a new pack`);
     }
     base[id] = after;
-    if (!before || before.use_by !== after.use_by || !!before.frozen !== !!after.frozen) changed.push({ id, name, before, after });
+    // a delivery reports every item it records; a patch only what it changed
+    if (replace || !before || before.use_by !== after.use_by || !!before.frozen !== !!after.frozen) changed.push({ id, name, before, after });
   }
   if (errors.length) throw new UseByError(`set_use_by rejected, nothing was saved:\n- ${errors.join("\n- ")}`);
   if (replace) {

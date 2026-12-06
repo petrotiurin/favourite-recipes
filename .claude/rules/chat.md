@@ -118,7 +118,7 @@ not on `/mcp`) on the SSRF-guarded fetcher in `lib/tray-photos.ts` (connection p
 `recipes_from_home` (`lib/at-home.ts`: ranks recipes by the shopping list's stocktake). The stage tool `stage_stocktake` records
 what's at home as one "At home" tray card (`update_stocktake` operation, same validation as `/stocktake` via `applyStocktake`, a list
 that changed since staging refuses Save with a 409, Save now eligible; with a list in the tray it is checked against the rebuilt list
-by item name). Voice input, diff view and revert are deferred.
+by item name). `stage_use_by` records use-by changes ("I froze the avocados", a new date) as one "Use by" card (`set_use_by` operation, `lib/use-by.ts`; later stages merge into it by item; Save now eligible); `get_use_by` is the read tool. Voice input, diff view and revert are deferred.
 
 ## Photos
 

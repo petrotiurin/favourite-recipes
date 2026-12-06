@@ -66,6 +66,9 @@ test("mergeUseBy: a delivery replaces the file; names resolve; the next one drop
   const second = useBy.mergeUseBy(first.file, { replace: true, delivered: "2026-12-12", items: [{ item: "milk", use_by: "2026-12-19" }] }, CAT, "2026-12-12");
   assert.deepEqual(second.file, { delivered: "2026-12-12", items: { milk: { use_by: "2026-12-19" } } });
   assert.deepEqual(second.warnings, ["dropped from the last delivery: Coriander", "dropped from the last delivery: Chicken breasts"]);
+  // a delivery reports every item it records, even one whose date didn't change
+  const again = useBy.mergeUseBy(second.file, { replace: true, delivered: "2026-12-19", items: [{ item: "milk", use_by: "2026-12-19" }] }, CAT, "2026-12-19");
+  assert.deepEqual(again.changed.map((c: any) => c.id), ["milk"]);
 });
 
 test("mergeUseBy: a patch freezes, unfreezes (keeping the date) and a new date clears frozen unless frozen comes with it", () => {
@@ -192,7 +195,7 @@ test("stage_use_by: one Use by card that merges, refuses bad input up front, and
   const card = t.items[0];
   assert.equal(card.kind, "useby");
   assert.equal(card.title, "Use by: 2 items");
-  assert.deepEqual(card.preview[0].items, ["milk: frozen", `coriander: use-by ${D(4)}`]);
+  assert.deepEqual(card.preview[0].items, ["Milk: frozen", `Coriander: use-by ${D(4)}`]);
   assert.equal(card.save_now, true);
   assert.equal(t.needs_list, false);
   assert.equal(github.commitLog.length, commits, "staging commits nothing");

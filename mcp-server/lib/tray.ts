@@ -25,6 +25,8 @@ import { startTrace } from "./langfuse.ts";
 import { siteUrl } from "./chat-ui.ts";
 import type { Caller } from "./types/common.ts";
 import type { CatalogueChange } from "./types/catalogue.ts";
+import { loadCatalogue, resolveItem } from "./catalogue.ts";
+import type { Catalogue } from "../../shared/catalogue.ts";
 import type { Ingredient, ListRow, RecipeFrontmatter, RecipeSummary, UpdateRecipeInput } from "./types/recipe.ts";
 import type { ListEdit } from "./types/shopping.ts";
 import type {
@@ -749,6 +751,9 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
   const { results, cs: afterSave } = await replay(items, caller, await warmReads());
   const balance = weekBalance((await listRecipes(afterSave)).filter(isNextWeek));
   const list = listState(items, results);
+  // A Use by card names its items as the catalogue does (staged by id or by name)
+  const catalogue = items.some((i) => i.kind === "useby") ? await loadCatalogue(afterSave).catch((): Catalogue => ({})) : {};
+  const itemName = (item: string) => catalogue[Object.hasOwn(catalogue, item) ? item : (resolveItem(item, catalogue) ?? "")]?.name ?? item;
   const needs = list.needs;
   const current = list.reviewed;
   const inNext = new Set([...(await listRecipes().then((rs) => rs.filter(isNextWeek).map((r) => r.slug)).catch((): string[] => [])), ...items.filter((i) => i.kind === "next" && i.op.add).map((i) => slugOf(i)!)]);
@@ -841,8 +846,8 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
         const ups = item.op.items || [];
         const word = (u: (typeof ups)[number]) => [u.use_by ? `use-by ${u.use_by}` : "", u.frozen === true ? "frozen" : u.frozen === false ? "unfrozen" : ""].filter(Boolean).join(", ");
         card.title = item.op.replace ? `Delivery of ${item.op.delivered}: ${ups.length} use-by date${ups.length === 1 ? "" : "s"}` : `Use by: ${ups.length} item${ups.length === 1 ? "" : "s"}`;
-        card.sub = ups.slice(0, 3).map((u) => `${u.item} ${word(u)}`).join("; ") + (ups.length > 3 ? "; …" : "");
-        card.preview = [{ name: "Use by", items: ups.map((u) => `${u.item}: ${word(u)}`) }];
+        card.sub = ups.slice(0, 3).map((u) => `${itemName(u.item)} ${word(u)}`).join("; ") + (ups.length > 3 ? "; …" : "");
+        card.preview = [{ name: "Use by", items: ups.map((u) => `${itemName(u.item)}: ${word(u)}`) }];
         break;
       }
       case "servings":

@@ -152,6 +152,18 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     }
     if (lastCall.name === "stage_stocktake") return done("It's in the tray as an At home card. Tap Save now on it when you're ready; it doesn't touch next week.", "What's left to buy?");
   }
+  // "I froze the brie" / "I took the brie out of the freezer": read the use-by dates, stage the change (docs/use-by.md)
+  const froze = user.match(/\b(?:i |we )?(froze|unfroze|took) (?:the )?([a-z -]+?)(?: out of the freezer)?[.!]?$/);
+  if (froze) {
+    if (!lastCall) return tray("get_use_by", {}, "Let me check the use-by dates.");
+    if (lastCall.name === "get_use_by") {
+      const word = froze[2].trim().replace(/s$/, "");
+      const line = String(lastResult.content).split("\n").find((l) => l.split(" | ").length === 5 && l.split(" | ")[1].toLowerCase().includes(word));
+      if (!line) return done(`${froze[2]} isn't in the last delivery, so there's no date to change.`, "What needs using up?");
+      return tray("stage_use_by", { items: [{ item: line.split(" | ")[0], frozen: froze[1] === "froze" }] }, "I'll note that in the tray.");
+    }
+    if (lastCall.name === "stage_use_by") return done("It's in the tray as a Use by card. Tap Save now on it when you're ready; it doesn't touch next week.", "What needs using up?");
+  }
   // photos the user attached: the mock never sees them either. It sends them to the photo reader and ends its turn.
   const full = contentText(msgs[lastUserIdx]);
   const attached = full.match(/The user attached (\d+) photos? to this message: (photo-\d+)/);

@@ -1,6 +1,6 @@
 # Use-by dates and frozen items: design
 
-Status: **designed, not built.** After each delivery the agent records the use-by date of every item we bought. Recipes
+Status: **built** (December 2026). After each delivery the agent records the use-by date of every item we bought. Recipes
 then mark their ingredients as frozen, use soon or past their date, and a new **Use by** tab on the shopping page lets an
 editor freeze, unfreeze or change a date. The agent can do the same through the MCP server.
 
@@ -188,14 +188,14 @@ The past-its-date dot is solid so it is the loudest mark on the list.
 
 ## Build checklist
 
-- [ ] `shared/use-by.ts`: schema and `recipeUseBy`, with Vitest tests.
-- [ ] `mcp-server/lib/use-by.ts` and the `ALLOWED_PATHS` entry.
-- [ ] `set_use_by` and `get_use_by`, the `batch_changes` action and tray operation, with `node --test` tests for the
+- [x] `shared/use-by.ts`: schema and `recipeUseBy`, with Vitest tests.
+- [x] `mcp-server/lib/use-by.ts` and the `ALLOWED_PATHS` entry.
+- [x] `set_use_by` and `get_use_by`, the `batch_changes` action and tray operation, with `node --test` tests for the
       refusals and warnings.
-- [ ] `mcp-server/api/use-by.ts`: auth, CORS, the per-item 409, tested like `stocktake.ts`.
-- [ ] `workflows/use-by.md`, served as a prompt and by `get_workflow_guide`.
-- [ ] The `site-data.ts` loader, the `IngredientList.astro` column and the browser script for today's date.
-- [ ] The Use by tab in `src/islands/Shopping.tsx`: date picker, snowflake toggle, Save.
-- [ ] Icons in `src/lib/icons.ts`, the `design.md` icon table, styles in `styles/style.css`.
-- [ ] An e2e test against the fakes in `mcp-server/scripts/fakes.ts`.
-- [ ] Docs: `.claude/rules/use-by.md`, the layout and docs list in `CLAUDE.md`, the endpoint in `mcp-server/README.md`.
+- [x] `mcp-server/api/use-by.ts`: auth, CORS, the per-item 409, tested like `stocktake.ts`.
+- [x] `workflows/use-by.md`, served as a prompt and by `get_workflow_guide`.
+- [x] The `site-data.ts` loader, the `IngredientList.astro` column and the browser script for today's date.
+- [x] The Use by tab in `src/islands/Shopping.tsx`: date picker, snowflake toggle, Save.
+- [x] Icons in `src/lib/icons.ts`, the `design.md` icon table, styles in `styles/style.css`.
+- [x] An e2e test against the fakes in `mcp-server/scripts/fakes.ts`.
+- [x] Docs: `.claude/rules/use-by.md`, the layout and docs list in `CLAUDE.md`, the endpoint in `mcp-server/README.md`.

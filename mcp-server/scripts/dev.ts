@@ -27,6 +27,8 @@
 //              recipes, then the week switch card for all of this week's drafts, then reviews the list the site built). "Start next week" /
 //              "promote next week" any time shows the same card (the starter chip appears when the build saw next week planned: mark a few
 //              recipes `next: true` before building to try it). Save commits to the in-memory GitHub only.
+//   Use by     a use-by.json in your working tree is read like the rest (the site shows its marks after a build). In the editor's chat, "I froze the
+//              brie" / "I took the brie out of the freezer" stages a Use by card; the shopping page's Use by tab saves through /use-by.
 //   OpenRouter a scripted model. Try: "chicken" (search tool + linked list + suggestions), "this recipe" (uses the page the
 //              user is on), "shopping", "mock-add" (a write attempt the public role must be refused), "mock-402" (out of
 //              credit), "mock-500", "mock-stream-error", or anything else for a plain reply with suggestions
