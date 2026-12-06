@@ -258,6 +258,14 @@ const operationSchema = z.discriminatedUnion("action", [
     .describe("Same as the set_shopping_servings tool."),
 ]);
 
+/** Said above the stored file whenever an agent asks for it: its quantities are the 2-serving base, which agents mistook for amounts to buy and doubled. */
+const BASE_LIST_WARNING = [
+  "Stored file (shopping-list.json), for reference only. NOT a list of amounts to buy:",
+  "- every `quantity` (and `amounts`) is the internal base: 2 servings of each recipe, whatever the plan says;",
+  "- `servings` is the plan, and \"To buy\" above has ALREADY applied it (and the stocktake). Never multiply these quantities yourself;",
+  "- `have` is an absolute amount at home, never scaled.",
+];
+
 /**
  * The stored list as a compact table for the chat: "Section | Name | quantity | have | recipes", recipes as R1, R2 (a legend first).
  * Names are exactly what stage_stocktake wants.
@@ -267,7 +275,7 @@ export function compactListLines(list: ShoppingList): string[] {
   const tag = new Map<string, string>(slugs.map((slug, i) => [slug, `R${i + 1}`]));
   const have = (h: boolean | number | undefined) => (h === true ? "at home" : typeof h === "number" ? `have ${h}` : "");
   return [
-    `Stored list${list.stocktake ? ` (stocktake ${list.stocktake})` : ""}, 2-serving amounts, one line per item: Section | Name | quantity | at home | recipes`,
+    `Item names for stage_stocktake${list.stocktake ? ` (stocktake ${list.stocktake})` : ""}, one line per item: Section | Name | base quantity (2 servings each, NOT what to buy: "To buy" above is) | at home | recipes`,
     ...(slugs.length ? [`Recipes: ${slugs.map((s) => `${tag.get(s)}=${s}`).join(", ")}`] : []),
     ...(list.sections || []).flatMap((s) => s.items.map((i) => [s.name, i.name, i.quantity || "", have(i.have), (i.recipes || []).map((r) => tag.get(r)).join(",")].join(" | "))),
   ];
@@ -769,7 +777,7 @@ const STAGE_TOOLS: ToolDef[] = [
     name: "get_tray",
     title: "Read the plan tray",
     description:
-      "Read the plan tray: its cards, the recipes that will be in next week AFTER Save, and the shopping list the site built for them (one line per item with its catalogue id, 2-serving amount and recipes), " +
+      "Read the plan tray: its cards, the recipes that will be in next week AFTER Save, and the shopping list the site built for them (one line per item with its catalogue id, base amount for 2 servings of each recipe (not what to buy) and recipes), " +
       "with what the site flags for review and the optional items. Use it for the Finalise review and when the user asks about the staged list. It reads only; it changes nothing.",
     inputSchema: { include_recipes: z.boolean().optional().describe("Include each next-week recipe's ingredient lines (default false)") },
     access: "stage",
@@ -789,7 +797,7 @@ const STAGE_TOOLS: ToolDef[] = [
       const r = listItem ? results.get(listItem.id) : undefined;
       if (listItem && r?.result?.built && r.result.list) {
         const { built, list } = r.result;
-        lines.push("", "Shopping list built by the site (2-serving amounts; item id | name | quantity | note | recipes):");
+        lines.push("", "Shopping list built by the site (item id | name | base quantity | note | recipes). Base quantities are 2 servings of each recipe, NOT what to buy: the page and get_shopping_list apply the planned servings; never scale them yourself:");
         for (const sec of list.sections) {
           const byName = new Map<string, string>([...built.rows.values()].map((row) => [row.name, row.item]));
           for (const i of sec.items) lines.push(`${sec.name}: ${byName.get(i.name)} | ${i.name} | ${i.quantity || ""} | ${i.note || ""} | ${i.recipes!.join(",")}`);
@@ -1198,10 +1206,21 @@ export const TOOLS: ToolDef[] = [
       "empty, e.g. just after start_next_week: the page keeps showing the last list) or 'none'. " +
       "Also lists next week's recipes so you know which ones to combine, and the user's " +
       "planned servings per recipe and stocktake: items already at home (have: true) or partly at home (have: <amount in the item's unit>), " +
-      "with what is left to buy at the planned servings.",
-    inputSchema: {},
+      "with what is left to buy. The \"To buy\" amounts are FINAL: already worked out for each recipe's planned servings and minus what's at home. " +
+      "Shop them exactly as they are; never double or rescale them yourself. For other servings (\"just 2 of everything\", \"the pie for 6\"), " +
+      "call this again with servings and the server works the amounts out (nothing is saved; set_shopping_servings saves a plan).",
+    inputSchema: {
+      servings: z
+        .union([z.number().int().min(1).max(MAX_SERVINGS), servingsSchema])
+        .optional()
+        .describe(`Only for a what-if: work "To buy" out for other servings without saving anything. One number for every recipe (e.g. 2), or { slug: n } for some recipes on top of the saved plan. Leave out to get the saved plan, which is what the user planned.`),
+      include_base_list: z
+        .boolean()
+        .optional()
+        .describe("Also return the stored file (shopping-list.json). Its quantities are the internal 2-serving base, NOT amounts to buy; you almost never need it (default false)."),
+    },
     access: "read",
-    handler: safe(async (_args, ctx) => {
+    handler: safe(async ({ servings, include_base_list }, ctx) => {
       const { list, next, status } = await getShoppingList();
       const note: Record<string, string> = {
         outdated: " (next week's recipes changed; the site still shows the old list until you call update_shopping_list)",
@@ -1215,7 +1234,11 @@ export const TOOLS: ToolDef[] = [
         ...next.map((r) => `- ${r.title} (${r.slug})${r.draft ? " [draft]" : ""}`),
       ];
       // In chat the stored list is a compact table (one line per item): the pretty JSON is ~20k characters and gets cut by the chat's result cap.
-      if (list) lines.push("", ...stocktakeLines(list), "", ...(ctx?.chat ? compactListLines(list) : ["Stored list:", "```json", JSON.stringify(list, null, 2), "```"]));
+      if (list) {
+        lines.push("", ...stocktakeLines(list, servings));
+        if (ctx?.chat) lines.push("", ...compactListLines(list));
+        else if (include_base_list) lines.push("", ...BASE_LIST_WARNING, "```json", JSON.stringify(list, null, 2), "```");
+      }
       return ok(lines.join("\n"));
     }),
   }),

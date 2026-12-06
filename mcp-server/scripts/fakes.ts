@@ -139,7 +139,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     if (lastCall.name === "get_shopping_list") {
       let stored: any[] = [];
       // the chat's compact table: "Section | Name | quantity | at home | recipes"
-      stored = String(lastResult.content).split("\n").filter((l) => l.split(" | ").length === 5 && !/^Stored list|^Recipes:/.test(l)).map((l) => { const [, name, quantity] = l.split(" | "); return { name, quantity }; });
+      stored = String(lastResult.content).split("\n").filter((l) => l.split(" | ").length === 5 && !/^Item names|^Recipes:/.test(l)).map((l) => { const [, name, quantity] = l.split(" | "); return { name, quantity }; });
       const items: any[] = [];
       for (const phrase of haveLine[1].replace(/[.!]$/, "").split(/,| and /)) {
         const m = phrase.trim().match(/^(?:(\d+(?:\.\d+)?)\s*(?:g|ml)?\s+)?(?:plenty of |loads of |lots of )?(.+)$/);

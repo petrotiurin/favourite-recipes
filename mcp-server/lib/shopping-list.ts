@@ -315,10 +315,26 @@ const fmtAmount = (amount: number | boolean | null | undefined, unit: string): s
 /** The planned servings as text, e.g. "- spicy-tuna-loaded-sweet-potato: 1". */
 export const servingsLines = (list: ShoppingList | null | undefined): string[] => Object.entries(planOf(list)).map(([slug, n]) => `- ${slug}: ${n}`);
 
-/** What to buy at the planned servings (minus the stocktake, if any) and what to skip, for get_shopping_list. */
-export function stocktakeLines(list: ShoppingList | null | undefined): string[] {
+/**
+ * The plan get_shopping_list reports on: the stored plan, or a what-if one (`servings`: one number for every recipe, or some recipes
+ * by slug on top of the stored plan). The what-if is never saved: set_shopping_servings saves a plan.
+ */
+export function planFor(list: ShoppingList | null | undefined, servings?: number | Servings): Servings {
+  const stored = planOf(list);
+  if (servings === undefined) return stored;
+  if (typeof servings === "number") return Object.fromEntries(Object.keys(stored).map((slug) => [slug, servings]));
+  validateServings(servings, Object.keys(stored), "on the saved shopping list");
+  return { ...stored, ...servings };
+}
+
+/**
+ * What to buy (minus the stocktake, if any) and what to skip, for get_shopping_list. The amounts are FINAL: already worked out for
+ * each recipe's servings (the stored plan, or `servings` for a what-if), so the agent shops them as they are and never scales them.
+ */
+export function stocktakeLines(list: ShoppingList | null | undefined, servings?: number | Servings): string[] {
   if (!list?.sections?.length) return [];
-  const plan = planOf(list);
+  const plan = planFor(list, servings);
+  const whatIf = servings !== undefined;
   const buy: string[] = [];
   const home: string[] = [];
   for (const s of list.sections) {
@@ -332,14 +348,19 @@ export function stocktakeLines(list: ShoppingList | null | undefined): string[] 
       else buy.push(`- ${s.name} / ${item.name}${needText ? `: ${needText}` : ""}${note}`);
     }
   }
+  const people = new Set(Object.values(plan));
+  const only = people.size === 1 ? [...people][0] : 0;
+  const forWhom = only ? `${only} serving${only === 1 ? "" : "s"} of every recipe` : "each recipe's servings listed above";
   return [
-    "Planned servings per recipe (the page opens on these; the user can change them there):",
-    ...servingsLines(list),
+    whatIf
+      ? "Servings per recipe for THIS ANSWER ONLY (a what-if you asked for; the saved plan and the page are unchanged, set_shopping_servings saves a plan):"
+      : "Planned servings per recipe (the page opens on these; already applied to every amount below):",
+    ...Object.entries(plan).map(([slug, n]) => `- ${slug}: ${n}`),
     "",
     list.stocktake
       ? `Stocktake saved ${list.stocktake}: the user has marked what's already at home.`
       : "Stocktake: none saved, so everything on the list is to buy.",
-    "To buy, at the planned servings (buy only these amounts):",
+    `To buy (FINAL amounts: already worked out for ${forWhom}${list.stocktake ? ", minus what's at home" : ""}. Buy exactly these; never multiply or scale them again):`,
     ...(buy.length ? buy : ["- nothing: everything is at home"]),
     ...(list.stocktake ? ["", "Already at home (skip):", ...(home.length ? home : ["- nothing"])] : []),
   ];

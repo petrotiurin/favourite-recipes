@@ -247,13 +247,14 @@ test("get_shopping_list in chat is a compact table that fits the result cap for 
   assert.ok(names.length > 50, "the repo's list is a real one");
   putList(real);
   const inChat = (await tools.dispatch("get_shopping_list", {}, editor(), { chat: { emit() {} } })).content[0].text;
-  const viaMcp = (await tools.dispatch("get_shopping_list", {}, tools.makeCaller({ role: "agent" }))).content[0].text;
-  assert.ok(viaMcp.includes("```json"), "/mcp keeps the pretty JSON");
+  const viaMcp = (await tools.dispatch("get_shopping_list", { include_base_list: true }, tools.makeCaller({ role: "agent" }))).content[0].text;
+  assert.ok(viaMcp.includes("```json"), "/mcp gives the pretty JSON when asked for it");
   assert.ok(!inChat.includes("```json"));
   assert.ok(inChat.length < 24000, `chat result is ${inChat.length} characters`);
   assert.ok(viaMcp.length > inChat.length);
   for (const name of names) assert.ok(inChat.includes(` | ${name} | `), `${name} is in the compact list`);
   assert.match(inChat, /Recipes: R1=/);
+  assert.match(inChat, /base quantity \(2 servings each, NOT what to buy/);
   // whatever the cap cuts must not be the list: the cap for this tool holds all of it
   const { readFileSync: _r } = await import("node:fs");
   void _r;
