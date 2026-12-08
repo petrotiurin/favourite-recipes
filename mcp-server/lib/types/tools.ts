@@ -56,6 +56,8 @@ export interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
   access?: ToolAccess;
   editorOnly?: boolean;
   chatOnly?: boolean;
+  /** Only for the MCP agent: never offered in the chat, and dispatch() refuses every other caller. */
+  mcpOnly?: boolean;
   handler(args: z.infer<z.ZodObject<S>>, ctx: ToolContext): Promise<ToolResult> | ToolResult;
 }
 

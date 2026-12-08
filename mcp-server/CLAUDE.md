@@ -17,7 +17,9 @@ Settings, routes and deploys are in `README.md`; the chat's design is in `../doc
   (`ChangeSet.commit` / `commitChanges` in `lib/github.ts`, `saveStocktake`, the recipe and shopping-list writers) take the caller
   and assert the role themselves. A new tool goes in the registry with its access level, and the registry test
   (`test/tools.test.ts`) covers it automatically. `toolDefinitions(role)` turns the zod schemas into OpenAI-style function tools.
-- `lib/cache.ts`: a short in-memory cache (60s, cleared on commit) behind `search_recipes` and the chat catalogue.
+- `lib/cache.ts`: a short in-memory cache (60s, cleared on commit) behind `search_recipes` and the chat catalogue, and (5 min, also dropped by every
+  tray write) behind `get_tray_size` (`traySize()` in `lib/tray-store.ts`). A tool with `mcpOnly: true` (`get_tray_size`) is only on `/mcp`:
+  `toolDefinitions` never offers it in the chat and `dispatch` refuses every caller but the agent.
 - `lib/use-by.ts`: `use-by.json` (`../docs/use-by.md`): the merge rules (`mergeUseBy`, pure), `set_use_by`, the shopping page's `/use-by` save (stale `base` is a 409) and `get_use_by`'s report.
 - `lib/catalogue.ts`: the ingredient catalogue (`../data/ingredients.json`): name resolution, conversions, the write-time ingredient
   checks, `applyCatalogueChange`.
