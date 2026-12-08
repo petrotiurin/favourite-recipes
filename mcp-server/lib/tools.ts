@@ -30,7 +30,8 @@ import type { ChatToolContext, DispatchContext, FunctionTool, ToolAccess, ToolCo
 const asLine = (i: StoredIngredient): Partial<Ingredient> => i as Partial<Ingredient>;
 import type { StageSpec } from "./tray.ts";
 import { stageOp, dropItem, resolveClash, loadTray, replay, trayNote, assertCanStage, warmReads, finaliseState } from "./tray.ts";
-import { getMessages } from "./chat-store.ts";
+import { getMessages, storeConfigured, clock } from "./chat-store.ts";
+import { traySize, TRAY_SIZE_TTL_MS } from "./tray-store.ts";
 import { readsOf, enqueuePhotos, applyCorrections, readerConfigured } from "./photo-queue.ts";
 import { parsePhotoId, photoLabel, fieldsFromRead, findDuplicate } from "./photo-reader.ts";
 import { checkRateLimit } from "./rate-limit.ts";
@@ -847,6 +848,25 @@ const STAGE_TOOLS: ToolDef[] = [
   }),
 ];
 
+const HOUR_MS = 60 * 60 * 1000;
+const ageWords = (ms: number): string => (ms < HOUR_MS ? `${Math.max(0, Math.round(ms / 60_000))} min` : ms < 48 * HOUR_MS ? `${Math.round(ms / HOUR_MS)} h` : `${Math.round(ms / (24 * HOUR_MS))} days`);
+
+/** get_tray_size's answer: a line for people, then the numbers as JSON for the agent. */
+export function traySizeText(size: Awaited<ReturnType<typeof traySize>>, now: number): string {
+  const checked = `Checked ${ageWords(now - size.read_at)} ago (cached for up to ${TRAY_SIZE_TTL_MS / 60_000} min).`;
+  const json = (extra: object) => JSON.stringify({ ...size, ...extra, read_at: new Date(size.read_at).toISOString() });
+  if (!size.count) return [`The plan tray is empty: nothing is waiting to be saved. ${checked}`, json({ idle_hours: null, expires_in_hours: null })].join("\n");
+  const idle = now - Date.parse(size.updated_at!);
+  const left = Date.parse(size.expires_at!) - now;
+  const kinds = Object.entries(size.kinds).map(([k, n]) => `${n} ${k}`).join(", ");
+  return [
+    `The plan tray has ${size.count} unsaved change${size.count === 1 ? "" : "s"} (${kinds})${size.added_by.length ? `, added by ${size.added_by.join(" and ")}` : ""}. ` +
+      `Started ${ageWords(now - Date.parse(size.created_at!))} ago, last changed ${ageWords(idle)} ago, ${size.status === "ready" ? "reviewed and ready to save" : size.status === "finalising" ? "being finalised" : "not finalised yet"}; ` +
+      `it expires in ${ageWords(Math.max(0, left))}. ${checked}`,
+    json({ idle_hours: Math.round((idle / HOUR_MS) * 10) / 10, expires_in_hours: Math.round((Math.max(0, left) / HOUR_MS) * 10) / 10 }),
+  ].join("\n");
+}
+
 /** A split given as a list of pairs (the first element is itself a list), not as one pair. */
 const isPairList = (split: number[] | number[][]): split is number[][] => Array.isArray(split[0]);
 
@@ -1323,6 +1343,22 @@ export const TOOLS: ToolDef[] = [
     }),
   }),
   defineTool({
+    name: "get_tray_size",
+    title: "Check the plan tray",
+    description:
+      "How many changes are waiting in the household's plan tray (what the editors staged in the site's chat but nobody has saved to the site yet): " +
+      "the number of cards and their kinds, who added them, when the tray was started and last changed, and when it expires (7 days after its first change; " +
+      "an expired tray's changes are lost). Use it to tell whether the tray still needs finalising and saving. It reads only; the answer can be up to 5 minutes old.",
+    inputSchema: {},
+    access: "read",
+    mcpOnly: true,
+    handler: safe(async () => {
+      if (!storeConfigured()) return ok("The plan tray isn't available: the server has no Supabase settings.");
+      const size = await traySize();
+      return ok(traySizeText(size, clock.now()));
+    }),
+  }),
+  defineTool({
     name: "get_use_by",
     title: "Get use-by dates",
     description:
@@ -1452,6 +1488,10 @@ export async function dispatch(name: string, args: unknown, caller: unknown, ctx
     console.warn(`Refused tool "${name}" (access ${access}) for ${describeCaller(caller)}`);
     return errorResult(`Not allowed: "${name}" changes the site, so it needs a signed-in editor.`);
   }
+  if (tool.mcpOnly && caller.role !== "agent") {
+    console.warn(`Refused tool "${name}" (MCP only) for ${describeCaller(caller)}`);
+    return errorResult(`Not allowed: "${name}" is only for the MCP agent.`);
+  }
   if (tool.editorOnly && caller.role !== "editor") {
     console.warn(`Refused tool "${name}" (editor only) for ${describeCaller(caller)}`);
     return errorResult(`Not allowed: "${name}" needs a signed-in editor.`);
@@ -1468,7 +1508,7 @@ export async function dispatch(name: string, args: unknown, caller: unknown, ctx
  * The model is only offered these, but dispatch() is what actually enforces access.
  */
 export function toolDefinitions(role: string): FunctionTool[] {
-  return TOOLS.filter((t) => roleMay(role, accessOf(t)) && (!t.editorOnly || role === "editor")).map((t) => {
+  return TOOLS.filter((t) => roleMay(role, accessOf(t)) && (!t.editorOnly || role === "editor") && (!t.mcpOnly || role === "agent")).map((t) => {
     const { $schema, ...parameters } = z.toJSONSchema(z.object(t.inputSchema), { target: "draft-7", io: "input", unrepresentable: "any" });
     return { type: "function", function: { name: t.name, description: t.description, parameters } };
   });

@@ -18,6 +18,9 @@ export async function cached<T>(key: string, load: () => Promise<T>, { ttl = CAC
   }
 }
 
+/** Drops one key (a writer on this instance knows its cached read is now wrong). */
+export const forget = (key: string) => entries.delete(key);
+
 const onClear: (() => void)[] = [];
 /** Other short-lived read caches (the branch snapshot in lib/github.ts) register here so one clearCache() drops them all. */
 export const registerClear = (fn: () => void) => onClear.push(fn);

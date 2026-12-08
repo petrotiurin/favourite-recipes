@@ -953,3 +953,64 @@ test("the list card can't be dropped: it follows next week", async () => {
   assert.notEqual(res.status, 200);
   assert.ok((await plan()).items.some((i: any) => i.kind === "list"));
 });
+
+// --- get_tray_size (MCP only, cached) -------------------------------------------------------------------------------------
+
+test("get_tray_size: the MCP agent sees how many changes wait in the tray, read from the database once per 5 minutes; a tray write on this instance shows at once", async () => {
+  const agent = tools.makeCaller({ role: "agent" });
+  let reads = 0;
+  const fetchBefore = supabase.fetch;
+  supabase.fetch = (url: any, init: any) => {
+    if (/\/rest\/v1\/trays\?/.test(String(url)) && (!init?.method || init.method === "GET") && /select=items%2Cstatus/.test(String(url))) reads++;
+    return fetchBefore(url, init);
+  };
+
+  const empty = await tools.dispatch("get_tray_size", {}, agent);
+  assert.equal(empty.isError, undefined);
+  assert.match(empty.content[0].text, /^The plan tray is empty/);
+  assert.equal(JSON.parse(empty.content[0].text.split("\n")[1]).count, 0);
+  await tools.dispatch("get_tray_size", {}, agent);
+  assert.equal(reads, 1, "the second read is served from the cache");
+
+  await say("add a new recipe: test pasta"); // stages a new recipe (and the list card): a tray write on this instance drops the cached size
+  const full = await tools.dispatch("get_tray_size", {}, agent);
+  const [line, json] = full.content[0].text.split("\n");
+  assert.match(line, /^The plan tray has 2 unsaved changes \(1 new, 1 list\), added by Owner\. .*not finalised yet; it expires in 7 days\./);
+  const size = JSON.parse(json);
+  assert.deepEqual([size.count, size.kinds, size.added_by, size.status], [2, { new: 1, list: 1 }, ["Owner"], "collecting"]);
+  assert.equal(reads, 2);
+
+  // another instance (or a person) changes the tray behind our back: the cached answer stands until it is 5 minutes old
+  supabase.tables.trays[0].items = supabase.tables.trays[0].items.slice(0, 1);
+  for (let i = 0; i < 5; i++) await tools.dispatch("get_tray_size", {}, agent);
+  assert.equal(reads, 2, "repeated reads don't touch the database");
+  assert.equal(JSON.parse((await tools.dispatch("get_tray_size", {}, agent)).content[0].text.split("\n")[1]).count, 2);
+  clock += 5 * 60 * 1000;
+  const later = JSON.parse((await tools.dispatch("get_tray_size", {}, agent)).content[0].text.split("\n")[1]);
+  assert.equal(later.count, 1, "read again once the cache is 5 minutes old");
+  assert.equal(reads, 3);
+
+  // an expired tray counts as empty, and reading it never purges it
+  clock += 8 * 24 * 60 * 60 * 1000;
+  assert.match((await tools.dispatch("get_tray_size", {}, agent)).content[0].text, /^The plan tray is empty/);
+  assert.equal(supabase.tables.trays.length, 1, "get_tray_size only reads");
+  supabase.fetch = fetchBefore;
+});
+
+test("get_tray_size is the MCP agent's only: on /mcp, never offered in the chat, refused for editors and visitors", async () => {
+  const { buildServer } = await import("../lib/server.ts");
+  const names = Object.keys((buildServer({ origin: "https://mcp.test" }) as any)._registeredTools);
+  assert.ok(names.includes("get_tray_size"));
+  for (const role of ["public", "editor"]) assert.ok(!tools.toolDefinitions(role).some((t: any) => t.function.name === "get_tray_size"), role);
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    for (const caller of [tools.makeCaller({ role: "public" }), tools.makeCaller({ role: "editor", userId: OWNER })]) {
+      const out = await tools.dispatch("get_tray_size", {}, caller);
+      assert.equal(out.isError, true);
+      assert.match(out.content[0].text, /only for the MCP agent/);
+    }
+  } finally {
+    console.warn = quiet;
+  }
+});
