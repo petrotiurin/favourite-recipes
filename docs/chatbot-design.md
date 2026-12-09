@@ -369,7 +369,13 @@ the on-screen keyboard is open (detected with `visualViewport`), it folds to one
 **D5. One tray per household** (decided, Q3): both editors, any device, any chat, see and add to
 the same tray. Stored in Supabase (`trays`: status, items JSON, list version, created at, updated
 at/by). Public callers can't see it (4.1). The panel loads the tray from `/chat` when it opens,
-like the chat itself; the site's pages still never load what they show at runtime.
+like the chat itself, and only once "who am I" (`GET /chat/me`) has said editor; the site's pages
+still never load what they show at runtime. Only that answer makes it an editor's chat: until then the browser is a visitor. When "who am I"
+can't be reached (a phone offline for a moment, a server error) the chat is the visitor's, a line
+under the header says the sign-in couldn't be checked, and it is asked again quietly on a timer,
+on opening the panel, on coming back to the page and on coming back online; once the server says
+editor, the editor's chat and the tray load. A failed tray load is retried the same way (`src/lib/chat/session.ts`
+`refreshMe`, `src/lib/chat/tray.ts` `loadTray`).
 
 #### Photos are generated when a recipe is staged (decided)
 
