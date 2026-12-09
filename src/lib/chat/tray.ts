@@ -130,41 +130,56 @@ function scheduleTrayPoll(app: ChatApp): void {
   if (waiting) app.trayTimer = setTimeout(() => void loadTray(app, { highlight: true }), 10000); // each load is a server dry run: poll slowly, and only while something is pending
 }
 
-/** Fetches the household's tray and draws it. A request in flight is joined, not repeated (each is a dry run on the server). */
+/** Waits before loading the tray again after the n-th failed load in a row (then every minute). */
+const TRAY_RETRY_MS = [3000, 5000, 10000, 30000, 60000];
+
+type TrayAnswer = { tray?: unknown; reading?: unknown };
+
+/** Takes GET /chat/plan's answer in and draws it. */
+function applyTray(app: ChatApp, j: TrayAnswer, opts?: { highlight?: boolean }): void {
+  let o = opts;
+  const next = cleanTray(j.tray, app.origin, app.config.photoBase);
+  app.trayReading = cleanReading(j.reading);
+  const wasSeen = app.traySeen;
+  const seen: Record<string, boolean> = {};
+  app.traySeen = seen;
+  if (next) next.items.forEach((i) => (seen[i.id] = true));
+  if (!wasSeen && o && o.highlight === undefined) o = {};
+  app.trayData = next;
+  const landed = !!wasSeen && !!next && next.items.some((i) => !wasSeen[i.id]);
+  const gone = !!wasSeen && Object.keys(wasSeen).some((id) => !seen[id]);
+  if (landed) app.autoFold = false; // something new landed: show it (unless the reader folded it: then the dot says so)
+  if ((landed || gone) && app.trayManualFold && !app.trayChanged) {
+    app.trayChanged = true;
+    saveTrayFold(app.session, app.trayManualFold, app.trayChanged);
+  }
+  if (app.trayDetail && (!next || !next.items.some((i) => i.id === app.trayDetail))) app.trayDetail = null;
+  renderTray(app, o && o.highlight && wasSeen ? { highlight: true, seen: wasSeen } : null); // compared with what was shown BEFORE this load
+  scheduleTrayPoll(app);
+}
+
+/**
+ * Fetches the household's tray and draws it (editors only). A request in flight is joined, not repeated (each is a dry run on the server). A load that fails (offline, a server error) is tried again, a little later each time, so the tray
+ * doesn't stay missing until something else happens to load it.
+ */
 export function loadTray(app: ChatApp, opts?: { highlight?: boolean }): Promise<void> {
   if (app.mode !== "editor" || !app.canSignIn || !app.auth.getSession()) return Promise.resolve();
   if (opts && opts.highlight) app.trayHighlight = true;
   if (app.trayLoading) return app.trayLoading;
   clearTimeout(app.trayTimer);
   const seq = ++app.traySeq;
-  let o: { highlight?: boolean } | undefined = app.trayHighlight ? { highlight: true } : opts;
+  const o: { highlight?: boolean } | undefined = app.trayHighlight ? { highlight: true } : opts;
   app.trayHighlight = false;
-  const request = trayCall(app, "GET", "/plan")
-    .then(
-      (res) => (res.ok ? res.json() : null),
-      () => null,
-    )
-    .then((j: { tray?: unknown; reading?: unknown } | null) => {
-      if (seq !== app.traySeq || app.mode !== "editor" || !j) return;
-      const next = cleanTray(j.tray, app.origin, app.config.photoBase);
-      app.trayReading = cleanReading(j.reading);
-      const wasSeen = app.traySeen;
-      const seen: Record<string, boolean> = {};
-      app.traySeen = seen;
-      if (next) next.items.forEach((i) => (seen[i.id] = true));
-      if (!wasSeen && o && o.highlight === undefined) o = {};
-      app.trayData = next;
-      const landed = !!wasSeen && !!next && next.items.some((i) => !wasSeen[i.id]);
-      const gone = !!wasSeen && Object.keys(wasSeen).some((id) => !seen[id]);
-      if (landed) app.autoFold = false; // something new landed: show it (unless the reader folded it: then the dot says so)
-      if ((landed || gone) && app.trayManualFold && !app.trayChanged) {
-        app.trayChanged = true;
-        saveTrayFold(app.session, app.trayManualFold, app.trayChanged);
-      }
-      if (app.trayDetail && (!next || !next.items.some((i) => i.id === app.trayDetail))) app.trayDetail = null;
-      renderTray(app, o && o.highlight && wasSeen ? { highlight: true, seen: wasSeen } : null); // compared with what was shown BEFORE this load
-      scheduleTrayPoll(app);
-    });
+  const request = fetchTray(app).then((j) => {
+    if (seq !== app.traySeq) return;
+    if ("retry" in j) {
+      if (j.retry) retryTray(app);
+      return;
+    }
+    app.trayFailures = 0;
+    if (app.mode !== "editor") return;
+    applyTray(app, j, o);
+  });
   app.trayLoading = request;
   const done = () => {
     if (app.trayLoading === request) app.trayLoading = null;
@@ -173,12 +188,40 @@ export function loadTray(app: ChatApp, opts?: { highlight?: boolean }): Promise<
   return request;
 }
 
+/** GET /chat/plan: its answer, or whether a failure is worth trying again (offline, a server error; not a refusal or an expired sign-in). */
+async function fetchTray(app: ChatApp): Promise<TrayAnswer | { retry: boolean }> {
+  let res: Response;
+  try {
+    res = await trayCall(app, "GET", "/plan");
+  } catch (err) {
+    return { retry: !(err instanceof Error && err.name === "AuthExpired") };
+  }
+  if (!res.ok) return { retry: res.status >= 500 || res.status === 429 || res.status === 408 };
+  try {
+    const j: unknown = await res.json();
+    return j && typeof j === "object" ? (j as TrayAnswer) : { retry: true };
+  } catch {
+    return { retry: true };
+  }
+}
+
+/** The tray didn't load: try again later (while this is an editor's open panel). */
+function retryTray(app: ChatApp): void {
+  const wait = TRAY_RETRY_MS[Math.min(app.trayFailures, TRAY_RETRY_MS.length - 1)];
+  app.trayFailures++;
+  clearTimeout(app.trayTimer);
+  app.trayTimer = setTimeout(() => {
+    if (app.mode === "editor" && !app.panelHidden) void loadTray(app, { highlight: true });
+  }, wait);
+}
+
 export function clearTray(app: ChatApp): void {
   app.trayLoading = null;
   app.traySeq++;
   app.trayData = null;
   app.trayReading = [];
   app.traySeen = null;
+  app.trayFailures = 0;
   app.trayMsg = "";
   app.trayDetail = null;
   clearTimeout(app.trayTimer);

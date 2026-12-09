@@ -6,7 +6,7 @@ import { onAuthChange, refreshMe } from "./session.ts";
 import { closeViewer } from "./photos.ts";
 import { closeGroupViewer, showPicker } from "./photo-groups.ts";
 import { loadUi } from "./storage.ts";
-import { narrowScreen, renderTray, setAutoFold } from "./tray.ts";
+import { loadTray, narrowScreen, renderTray, setAutoFold } from "./tray.ts";
 import { send } from "./turn.ts";
 
 /** On phones the panel is as tall as the visual viewport, so the input stays above the on-screen keyboard. */
@@ -133,6 +133,15 @@ export function start(app: ChatApp): () => void {
     { signal },
   );
   win.addEventListener("beforeunload", () => (app.leaving = true), { signal });
+  // Back on the page, or back online: a sign-in check that couldn't reach the server is asked again at once, and an editor's open
+  // panel without its tray loads it (a phone that slept or lost the network shouldn't leave the tray missing).
+  const recheck = () => {
+    if (doc.visibilityState === "hidden") return;
+    if (app.meFailed) void refreshMe(app);
+    else if (app.mode === "editor" && !app.panelHidden && !app.trayData) void loadTray(app);
+  };
+  doc.addEventListener("visibilitychange", recheck, { signal });
+  win.addEventListener("online", recheck, { signal });
   win.addEventListener("pageshow", (e) => (e as PageTransitionEvent).persisted && (app.leaving = false), { signal }); // back from the bfcache: alive again
 
   let liftQueued = false;

@@ -68,6 +68,8 @@ export function onAuthChange(app: ChatApp, _session: Session | null, info: AuthI
     handlePending(app);
     void refreshMe(app);
   } else if (info.type === "sign-out") {
+    app.meSeq++; // a check still on its way answers for the old session: dropped
+    stopMeRetry(app);
     const keepEmail = info.reason === "expired" ? app.me.email : "";
     app.me = { signedIn: false, email: "" };
     app.checkingMe = false;
@@ -160,16 +162,37 @@ export function loadConversation(app: ChatApp, id: string): Promise<void> {
     );
 }
 
-/** Asks the server who we are (it decides the role from the token) and shows the matching chat. */
+/** How long to wait before asking /chat/me again after the n-th failure in a row (then every 30 s). */
+const ME_RETRY_MS = [2000, 5000, 10000, 20000, 30000];
+
+function stopMeRetry(app: ChatApp): void {
+  clearTimeout(app.meTimer);
+  app.meTimer = undefined;
+  app.meFailed = false;
+  app.meTries = 0;
+}
+
+/**
+ * Asks the server who this is (GET /chat/me) and starts the editor's or the visitor's chat. Only the server's answer makes this an editor's
+ * chat: until it has said so this browser is a visitor. When the server can't be reached the chat is the visitor's, a line under the header
+ * says the sign-in couldn't be checked, and it is asked again quietly (on a timer, when the panel is opened, when the page comes back and
+ * when the phone is back online) until the server answers.
+ */
 export function refreshMe(app: ChatApp): Promise<void> {
+  clearTimeout(app.meTimer);
+  app.meTimer = undefined;
   if (!app.canSignIn || !app.auth.getSession()) {
+    stopMeRetry(app);
     app.me = { signedIn: false, email: "" };
     app.checkingMe = false;
     goPublic(app);
     return Promise.resolve();
   }
-  app.checkingMe = true;
-  app.renderAll();
+  const seq = ++app.meSeq;
+  if (!app.meFailed) {
+    app.checkingMe = true; // the first check: "Checking your sign-in…"; a retry leaves the visitor's chat as it is
+    app.renderAll();
+  }
   return authedFetch(app, `${app.apiBase}/me`)
     .then(async (res) => {
       if (!res.ok) {
@@ -190,6 +213,8 @@ export function refreshMe(app: ChatApp): Promise<void> {
     })
     .then(
       (j: { signedIn?: boolean; email?: unknown; role?: string; public_enabled?: boolean; last_reply?: { at?: unknown; conversation_id?: unknown } }) => {
+        if (seq !== app.meSeq) return; // a newer check (a sign-in, a retry) answers instead
+        stopMeRetry(app);
         app.me = { signedIn: !!j.signedIn, email: String(j.email || "") };
         app.checkingMe = false;
         // a reply that came while this browser wasn't looking (a follow-up after the photos were read): the bubble's dot
@@ -213,11 +238,28 @@ export function refreshMe(app: ChatApp): Promise<void> {
         } else goPublic(app);
       },
       (err: Error) => {
-        app.checkingMe = false;
-        if (err && err.name === "Locked") return app.lock("off");
-        if (err && err.name === "AuthExpired") return; // the sign-out event has taken the panel back to the visitor chat
+        if (seq !== app.meSeq) return;
+        if (err && err.name === "Locked") {
+          stopMeRetry(app);
+          app.checkingMe = false;
+          return app.lock("off");
+        }
+        if (err && err.name === "AuthExpired") {
+          stopMeRetry(app);
+          app.checkingMe = false;
+          return; // the sign-out event has taken the panel back to the visitor chat
+        }
+        if (!app.auth.getSession()) return void refreshMe(app); // signed out meanwhile: the visitor's chat
+        // Couldn't reach the server (offline, a timeout, a server error): the visitor's chat, with a line saying so, and ask again.
+        const wait = ME_RETRY_MS[Math.min(app.meTries, ME_RETRY_MS.length - 1)];
+        app.meTries++;
+        const first = !app.meFailed;
+        app.meFailed = true;
         app.me = { signedIn: false, email: "" };
-        goPublic(app); // couldn't reach the server: stay a visitor
+        app.checkingMe = false;
+        if (first || app.mode !== "public") goPublic(app);
+        else app.paintHeader();
+        app.meTimer = setTimeout(() => void refreshMe(app), wait);
       },
     );
 }

@@ -42,8 +42,9 @@ without the `recipes-chat-visit` sessionStorage marker, starts a new chat for ev
   pages, the bubble, header and panel. Components draw only what it holds; `redraw()` / `after()` are how a change reaches the DOM.
 - `turn.ts`: a message and its streamed answer, a dropped editor turn picked up from the server (`resumeTurn`), the page sent with it; `stream.ts` reads
   the event stream, typed by `shared/chat-events.ts` (`import type` only: a browser module must not import zod).
-- `session.ts`: requests with the token, `/chat/me`, the editor's chats and the chats list, thumbs up / down, sign-in from the chat (the sheet's wording).
-- `tray.ts` (and `tray-data.ts`, the tray's values and words): the plan tray, Finalise list, Save, Save now, clashes, "Publishing…".
+- `session.ts`: requests with the token, `/chat/me` (only its answer makes it an editor's chat; when it can't be reached the chat is the visitor's
+  with a line saying so, and it is asked again until it answers; the tray loads only after it says editor), the editor's chats and the chats list, thumbs up / down, sign-in from the chat (the sheet's wording).
+- `tray.ts` (and `tray-data.ts`, the tray's values and words): the plan tray (a failed load is tried again), Finalise list, Save, Save now, clashes, "Publishing…".
 - `photos.ts` (and `photo-files.ts`): photos picked, uploaded and sent, the reading of sent photos, a photo enlarged.
 - `photo-groups.ts`: the photo groups card's answers and preview, and its enlarged view (the group viewer, the "Belongs to" sheet).
 - `start.ts`: start-up, the phone's keyboard, the bubble lifted above sticky bars. `clean.ts`: what is kept of anything received; `render.ts`: the safe

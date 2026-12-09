@@ -625,6 +625,41 @@ describe("the plan tray", () => {
     route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, title: "Plan", messages: [{ role: "assistant", content: "Staged.", turn_id: "t1" }] }));
   });
 
+  it("/chat/me can't be reached: the visitor's chat with a line saying so, asked again until the server says editor", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    route("GET", `${API}/me`, () => Promise.reject(new TypeError("Failed to fetch")));
+    route("GET", `${API}/plan`, json(trayOf([newItem, listItem])));
+    await mount();
+    await click($(".chat-bubble"));
+    expect(text(".chat-banner")).toBe("Couldn't reach the server to check your sign-in, so the chat is read-only for now. Trying again…");
+    expect($(".chat-banner")!.hidden).toBe(false);
+    expect($(".chat-intro"), "the visitor's chat").not.toBeNull();
+    expect($(".chat-chats-btn")!.hidden, "no editor's chats without the server's answer").toBe(true);
+    expect($(".chat-tray")!.hidden).toBe(true);
+    expect(requests.some((r) => r.path === "/chat/plan"), "the tray waits for the server to say editor").toBe(false);
+    // the server answers on a later try: the editor's chat and the tray
+    route("GET", `${API}/me`, json({ signedIn: true, email: "owner@example.com", role: "editor" }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5100))); // the load and the panel opening were tries 1 and 2
+    await settle();
+    expect($(".chat-banner")!.hidden).toBe(true);
+    expect($(".chat-chats-btn")!.hidden).toBe(false);
+    expect($(".chat-tray")!.hidden).toBe(false);
+    expect($$(".tray-card").length).toBe(2);
+  });
+
+  it("a tray load that fails is tried again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    route("GET", `${API}/plan`, json({ error: "Upstream timeout" }, 504));
+    await mount();
+    await click($(".chat-bubble"));
+    expect($(".chat-tray")!.hidden).toBe(true);
+    route("GET", `${API}/plan`, json(trayOf([newItem, listItem])));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10100))); // the editor's load and the panel's both failed: the second wait
+    await settle();
+    expect($(".chat-tray")!.hidden).toBe(false);
+    expect($$(".tray-card").length).toBe(2);
+  });
+
   it("shows the household's cards, the balance and Finalise list; a card opens its staged recipe; × drops it", async () => {
     route("GET", `${API}/plan`, json(trayOf([newItem, listItem])));
     await mount();

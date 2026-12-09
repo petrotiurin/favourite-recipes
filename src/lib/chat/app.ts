@@ -18,7 +18,7 @@ import {
 } from "./storage.ts";
 import type { Reading, Tray, TrayButton, TrayItem } from "./tray-data.ts";
 import { closeViewer, paintPhotoLine, paintShelf, schedulePhotoPoll } from "./photos.ts";
-import { setListing } from "./session.ts";
+import { refreshMe, setListing } from "./session.ts";
 import { layoutPanel } from "./start.ts";
 import { loadTray, watchPublishing } from "./tray.ts";
 
@@ -138,6 +138,11 @@ export class ChatApp {
   mode: "public" | "editor" = "public";
   me = { signedIn: false, email: "" };
   checkingMe: boolean;
+  /** /chat/me couldn't be reached (offline, a server error): the visitor's chat until it answers; asked again on a timer, on opening the panel and on coming back. */
+  meFailed = false;
+  meTries = 0;
+  meSeq = 0;
+  meTimer: ReturnType<typeof setTimeout> | undefined;
   locked: Locked;
   listing = false;
   contextDismissed = false;
@@ -180,6 +185,8 @@ export class ChatApp {
   autoFold = false;
   autoFoldSuppressed = false;
   trayLoading: Promise<void> | null = null;
+  /** Failed tray loads in a row: the next try waits longer. */
+  trayFailures = 0;
   trayHighlight = false;
   /** Buttons on the tray's cards pressed since it was last drawn ("drop:<id>", "photo:<id>"): disabled until the next draw. */
   trayPressed = new Set<string>();
@@ -455,7 +462,11 @@ export class ChatApp {
       paintShelf(this);
     }
     this.head.title = editor && this.chat.title ? this.chat.title : "Recipe chat";
-    this.head.banner = this.me.signedIn && !editor ? `Signed in as ${this.me.email} — this account can't edit, so the chat is read-only.` : "";
+    this.head.banner = this.meFailed
+      ? "Couldn't reach the server to check your sign-in, so the chat is read-only for now. Trying again…"
+      : this.me.signedIn && !editor
+        ? `Signed in as ${this.me.email} — this account can't edit, so the chat is read-only.`
+        : "";
     this.redraw();
     if (!editor && this.listing) setListing(this, false);
   }
@@ -497,7 +508,8 @@ export class ChatApp {
     this.paintContext();
     layoutPanel(this);
     this.toBottom();
-    if (this.mode === "editor") void loadTray(this);
+    if (this.meFailed) void refreshMe(this);
+    else if (this.mode === "editor") void loadTray(this);
     if (!(opts && opts.restore)) this.after(() => this.els.input?.focus({ preventScroll: true })); // a restored panel must not pop the keyboard up
     this.saveUi();
   }
