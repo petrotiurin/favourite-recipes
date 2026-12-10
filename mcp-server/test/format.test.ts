@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { parseRecipe, serializeRecipe, slugify, tidyTitle, instructionWarnings, trailingText } from "../lib/recipe-format.ts";
+import { parseRecipe, serializeRecipe, slugify, tidyTitle, instructionWarnings, unusedIngredients, trailingText } from "../lib/recipe-format.ts";
 import { dishPrompt } from "../lib/image-generation.ts";
 import { isAllowedPath } from "../lib/github.ts";
 
@@ -43,6 +43,21 @@ test("dishPrompt: the user's description of the photo leads, over the house styl
 test("instruction warnings flag unbolded ingredients", () => {
   const w = instructionWarnings([{ name: "oats" }, { name: "honey" }], ["Mix the **oats** with honey"]);
   assert.deepEqual(w, ['Step 1 mentions "honey" without bolding it.']);
+});
+
+test("instruction warnings flag ingredients no step uses (a cut-off method), leniently", () => {
+  const ings = [
+    { name: "jumbo oats" }, { name: "oranges" }, { name: "egg whites" }, { name: "tahini (sesame paste)" }, { name: "honey" },
+    { name: "salt" }, { name: "frozen sweetcorn" }, { name: "hot stock" }, { name: "chives", optional: true },
+  ];
+  const steps = ["Combine the **oats** and the **zest of oranges**.", "Char the **corn**, add the **stock** and season.", "Bake for 20 minutes."];
+  assert.deepEqual(unusedIngredients(ings, steps), ["egg whites", "tahini (sesame paste)", "honey"]);
+  const w = instructionWarnings(ings, steps).filter((x) => x.startsWith("INGREDIENTS_NOT_IN_STEPS"));
+  assert.equal(w.length, 1);
+  assert.match(w[0], /no step uses "egg whites", "tahini \(sesame paste\)", "honey"/);
+  assert.match(w[0], /clearer or fuller photo/);
+  assert.deepEqual(unusedIngredients([{ name: "цукру" }], ["Додайте **цукор**."]), [], "inflected words count");
+  assert.deepEqual(unusedIngredients([{ name: "honey" }], []), [], "no method at all is reported elsewhere");
 });
 
 test("trailing text after the method is detected", () => {

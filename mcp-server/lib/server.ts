@@ -91,6 +91,9 @@ Rules the server enforces or expects:
 - Instructions: one action per array item, sentence case, no numbering (the server numbers them).
   Bold EVERY ingredient mention with **double asterisks**, ingredient noun only, e.g. "Stir the **oats** into the **yogurt**".
   Don't bold the dish itself ("the batter", "the burgers").
+  Every non-optional ingredient must be used in some step. One the steps never use (warning INGREDIENTS_NOT_IN_STEPS) means the method
+  is incomplete (a screenshot cut off, a step left out): tell the user which ones and ask whether they'll send a clearer or fuller
+  photo or want you to fill in the missing steps (then say which steps you wrote). Never save it silently or invent steps unasked.
 - Never repeat an amount in the instructions: it won't rescale with the servings selector, so it goes wrong as soon as someone
   cooks for a different number of people. Refer to the ingredient list instead. Wording to use:
     "add 37.5g **sugar**"                 -> "add half the **sugar**"; later "add the remaining **sugar**"

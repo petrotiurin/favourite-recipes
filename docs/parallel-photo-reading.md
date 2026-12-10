@@ -200,7 +200,9 @@ the panel show the same numbers, so "7 and 8 are one recipe" is never ambiguous.
      and the "check" conflicts;
    - runs the checks (a dry run of `create_recipe` through `runOperation` per recipe; a match against the catalogue and the
      **household's tray** for possible duplicates, 2.6; on the server, after the reader, so the reader itself never sees the
-     catalogue or the tray);
+     catalogue or the tray); a recipe with no title, ingredients or method, or whose steps never use some of its non-optional
+     ingredients (`unusedIngredients` in `lib/recipe-format.ts`: a screenshot cut off before the last steps), is reported
+     `incomplete` and isn't staged: the model asks the user for a better photo or offers to fill in the gaps;
    - stores the report as an `event` message in the conversation (below), sets `reported_at` on the photos, and starts the
      follow-up turn.
 
