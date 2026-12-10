@@ -23,7 +23,10 @@ ingredients:
 
 ## Instructions
 
-1. Preheat your oven to 130°C (fan) or set air fryer to 120°C.
-2. Line a large baking tray or the base of your air fryer basket. Combine **jumbo oats**, **pecans**, **dried cranberries**, **zest of oranges**, **ground ginger**, **ground allspice**, and **salt**, tossing everything together.
-3. If you are using an air fryer, spread the mixture in a loose, even layer on the basket, cooking at 120°C for 20 minutes, shaking or stirring. Or, use the baking tray at 130°C for 20-25 minutes, stirring once.
-4. Once cooked, take the granola out and leave it on the tray or in an airtight jar or container, store in a cool, dry place.
+1. Preheat your oven to 130°C (fan) or set the air fryer to 120°C, and line a large baking tray or the base of your air fryer basket.
+2. In a large bowl, combine the **jumbo oats**, **pecans**, **dried cranberries**, **zest of oranges**, **ground ginger**, **ground allspice** and **salt**, tossing everything together.
+3. Gently warm the **tahini** and **honey** together in a small pan (or briefly in the microwave) and stir until smooth and runny.
+4. In another bowl, whisk the **egg whites** until frothy, then whisk in the warm **tahini** and **honey**.
+5. Pour the wet mixture over the dry ingredients and stir well until every oat is coated.
+6. If you are using an air fryer, spread the mixture in a loose, even layer in the basket and cook at 120°C for 20 minutes, shaking or stirring halfway. Or spread it on the baking tray and bake at 130°C for 20-25 minutes, stirring once, until golden and crisp.
+7. Leave the granola to cool on the tray (it crisps up as it cools), then store it in an airtight jar or container in a cool, dry place.
