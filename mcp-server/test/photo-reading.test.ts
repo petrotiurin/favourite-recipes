@@ -508,6 +508,26 @@ test("a recipe already in the book is flagged and refused: add it to next week i
   assert.equal(trayItems().length, 0);
 });
 
+test("a method that never uses some ingredients (a screenshot cut off) is incomplete: not staged, and the model is told to offer a better photo or to fill the gaps", async () => {
+  const granola = fakeRead("Christmas Granola", {
+    recipe: {
+      ingredients: [
+        { amount: 250, amount_max: null, unit: "g", name: "granola", note: "", optional: false },
+        { amount: 2, amount_max: null, unit: null, name: "egg whites", note: "", optional: false },
+        { amount: 90, amount_max: null, unit: "g", name: "tahini (sesame paste)", note: "", optional: false },
+      ],
+      instructions: ["Toss the **granola** together.", "Bake for 20 minutes."],
+    },
+  });
+  reads[await colourKey(RED)] = granola;
+  const { conversation_id } = await say("add this", { images: [asUrl(await solid(RED))] });
+  const note = notes(conversation_id)[0].content;
+  assert.match(note.content, /incomplete: no step uses "egg whites", "tahini \(sesame paste\)"/);
+  assert.match(note.content, /Fill in the gaps/);
+  assert.match(note.summary, /1 incomplete/);
+  assert.equal(trayItems().length, 0, "nothing incomplete is staged");
+});
+
 // --- the queue ---------------------------------------------------------------------------------------------------------------------
 
 async function seedPhotos(n: any, { user = caller() }: any = {}) {

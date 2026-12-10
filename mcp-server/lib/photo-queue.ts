@@ -16,6 +16,7 @@ import { config } from "./config.ts";
 import { rest, q, clock, appendEvent, unhandledEvents, conversationById, lockHeld } from "./chat-store.ts";
 import { downloadUpload, dataUrl } from "./chat-uploads.ts";
 import { readPhotos, fieldsFromRead, findDuplicate, photoLabel, lacks, ReaderError, readerConfigured } from "./photo-reader.ts";
+import { unusedIngredients } from "./recipe-format.ts";
 import { askSame, groupingImage, groupPhotos, pairsToAsk, GroupingError, ASK_FROM } from "./photo-grouper.ts";
 import type { ReaderErrorKind } from "./types/photos.ts";
 import { PHOTO_READER_PROMPT_VERSION } from "./photo-reader-prompt.ts";
@@ -413,8 +414,11 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     const { fields, estimated, missing } = fieldsFromRead(read);
     const bits = [`${quote(fields.title || "(no title)")}`, `serves ${fields.serves}${estimated.includes("serves") ? " (estimated)" : ""}`, `${fields.calories} kcal${estimated.includes("calories") ? " (estimated)" : ""}`, `${fields.total_mins} min${estimated.includes("total_mins") ? " (estimated)" : ""}`];
     let status = "ok";
+    let unused: string[] = [];
     if (read.mixed_recipes) status = "may mix two recipes: ask the user which of these photos belong together (then join or split)";
     else if (missing.length) status = `incomplete: no ${missing.join(", no ")}`;
+    else if ((unused = unusedIngredients(fields.ingredients, fields.instructions)).length)
+      status = `incomplete: no step uses ${unused.map((n) => quote(n, 40)).join(", ")} (the method is probably cut off or a step is missing)`;
     else if (caller) {
       const check = await dryRunCheck(fields, caller);
       if (typeof check !== "string" && check.error) status = `problem: ${check.error}`;
@@ -460,7 +464,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     lines.push(`earlier: ${earlier.length} photo${earlier.length === 1 ? "" : "s"} (photo-${earlier[0].n} to photo-${earlier[earlier.length - 1].n}), ${staged} staged${failed.length ? `, unreadable: ${failed.join(", ")}` : ""}`);
   }
   lines.push(
-    "What to do now: stage every recipe marked ok straight away with stage_create_recipe({ from_photo: \"photo-N\" }) (one call each; pass only fields the user changed). Don't stage likely duplicates: say who already added them (stage with keep_both: true only if the user says to add theirs anyway). Don't ask about the unsure pairs or the ones to check: the site shows a card under your reply with those photos side by side and every recipe's photos, where the user answers and fixes the grouping (if there are any, say in a few words that a couple of photos need a look on the card below). Ask about the unreadable, incomplete or mixed photos with ask_user. Then one short line on what was added."
+    "What to do now: stage every recipe marked ok straight away with stage_create_recipe({ from_photo: \"photo-N\" }) (one call each; pass only fields the user changed). Don't stage likely duplicates: say who already added them (stage with keep_both: true only if the user says to add theirs anyway). Don't ask about the unsure pairs or the ones to check: the site shows a card under your reply with those photos side by side and every recipe's photos, where the user answers and fixes the grouping (if there are any, say in a few words that a couple of photos need a look on the card below). Ask about the unreadable, incomplete or mixed photos with ask_user. For an incomplete one, say what is missing (e.g. which ingredients no step uses) and offer to fill the gaps yourself or to wait for a clearer or fuller photo (chips like \"I'll send a better photo\" / \"Fill in the gaps\"); never stage it with the gap unmentioned, and if you fill the gaps, stage it with your steps added (stage_create_recipe with from_photo and the full instructions) and say which steps you wrote. Then one short line on what was added."
   );
   const recipes = meta.groups.length;
   // the panel's status line says what "to check" is, in plain words

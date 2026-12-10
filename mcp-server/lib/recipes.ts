@@ -13,6 +13,7 @@ import {
   setSection,
   renderInstructions,
   instructionWarnings,
+  unusedIngredientWarnings,
   trailingText,
   ingredientsOf,
 } from "./recipe-format.ts";
@@ -683,7 +684,12 @@ export async function updateRecipe(input: UpdateRecipeInput, batch: ChangeSet | 
   const subject = `Update recipe: ${data.title} (${summary.join(", ")})`;
   const commit = batch ? null : await cs.commit(subject + via("Updated"), caller);
 
-  const warnings = input.instructions ? instructionWarnings(ingredientsOf(data), input.instructions) : [];
+  const storedSteps = () => (sections.find((s) => s.heading?.toLowerCase() === "instructions")?.content || "").split("\n").filter((l) => /^\s*\d+[.)]\s/.test(l));
+  const warnings = input.instructions
+    ? instructionWarnings(ingredientsOf(data), input.instructions)
+    : input.ingredients !== undefined
+      ? unusedIngredientWarnings(ingredientsOf(data), storedSteps()) // new ingredients the steps never use
+      : [];
   return { slug, markdown, commit, subject, catalogueLines, warnings };
 }
 

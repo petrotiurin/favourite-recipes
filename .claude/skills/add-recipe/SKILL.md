@@ -27,6 +27,8 @@ From whatever the user gives you (pasted text, a photo of a recipe card, a link,
 
 If something essential is missing (no quantities, no image, unclear course), ask the user rather than guessing.
 
+**Check the steps use every ingredient.** Go through the ingredient list against the steps: every non-optional ingredient must be used in some step. One that no step uses means the method is incomplete (a screenshot cut off before the last steps, a missing second screenshot, a skipped step). Don't write the file like that and don't quietly invent steps: tell the user which ingredients the steps never use and ask whether they'll send a clearer or fuller photo (or the rest of the text / the link), or want you to fill in the missing steps yourself. If you fill them in, say which steps you wrote. (The MCP server warns about the same thing as `INGREDIENTS_NOT_IN_STEPS`.)
+
 ## 2. Markdown rules
 
 File: `recipes/<slug>.md`, where `<slug>` is the kebab-case of the title (lowercase, spaces → hyphens, strip punctuation). Frontmatter:

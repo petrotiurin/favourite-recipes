@@ -108,7 +108,63 @@ export function instructionWarnings(ingredients: { name: string }[], instruction
       if (re.test(s)) warnings.push(`Step ${idx + 1} mentions "${ing.name}" without bolding it.`);
     });
   }
-  return [...warnings, ...instructionQuantityWarnings(instructions)];
+  return [...warnings, ...instructionQuantityWarnings(instructions), ...unusedIngredientWarnings(ingredients, instructions)];
+}
+
+// Words that say what kind or state an ingredient is in, not what it is: "fresh", "ground", "red". An ingredient counts as used when any of its
+// other words (singular) appears in a step, bolded or not, so "**zest of oranges**" uses "oranges" and "heat the oil" uses "olive oil".
+const DESCRIPTOR = new Set([
+  "a", "an", "and", "of", "or", "the", "with", "for", "in", "to", "fresh", "freshly", "ground", "dried", "frozen", "tinned", "canned", "large", "small",
+  "medium", "big", "baby", "red", "green", "white", "black", "yellow", "brown", "golden", "sweet", "light", "dark", "plain", "whole", "extra", "virgin",
+  "fine", "finely", "coarse", "chopped", "sliced", "diced", "grated", "minced", "low", "fat", "free", "reduced", "organic", "ripe", "raw", "cooked",
+  "unsalted", "salted", "smoked", "skinless", "boneless", "paste", "powder", "sauce", "juice", "zest", "leaf", "leaves", "hot", "cold", "cube",
+  "tin", "can", "jar", "pack", "veg",
+]);
+const singularWord = (w: string): string => (w.length > 3 ? w.replace(/ies$/, "y").replace(/(ch|sh|ss|x|o)es$/, "$1").replace(/([^s])s$/, "$1") : w);
+const wordsOf = (s: string): string[] => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(singularWord);
+/** One word of an ingredient found among a step's words: the same word, a compound ("sweetcorn" / "corn"), or the same stem in an inflected language ("цукру" / "цукор"). */
+function wordUsed(w: string, used: Set<string>): boolean {
+  if (used.has(w)) return true;
+  for (const u of used) {
+    if (u.length >= 4 && w.length >= 4 && (w.includes(u) || u.includes(w))) return true;
+    if (/[^\x00-\x7f]/.test(w + u)) {
+      let k = 0;
+      while (k < w.length && w[k] === u[k]) k++;
+      if (k >= Math.max(3, Math.min(w.length, u.length) - 2)) return true;
+    }
+  }
+  return false;
+}
+/** Salt and pepper are often used as "season" without being named. */
+const SEASONING = new Set(["salt", "pepper", "peppercorn", "seasoning"]);
+
+/** The non-optional ingredients that no step uses: the method is likely cut off (a screenshot missing steps) or a step left out. */
+export function unusedIngredients(ingredients: { name: string; optional?: boolean }[], instructions: string[]): string[] {
+  if (!instructions.length) return [];
+  const used = new Set(instructions.flatMap(wordsOf));
+  const seasons = instructions.some((s) => /\bseason/i.test(s));
+  return ingredients
+    .filter((ing) => !ing.optional && ing.name?.trim())
+    .filter((ing) => {
+      const all = wordsOf(ing.name.replace(/\([^)]*\)/g, " ")); // "tahini (sesame paste)" is tahini
+      const words = all.filter((w) => !DESCRIPTOR.has(w));
+      const key = words.length ? words : all; // "red paste" alone still has to be found
+      if (seasons && key.some((w) => SEASONING.has(w))) return false;
+      return !key.some((w) => wordUsed(w, used));
+    })
+    .map((ing) => ing.name.trim());
+}
+
+/** Soft check: warn when listed ingredients never appear in the method, and say what to do about it. */
+export function unusedIngredientWarnings(ingredients: { name: string; optional?: boolean }[], instructions: string[]): string[] {
+  const unused = unusedIngredients(ingredients, instructions);
+  if (!unused.length) return [];
+  const list = unused.map((n) => `"${n}"`).join(", ");
+  return [
+    `INGREDIENTS_NOT_IN_STEPS: no step uses ${list}. The method is probably incomplete (a screenshot cut off before the last steps, or a step ` +
+      `left out). Don't save it like this and don't guess silently: tell the user which ingredients the steps never use and ask whether they ` +
+      `will send a clearer or fuller photo / the rest of the text, or want you to fill in the missing steps yourself (then say which steps you wrote).`,
+  ];
 }
 
 // An amount with a unit (or a bare number) right before a bolded ingredient,
