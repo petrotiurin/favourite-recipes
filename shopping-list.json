@@ -69,7 +69,8 @@
           "quantity": "1",
           "recipes": [
             "nutritionist-heal-me-chicken-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chestnut mushrooms",
@@ -88,7 +89,8 @@
           "recipes": [
             "honey-salmon-with-sesame-avocado-crush",
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Cucumbers",
@@ -100,7 +102,8 @@
           "amounts": {
             "honey-salmon-with-sesame-avocado-crush": 0.25,
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.75
-          }
+          },
+          "have": 1
         },
         {
           "name": "Dill",
@@ -128,7 +131,8 @@
             "honey-salmon-with-sesame-avocado-crush": 1,
             "nutritionist-heal-me-chicken-soup": 1,
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 1
-          }
+          },
+          "have": true
         },
         {
           "name": "Green peppers",
@@ -141,7 +145,8 @@
           "quantity": "0.5",
           "recipes": [
             "nutritionist-heal-me-chicken-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Limes",
@@ -173,7 +178,8 @@
           "amounts": {
             "creamy-oatmeal-risotto-with-mushrooms": 0.48,
             "nutritionist-heal-me-chicken-soup": 0.52
-          }
+          },
+          "have": 1
         },
         {
           "name": "Parsley",
@@ -185,14 +191,16 @@
           "amounts": {
             "nutritionist-heal-me-chicken-soup": 0.48,
             "smashed-breakfast-sausage-tacos": 0.02
-          }
+          },
+          "have": true
         },
         {
           "name": "Red chillies",
           "quantity": "0.5",
           "recipes": [
             "honey-salmon-with-sesame-avocado-crush"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Red onions",
@@ -204,7 +212,8 @@
           "amounts": {
             "spicy-tuna-melt": 0.5,
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.5
-          }
+          },
+          "have": 1
         },
         {
           "name": "Rosemary",
@@ -225,7 +234,8 @@
             "detox-gyoza-soup": 2,
             "honey-salmon-with-sesame-avocado-crush": 2,
             "smashed-breakfast-sausage-tacos": 2
-          }
+          },
+          "have": 4
         },
         {
           "name": "Thyme",
@@ -355,7 +365,8 @@
           "quantity": "10g",
           "recipes": [
             "creamy-oatmeal-risotto-with-mushrooms"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -391,14 +402,16 @@
           "quantity": "2.5g",
           "recipes": [
             "nutritionist-heal-me-chicken-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Jalapeños",
           "quantity": "30g",
           "recipes": [
             "spicy-tuna-melt"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Pickles",
@@ -412,7 +425,8 @@
           "quantity": "24g",
           "recipes": [
             "spicy-tuna-melt"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Tuna",
@@ -435,28 +449,32 @@
             "smashed-breakfast-sausage-tacos",
             "spicy-tuna-melt",
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Brown rice",
           "quantity": "75g",
           "recipes": [
             "nutritionist-heal-me-chicken-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chia seeds",
           "quantity": "6g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chicken stock cubes",
           "quantity": "1",
           "recipes": [
             "nutritionist-heal-me-chicken-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chilli flakes",
@@ -468,28 +486,32 @@
           "amounts": {
             "smashed-breakfast-sausage-tacos": null,
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.3
-          }
+          },
+          "have": true
         },
         {
           "name": "Chilli oil",
           "quantity": "10ml",
           "recipes": [
             "detox-gyoza-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Cooked rice (pouches)",
           "quantity": "250g",
           "recipes": [
             "honey-salmon-with-sesame-avocado-crush"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Fish sauce",
           "quantity": "30ml",
           "recipes": [
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Honey",
@@ -503,7 +525,8 @@
             "big-batch-raspberry-ripple-bircher": 7,
             "honey-salmon-with-sesame-avocado-crush": 7,
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 14
-          }
+          },
+          "have": true
         },
         {
           "name": "Miso soup sachets",
@@ -526,7 +549,8 @@
             "honey-salmon-with-sesame-avocado-crush",
             "nutritionist-heal-me-chicken-soup",
             "smashed-breakfast-sausage-tacos"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Peanuts",
@@ -540,7 +564,8 @@
           "quantity": "30ml",
           "recipes": [
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Rolled oats",
@@ -564,14 +589,16 @@
             "smashed-breakfast-sausage-tacos",
             "spicy-tuna-melt",
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Sesame oil",
           "quantity": "5ml",
           "recipes": [
             "honey-salmon-with-sesame-avocado-crush"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Sesame seeds",
@@ -585,14 +612,16 @@
           "quantity": "30ml",
           "recipes": [
             "detox-gyoza-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Sugar",
           "quantity": "4g",
           "recipes": [
             "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Tabasco",
@@ -612,7 +641,8 @@
           "quantity": "20ml",
           "recipes": [
             "spicy-tuna-melt"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -624,7 +654,8 @@
           "quantity": "75g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Gyoza",
@@ -635,5 +666,6 @@
         }
       ]
     }
-  ]
+  ],
+  "stocktake": "2026-12-11T22:32:11.301Z"
 }
