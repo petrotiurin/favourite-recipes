@@ -1,34 +1,26 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-12-11",
   "recipes": [
-    "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-    "avocado-toast",
-    "crispy-baked-cod-katsu-curry",
-    "fish-pie-en-croute",
-    "healthy-christmas-spice-granola",
-    "hot-honey-sticky-fig-cottage-cheese-toasts",
-    "maple-chicken-breakfast-sausage-muffins",
-    "my-ultimate-christmas-salad",
-    "roasted-strawberry-cheesecake-chia-puddings",
-    "sesame-avocado-chopped-chicken-bowl",
-    "smoked-salmon-cream-cheese-flatbreads",
-    "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad",
-    "super-greens-broccoli-and-smoked-cheddar-soup"
+    "big-batch-raspberry-ripple-bircher",
+    "breakfast-quesadillas",
+    "creamy-oatmeal-risotto-with-mushrooms",
+    "detox-gyoza-soup",
+    "honey-salmon-with-sesame-avocado-crush",
+    "nutritionist-heal-me-chicken-soup",
+    "smashed-breakfast-sausage-tacos",
+    "spicy-tuna-melt",
+    "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
   ],
   "servings": {
-    "50g-protein-toasties-the-bct-brie-cranberry-turkey": 4,
-    "avocado-toast": 4,
-    "crispy-baked-cod-katsu-curry": 4,
-    "fish-pie-en-croute": 4,
-    "healthy-christmas-spice-granola": 4,
-    "hot-honey-sticky-fig-cottage-cheese-toasts": 4,
-    "maple-chicken-breakfast-sausage-muffins": 4,
-    "my-ultimate-christmas-salad": 4,
-    "roasted-strawberry-cheesecake-chia-puddings": 2,
-    "sesame-avocado-chopped-chicken-bowl": 4,
-    "smoked-salmon-cream-cheese-flatbreads": 4,
-    "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 4,
-    "super-greens-broccoli-and-smoked-cheddar-soup": 4
+    "big-batch-raspberry-ripple-bircher": 4,
+    "breakfast-quesadillas": 4,
+    "creamy-oatmeal-risotto-with-mushrooms": 4,
+    "detox-gyoza-soup": 4,
+    "honey-salmon-with-sesame-avocado-crush": 4,
+    "nutritionist-heal-me-chicken-soup": 4,
+    "smashed-breakfast-sausage-tacos": 4,
+    "spicy-tuna-melt": 4,
+    "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 4
   },
   "sections": [
     {
@@ -38,241 +30,215 @@
           "name": "Avocados",
           "quantity": "1.5",
           "recipes": [
-            "sesame-avocado-chopped-chicken-bowl",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "honey-salmon-with-sesame-avocado-crush",
+            "smashed-breakfast-sausage-tacos"
           ],
           "amounts": {
-            "sesame-avocado-chopped-chicken-bowl": 1,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 0.5
+            "honey-salmon-with-sesame-avocado-crush": 1,
+            "smashed-breakfast-sausage-tacos": 0.5
           }
         },
         {
-          "name": "Basil",
-          "quantity": "1 bunch",
+          "name": "Bok choy",
+          "quantity": "2",
           "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts"
+            "detox-gyoza-soup"
           ]
         },
         {
-          "name": "Broccoli",
-          "quantity": "200g",
+          "name": "Butternut squash",
+          "quantity": "100g",
           "recipes": [
-            "super-greens-broccoli-and-smoked-cheddar-soup"
-          ]
-        },
-        {
-          "name": "Brussels sprouts",
-          "quantity": "133g",
-          "recipes": [
-            "my-ultimate-christmas-salad"
+            "nutritionist-heal-me-chicken-soup"
           ]
         },
         {
           "name": "Carrots",
-          "quantity": "2",
+          "quantity": "3",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ]
-        },
-        {
-          "name": "Celery (sticks)",
-          "quantity": "2.5",
-          "recipes": [
-            "fish-pie-en-croute",
-            "super-greens-broccoli-and-smoked-cheddar-soup"
+            "detox-gyoza-soup",
+            "nutritionist-heal-me-chicken-soup"
           ],
           "amounts": {
-            "fish-pie-en-croute": 1,
-            "super-greens-broccoli-and-smoked-cheddar-soup": 1.5
+            "detox-gyoza-soup": 2,
+            "nutritionist-heal-me-chicken-soup": 1
           }
         },
         {
-          "name": "Cherry tomatoes",
-          "quantity": "160g",
+          "name": "Celery (sticks)",
+          "quantity": "1",
           "recipes": [
-            "sesame-avocado-chopped-chicken-bowl"
+            "nutritionist-heal-me-chicken-soup"
           ]
         },
         {
-          "name": "Coriander",
-          "quantity": "1 bunch",
+          "name": "Chestnut mushrooms",
+          "quantity": "220g",
           "recipes": [
-            "sesame-avocado-chopped-chicken-bowl"
+            "creamy-oatmeal-risotto-with-mushrooms",
+            "nutritionist-heal-me-chicken-soup"
+          ],
+          "amounts": {
+            "creamy-oatmeal-risotto-with-mushrooms": 200,
+            "nutritionist-heal-me-chicken-soup": 20
+          }
+        },
+        {
+          "name": "Coriander",
+          "recipes": [
+            "honey-salmon-with-sesame-avocado-crush",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ]
         },
         {
           "name": "Cucumbers",
-          "quantity": "1.5",
+          "quantity": "1",
           "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "sesame-avocado-chopped-chicken-bowl",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "honey-salmon-with-sesame-avocado-crush",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ],
           "amounts": {
-            "crispy-baked-cod-katsu-curry": 0.5,
-            "sesame-avocado-chopped-chicken-bowl": 0.5,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 0.5
+            "honey-salmon-with-sesame-avocado-crush": 0.25,
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.75
           }
         },
         {
           "name": "Dill",
-          "note": "optional",
+          "quantity": "2.5 bunches",
           "recipes": [
-            "smoked-salmon-cream-cheese-flatbreads"
-          ]
-        },
-        {
-          "name": "Figs",
-          "quantity": "2",
-          "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts"
-          ]
-        },
-        {
-          "name": "Garlic",
-          "quantity": "3.5 cloves",
-          "recipes": [
-            "fish-pie-en-croute",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "nutritionist-heal-me-chicken-soup",
+            "spicy-tuna-melt"
           ],
           "amounts": {
-            "fish-pie-en-croute": 2,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 1.5
-          },
-          "have": true
-        },
-        {
-          "name": "Granny Smith apples",
-          "quantity": "0.5",
-          "recipes": [
-            "my-ultimate-christmas-salad"
-          ]
-        },
-        {
-          "name": "Leeks",
-          "quantity": "2.5",
-          "recipes": [
-            "fish-pie-en-croute",
-            "super-greens-broccoli-and-smoked-cheddar-soup"
-          ],
-          "amounts": {
-            "fish-pie-en-croute": 1,
-            "super-greens-broccoli-and-smoked-cheddar-soup": 1.5
+            "nutritionist-heal-me-chicken-soup": 0.03,
+            "spicy-tuna-melt": 2.48
           }
         },
         {
-          "name": "Lemons",
-          "quantity": "1",
+          "name": "Garlic",
+          "quantity": "5 cloves",
           "recipes": [
-            "fish-pie-en-croute",
-            "my-ultimate-christmas-salad",
-            "smoked-salmon-cream-cheese-flatbreads",
-            "super-greens-broccoli-and-smoked-cheddar-soup"
+            "creamy-oatmeal-risotto-with-mushrooms",
+            "honey-salmon-with-sesame-avocado-crush",
+            "nutritionist-heal-me-chicken-soup",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ],
           "amounts": {
-            "fish-pie-en-croute": 0.83,
-            "my-ultimate-christmas-salad": 0.17,
-            "smoked-salmon-cream-cheese-flatbreads": null,
-            "super-greens-broccoli-and-smoked-cheddar-soup": null
-          },
-          "have": true
+            "creamy-oatmeal-risotto-with-mushrooms": 2,
+            "honey-salmon-with-sesame-avocado-crush": 1,
+            "nutritionist-heal-me-chicken-soup": 1,
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 1
+          }
+        },
+        {
+          "name": "Green peppers",
+          "recipes": [
+            "breakfast-quesadillas"
+          ]
+        },
+        {
+          "name": "Lemons",
+          "quantity": "0.5",
+          "recipes": [
+            "nutritionist-heal-me-chicken-soup"
+          ]
         },
         {
           "name": "Limes",
-          "quantity": "1",
+          "quantity": "3",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
+            "honey-salmon-with-sesame-avocado-crush",
+            "smashed-breakfast-sausage-tacos",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+          ],
+          "amounts": {
+            "honey-salmon-with-sesame-avocado-crush": 1,
+            "smashed-breakfast-sausage-tacos": 1,
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 1
+          }
+        },
+        {
+          "name": "Mint",
+          "recipes": [
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ]
         },
         {
           "name": "Onions",
-          "quantity": "1.5",
+          "quantity": "1",
           "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "creamy-oatmeal-risotto-with-mushrooms",
+            "nutritionist-heal-me-chicken-soup"
           ],
           "amounts": {
-            "crispy-baked-cod-katsu-curry": 1,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 0.5
+            "creamy-oatmeal-risotto-with-mushrooms": 0.48,
+            "nutritionist-heal-me-chicken-soup": 0.52
           }
-        },
-        {
-          "name": "Oranges",
-          "quantity": "2",
-          "recipes": [
-            "healthy-christmas-spice-granola"
-          ]
         },
         {
           "name": "Parsley",
           "quantity": "0.5 bunch",
           "recipes": [
-            "fish-pie-en-croute"
+            "nutritionist-heal-me-chicken-soup",
+            "smashed-breakfast-sausage-tacos"
+          ],
+          "amounts": {
+            "nutritionist-heal-me-chicken-soup": 0.48,
+            "smashed-breakfast-sausage-tacos": 0.02
+          }
+        },
+        {
+          "name": "Red chillies",
+          "quantity": "0.5",
+          "recipes": [
+            "honey-salmon-with-sesame-avocado-crush"
           ]
         },
         {
           "name": "Red onions",
-          "quantity": "0.5",
-          "recipes": [
-            "my-ultimate-christmas-salad",
-            "smoked-salmon-cream-cheese-flatbreads"
-          ],
-          "amounts": {
-            "my-ultimate-christmas-salad": 0.17,
-            "smoked-salmon-cream-cheese-flatbreads": 0.33
-          },
-          "have": true
-        },
-        {
-          "name": "Shallots",
           "quantity": "1",
           "recipes": [
-            "fish-pie-en-croute"
-          ]
-        },
-        {
-          "name": "Spinach",
-          "quantity": "187g",
-          "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-            "sesame-avocado-chopped-chicken-bowl",
-            "super-greens-broccoli-and-smoked-cheddar-soup"
+            "spicy-tuna-melt",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ],
           "amounts": {
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey": 40,
-            "sesame-avocado-chopped-chicken-bowl": 80,
-            "super-greens-broccoli-and-smoked-cheddar-soup": 67
+            "spicy-tuna-melt": 0.5,
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.5
           }
         },
         {
-          "name": "Spring onions",
-          "quantity": "5.5",
+          "name": "Rosemary",
+          "quantity": "0.5 bunch",
           "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-            "crispy-baked-cod-katsu-curry",
-            "sesame-avocado-chopped-chicken-bowl",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
-          ],
-          "amounts": {
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey": 2,
-            "crispy-baked-cod-katsu-curry": 1,
-            "sesame-avocado-chopped-chicken-bowl": 2,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 0.5
-          },
-          "have": 6
+            "nutritionist-heal-me-chicken-soup"
+          ]
         },
         {
-          "name": "Strawberries",
-          "quantity": "300g",
+          "name": "Spring onions",
+          "quantity": "6",
           "recipes": [
-            "roasted-strawberry-cheesecake-chia-puddings"
+            "detox-gyoza-soup",
+            "honey-salmon-with-sesame-avocado-crush",
+            "smashed-breakfast-sausage-tacos"
+          ],
+          "amounts": {
+            "detox-gyoza-soup": 2,
+            "honey-salmon-with-sesame-avocado-crush": 2,
+            "smashed-breakfast-sausage-tacos": 2
+          }
+        },
+        {
+          "name": "Thyme",
+          "quantity": "0.5 bunch",
+          "recipes": [
+            "creamy-oatmeal-risotto-with-mushrooms"
           ]
         },
         {
           "name": "Tomatoes",
-          "quantity": "1",
+          "quantity": "2",
           "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
+            "smashed-breakfast-sausage-tacos"
           ]
         }
       ]
@@ -281,64 +247,37 @@
       "name": "Meat & fish",
       "items": [
         {
-          "name": "Chicken breasts",
-          "quantity": "4",
+          "name": "Bacon",
           "recipes": [
-            "sesame-avocado-chopped-chicken-bowl",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
-          ],
-          "amounts": {
-            "sesame-avocado-chopped-chicken-bowl": 1.66,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 2.34
-          }
+            "breakfast-quesadillas"
+          ]
         },
         {
-          "name": "Cod fillets",
-          "quantity": "2",
+          "name": "Chicken chipolata sausages",
+          "quantity": "8",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
+            "smashed-breakfast-sausage-tacos"
           ]
         },
         {
           "name": "Cooked chicken",
           "quantity": "200g",
           "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
+            "nutritionist-heal-me-chicken-soup"
           ]
         },
         {
-          "name": "Fish pie mix",
-          "quantity": "300g",
+          "name": "Salmon fillets",
+          "quantity": "2",
           "recipes": [
-            "fish-pie-en-croute"
+            "honey-salmon-with-sesame-avocado-crush"
           ]
         },
         {
-          "name": "Minced chicken",
-          "quantity": "160g",
+          "name": "Sirloin steaks",
+          "quantity": "2",
           "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
-          ]
-        },
-        {
-          "name": "Parma ham",
-          "quantity": "4 slices",
-          "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts"
-          ]
-        },
-        {
-          "name": "Smoked pancetta rashers",
-          "quantity": "2.5",
-          "recipes": [
-            "my-ultimate-christmas-salad"
-          ]
-        },
-        {
-          "name": "Smoked salmon",
-          "quantity": "100g",
-          "recipes": [
-            "smoked-salmon-cream-cheese-flatbreads"
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ]
         }
       ]
@@ -347,106 +286,75 @@
       "name": "Dairy & eggs",
       "items": [
         {
-          "name": "Blue cheese",
-          "quantity": "27g",
+          "name": "Cheese",
           "recipes": [
-            "my-ultimate-christmas-salad"
+            "breakfast-quesadillas"
           ]
-        },
-        {
-          "name": "Brie",
-          "quantity": "100g",
-          "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
-          ]
-        },
-        {
-          "name": "Cottage cheese",
-          "quantity": "540g",
-          "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-            "hot-honey-sticky-fig-cottage-cheese-toasts",
-            "maple-chicken-breakfast-sausage-muffins",
-            "roasted-strawberry-cheesecake-chia-puddings"
-          ],
-          "amounts": {
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey": 60,
-            "hot-honey-sticky-fig-cottage-cheese-toasts": 300,
-            "maple-chicken-breakfast-sausage-muffins": 30,
-            "roasted-strawberry-cheesecake-chia-puddings": 150
-          }
-        },
-        {
-          "name": "Cream cheese",
-          "quantity": "45g",
-          "recipes": [
-            "fish-pie-en-croute",
-            "smoked-salmon-cream-cheese-flatbreads"
-          ],
-          "amounts": {
-            "fish-pie-en-croute": 15,
-            "smoked-salmon-cream-cheese-flatbreads": 30
-          }
         },
         {
           "name": "Eggs",
-          "quantity": "4",
+          "quantity": "3",
           "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "fish-pie-en-croute",
-            "healthy-christmas-spice-granola"
+            "breakfast-quesadillas",
+            "detox-gyoza-soup",
+            "nutritionist-heal-me-chicken-soup"
           ],
           "amounts": {
-            "crispy-baked-cod-katsu-curry": 1,
-            "fish-pie-en-croute": 1,
-            "healthy-christmas-spice-granola": 2
-          },
-          "have": true
+            "breakfast-quesadillas": null,
+            "detox-gyoza-soup": 2,
+            "nutritionist-heal-me-chicken-soup": 1
+          }
         },
         {
           "name": "Feta cheese",
-          "quantity": "100g",
+          "quantity": "40g",
           "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts"
+            "smashed-breakfast-sausage-tacos"
           ]
         },
         {
           "name": "Greek yogurt",
-          "quantity": "328g",
+          "quantity": "280g",
           "recipes": [
-            "my-ultimate-christmas-salad",
-            "roasted-strawberry-cheesecake-chia-puddings",
-            "sesame-avocado-chopped-chicken-bowl",
-            "smoked-salmon-cream-cheese-flatbreads",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "big-batch-raspberry-ripple-bircher",
+            "spicy-tuna-melt"
           ],
           "amounts": {
-            "my-ultimate-christmas-salad": 20,
-            "roasted-strawberry-cheesecake-chia-puddings": 100,
-            "sesame-avocado-chopped-chicken-bowl": 30,
-            "smoked-salmon-cream-cheese-flatbreads": 120,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": 58
+            "big-batch-raspberry-ripple-bircher": 250,
+            "spicy-tuna-melt": 30
           }
         },
         {
-          "name": "Milk",
-          "quantity": "150ml",
+          "name": "Mature Cheddar cheese",
+          "quantity": "100g",
           "recipes": [
-            "roasted-strawberry-cheesecake-chia-puddings"
+            "spicy-tuna-melt"
           ]
         },
         {
-          "name": "Red Leicester",
+          "name": "Milk",
+          "quantity": "58ml",
+          "recipes": [
+            "big-batch-raspberry-ripple-bircher",
+            "breakfast-quesadillas"
+          ],
+          "amounts": {
+            "big-batch-raspberry-ripple-bircher": 58,
+            "breakfast-quesadillas": null
+          }
+        },
+        {
+          "name": "Mozzarella",
           "quantity": "40g",
           "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
+            "creamy-oatmeal-risotto-with-mushrooms"
           ]
         },
         {
-          "name": "Smoked cheddar",
-          "quantity": "53g",
+          "name": "Parmesan cheese",
+          "quantity": "10g",
           "recipes": [
-            "super-greens-broccoli-and-smoked-cheddar-soup"
+            "creamy-oatmeal-risotto-with-mushrooms"
           ]
         }
       ]
@@ -455,39 +363,23 @@
       "name": "Bakery",
       "items": [
         {
-          "name": "Bread",
-          "quantity": "4 slices",
-          "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
-          ]
-        },
-        {
-          "name": "English muffins",
-          "quantity": "2",
-          "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
-          ]
-        },
-        {
-          "name": "Fresh wholemeal breadcrumbs",
-          "quantity": "4g",
-          "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
-          ]
-        },
-        {
-          "name": "Ready-rolled puff pastry",
-          "quantity": "320g",
-          "recipes": [
-            "fish-pie-en-croute"
-          ]
-        },
-        {
           "name": "Sourdough",
           "quantity": "2 slices",
           "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts"
+            "spicy-tuna-melt"
           ]
+        },
+        {
+          "name": "Tortillas",
+          "quantity": "4",
+          "recipes": [
+            "breakfast-quesadillas",
+            "smashed-breakfast-sausage-tacos"
+          ],
+          "amounts": {
+            "breakfast-quesadillas": null,
+            "smashed-breakfast-sausage-tacos": 4
+          }
         }
       ]
     },
@@ -495,62 +387,39 @@
       "name": "Tins & jars",
       "items": [
         {
-          "name": "Capers",
-          "quantity": "10g",
-          "recipes": [
-            "smoked-salmon-cream-cheese-flatbreads"
-          ],
-          "have": true
-        },
-        {
-          "name": "Chickpeas",
-          "quantity": "200g",
-          "recipes": [
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
-          ]
-        },
-        {
-          "name": "Cranberry sauce",
-          "quantity": "12g",
-          "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
-          ]
-        },
-        {
           "name": "Ginger paste",
-          "quantity": "10g",
+          "quantity": "2.5g",
           "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "sesame-avocado-chopped-chicken-bowl"
-          ],
-          "amounts": {
-            "crispy-baked-cod-katsu-curry": 5,
-            "sesame-avocado-chopped-chicken-bowl": 5
-          },
-          "have": true
+            "nutritionist-heal-me-chicken-soup"
+          ]
         },
         {
           "name": "Jalapeños",
-          "quantity": "7.5g",
+          "quantity": "30g",
           "recipes": [
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
-          ],
-          "have": true
-        },
-        {
-          "name": "Sweetcorn",
-          "quantity": "100g",
-          "recipes": [
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "spicy-tuna-melt"
           ]
         },
         {
-          "name": "Tomato purée",
-          "quantity": "16g",
+          "name": "Pickles",
+          "quantity": "120g",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ],
-          "have": true
+            "spicy-tuna-melt"
+          ]
+        },
+        {
+          "name": "Sweetcorn",
+          "quantity": "24g",
+          "recipes": [
+            "spicy-tuna-melt"
+          ]
+        },
+        {
+          "name": "Tuna",
+          "quantity": "290g",
+          "recipes": [
+            "spicy-tuna-melt"
+          ]
         }
       ]
     },
@@ -558,357 +427,213 @@
       "name": "Pantry",
       "items": [
         {
-          "name": "Baking powder",
-          "quantity": "2g",
-          "recipes": [
-            "smoked-salmon-cream-cheese-flatbreads"
-          ],
-          "have": true
-        },
-        {
-          "name": "Balsamic vinegar",
-          "quantity": "5ml",
-          "recipes": [
-            "roasted-strawberry-cheesecake-chia-puddings"
-          ],
-          "have": true
-        },
-        {
           "name": "Black pepper",
           "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-            "crispy-baked-cod-katsu-curry",
-            "fish-pie-en-croute",
-            "hot-honey-sticky-fig-cottage-cheese-toasts",
-            "maple-chicken-breakfast-sausage-muffins",
-            "my-ultimate-christmas-salad"
-          ],
-          "have": true
-        },
-        {
-          "name": "Cajun seasoning",
-          "quantity": "4g",
-          "recipes": [
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
-          ],
-          "have": true
-        },
-        {
-          "name": "Chia seeds",
-          "quantity": "48g",
-          "recipes": [
-            "roasted-strawberry-cheesecake-chia-puddings"
+            "creamy-oatmeal-risotto-with-mushrooms",
+            "honey-salmon-with-sesame-avocado-crush",
+            "nutritionist-heal-me-chicken-soup",
+            "smashed-breakfast-sausage-tacos",
+            "spicy-tuna-melt",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ]
         },
         {
-          "name": "Chicken stock",
-          "quantity": "800ml",
+          "name": "Brown rice",
+          "quantity": "75g",
           "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "super-greens-broccoli-and-smoked-cheddar-soup"
-          ],
-          "amounts": {
-            "crispy-baked-cod-katsu-curry": 400,
-            "super-greens-broccoli-and-smoked-cheddar-soup": 400
-          }
+            "nutritionist-heal-me-chicken-soup"
+          ]
+        },
+        {
+          "name": "Chia seeds",
+          "quantity": "6g",
+          "recipes": [
+            "big-batch-raspberry-ripple-bircher"
+          ]
         },
         {
           "name": "Chicken stock cubes",
           "quantity": "1",
           "recipes": [
-            "fish-pie-en-croute"
-          ],
-          "have": true
+            "nutritionist-heal-me-chicken-soup"
+          ]
         },
         {
           "name": "Chilli flakes",
-          "quantity": "0.6g",
+          "quantity": "0.3g",
           "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts"
+            "smashed-breakfast-sausage-tacos",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ],
-          "have": true
+          "amounts": {
+            "smashed-breakfast-sausage-tacos": null,
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.3
+          }
         },
         {
-          "name": "Chinese five spice",
-          "quantity": "2g",
+          "name": "Chilli oil",
+          "quantity": "10ml",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
+            "detox-gyoza-soup"
           ]
         },
         {
           "name": "Cooked rice (pouches)",
           "quantity": "250g",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
+            "honey-salmon-with-sesame-avocado-crush"
           ]
         },
         {
-          "name": "Curry powder",
-          "quantity": "2g",
+          "name": "Fish sauce",
+          "quantity": "30ml",
           "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ],
-          "have": true
-        },
-        {
-          "name": "Dried cranberries",
-          "quantity": "100g",
-          "recipes": [
-            "healthy-christmas-spice-granola"
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ]
-        },
-        {
-          "name": "Dried sage",
-          "quantity": "0.5g",
-          "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
-          ]
-        },
-        {
-          "name": "Garlic granules",
-          "quantity": "5g",
-          "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-            "maple-chicken-breakfast-sausage-muffins",
-            "my-ultimate-christmas-salad"
-          ],
-          "amounts": {
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey": 3,
-            "maple-chicken-breakfast-sausage-muffins": 1.5,
-            "my-ultimate-christmas-salad": 0.5
-          },
-          "have": true
-        },
-        {
-          "name": "Ground allspice",
-          "quantity": "2g",
-          "recipes": [
-            "healthy-christmas-spice-granola"
-          ]
-        },
-        {
-          "name": "Ground ginger",
-          "quantity": "2g",
-          "recipes": [
-            "healthy-christmas-spice-granola"
-          ],
-          "have": true
-        },
-        {
-          "name": "Ground turmeric",
-          "quantity": "1.5g",
-          "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ],
-          "have": true
         },
         {
           "name": "Honey",
-          "quantity": "161g",
+          "quantity": "28g",
           "recipes": [
-            "healthy-christmas-spice-granola",
-            "hot-honey-sticky-fig-cottage-cheese-toasts",
-            "my-ultimate-christmas-salad",
-            "sesame-avocado-chopped-chicken-bowl",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
+            "big-batch-raspberry-ripple-bircher",
+            "honey-salmon-with-sesame-avocado-crush",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ],
           "amounts": {
-            "healthy-christmas-spice-granola": 126,
-            "hot-honey-sticky-fig-cottage-cheese-toasts": 14,
-            "my-ultimate-christmas-salad": 7,
-            "sesame-avocado-chopped-chicken-bowl": 14,
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad": null
+            "big-batch-raspberry-ripple-bircher": 7,
+            "honey-salmon-with-sesame-avocado-crush": 7,
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 14
           }
         },
         {
-          "name": "Jumbo oats",
-          "quantity": "250g",
-          "recipes": [
-            "healthy-christmas-spice-granola"
-          ]
-        },
-        {
-          "name": "Maple syrup",
-          "quantity": "7.5ml",
-          "recipes": [
-            "maple-chicken-breakfast-sausage-muffins",
-            "roasted-strawberry-cheesecake-chia-puddings"
-          ],
-          "amounts": {
-            "maple-chicken-breakfast-sausage-muffins": 7.5,
-            "roasted-strawberry-cheesecake-chia-puddings": null
-          }
-        },
-        {
-          "name": "Medjool dates",
+          "name": "Miso soup sachets",
           "quantity": "2",
           "recipes": [
-            "my-ultimate-christmas-salad"
+            "detox-gyoza-soup"
           ]
         },
         {
-          "name": "Mild mustard",
-          "quantity": "15ml",
+          "name": "Nori sheets",
+          "note": "optional",
           "recipes": [
-            "fish-pie-en-croute",
-            "my-ultimate-christmas-salad"
-          ],
-          "amounts": {
-            "fish-pie-en-croute": 10,
-            "my-ultimate-christmas-salad": 5
-          },
-          "have": true
+            "honey-salmon-with-sesame-avocado-crush"
+          ]
         },
         {
           "name": "Olive oil",
           "recipes": [
-            "hot-honey-sticky-fig-cottage-cheese-toasts",
-            "roasted-strawberry-cheesecake-chia-puddings"
-          ],
-          "have": true
-        },
-        {
-          "name": "Onion granules",
-          "quantity": "1.5g",
-          "recipes": [
-            "maple-chicken-breakfast-sausage-muffins"
-          ],
-          "have": true
-        },
-        {
-          "name": "Panko breadcrumbs",
-          "quantity": "100g",
-          "recipes": [
-            "crispy-baked-cod-katsu-curry"
+            "creamy-oatmeal-risotto-with-mushrooms",
+            "honey-salmon-with-sesame-avocado-crush",
+            "nutritionist-heal-me-chicken-soup",
+            "smashed-breakfast-sausage-tacos"
           ]
         },
         {
-          "name": "Pecans",
-          "quantity": "150g",
+          "name": "Peanuts",
+          "note": "optional",
           "recipes": [
-            "healthy-christmas-spice-granola",
-            "roasted-strawberry-cheesecake-chia-puddings"
-          ],
-          "amounts": {
-            "healthy-christmas-spice-granola": 150,
-            "roasted-strawberry-cheesecake-chia-puddings": null
-          }
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+          ]
         },
         {
-          "name": "Plain flour",
-          "quantity": "152g",
+          "name": "Rice vinegar",
+          "quantity": "30ml",
           "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "fish-pie-en-croute",
-            "smoked-salmon-cream-cheese-flatbreads"
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+          ]
+        },
+        {
+          "name": "Rolled oats",
+          "quantity": "180g",
+          "recipes": [
+            "big-batch-raspberry-ripple-bircher",
+            "creamy-oatmeal-risotto-with-mushrooms"
           ],
           "amounts": {
-            "crispy-baked-cod-katsu-curry": 24,
-            "fish-pie-en-croute": 8,
-            "smoked-salmon-cream-cheese-flatbreads": 120
+            "big-batch-raspberry-ripple-bircher": 80,
+            "creamy-oatmeal-risotto-with-mushrooms": 100
           }
         },
         {
           "name": "Salt",
           "recipes": [
-            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
-            "crispy-baked-cod-katsu-curry",
-            "fish-pie-en-croute",
-            "healthy-christmas-spice-granola",
-            "hot-honey-sticky-fig-cottage-cheese-toasts",
-            "maple-chicken-breakfast-sausage-muffins",
-            "my-ultimate-christmas-salad",
-            "smoked-salmon-cream-cheese-flatbreads",
-            "sticky-cajun-honey-chicken-with-avocado-cream-and-charred-corn-salad"
-          ],
-          "have": true
-        },
-        {
-          "name": "Sesame oil",
-          "quantity": "10ml",
-          "recipes": [
-            "sesame-avocado-chopped-chicken-bowl"
-          ],
-          "have": true
-        },
-        {
-          "name": "Sesame seeds",
-          "quantity": "9g",
-          "recipes": [
-            "smoked-salmon-cream-cheese-flatbreads"
-          ],
-          "have": true
-        },
-        {
-          "name": "Soft light brown sugar",
-          "quantity": "8g",
-          "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ],
-          "have": true
-        },
-        {
-          "name": "Soy sauce",
-          "quantity": "25ml",
-          "recipes": [
-            "crispy-baked-cod-katsu-curry",
-            "sesame-avocado-chopped-chicken-bowl"
-          ],
-          "amounts": {
-            "crispy-baked-cod-katsu-curry": 5,
-            "sesame-avocado-chopped-chicken-bowl": 20
-          },
-          "have": true
-        },
-        {
-          "name": "Sriracha",
-          "quantity": "20ml",
-          "recipes": [
-            "sesame-avocado-chopped-chicken-bowl"
-          ],
-          "have": true
-        },
-        {
-          "name": "Tahini",
-          "quantity": "90g",
-          "recipes": [
-            "healthy-christmas-spice-granola"
-          ],
-          "have": true
-        },
-        {
-          "name": "Tomato ketchup",
-          "quantity": "15ml",
-          "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ],
-          "have": true
-        },
-        {
-          "name": "Vegetable oil",
-          "recipes": [
-            "crispy-baked-cod-katsu-curry"
-          ],
-          "have": true
-        },
-        {
-          "name": "Walnuts",
-          "quantity": "20g",
-          "recipes": [
-            "my-ultimate-christmas-salad"
+            "big-batch-raspberry-ripple-bircher",
+            "creamy-oatmeal-risotto-with-mushrooms",
+            "honey-salmon-with-sesame-avocado-crush",
+            "nutritionist-heal-me-chicken-soup",
+            "smashed-breakfast-sausage-tacos",
+            "spicy-tuna-melt",
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
           ]
         },
         {
-          "name": "White wine",
-          "quantity": "75ml",
-          "note": "optional",
+          "name": "Sesame oil",
+          "quantity": "5ml",
           "recipes": [
-            "fish-pie-en-croute"
-          ],
-          "have": true
+            "honey-salmon-with-sesame-avocado-crush"
+          ]
+        },
+        {
+          "name": "Sesame seeds",
+          "quantity": "6.5g",
+          "recipes": [
+            "honey-salmon-with-sesame-avocado-crush"
+          ]
+        },
+        {
+          "name": "Soy sauce",
+          "quantity": "30ml",
+          "recipes": [
+            "detox-gyoza-soup"
+          ]
+        },
+        {
+          "name": "Sugar",
+          "quantity": "4g",
+          "recipes": [
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+          ]
+        },
+        {
+          "name": "Tabasco",
+          "recipes": [
+            "smashed-breakfast-sausage-tacos"
+          ]
+        },
+        {
+          "name": "Vermicelli noodles",
+          "quantity": "100g",
+          "recipes": [
+            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+          ]
+        },
+        {
+          "name": "White wine vinegar",
+          "quantity": "20ml",
+          "recipes": [
+            "spicy-tuna-melt"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Frozen",
+      "items": [
+        {
+          "name": "Frozen raspberries",
+          "quantity": "75g",
+          "recipes": [
+            "big-batch-raspberry-ripple-bircher"
+          ]
+        },
+        {
+          "name": "Gyoza",
+          "quantity": "12",
+          "recipes": [
+            "detox-gyoza-soup"
+          ]
         }
       ]
     }
-  ],
-  "stocktake": "2026-11-21T11:49:53.053Z"
+  ]
 }

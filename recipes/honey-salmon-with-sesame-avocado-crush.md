@@ -7,6 +7,7 @@ tags: [High Protein]
 total_mins: 15
 serves: 2
 calories: 670
+next: true
 ingredients:
   - { amount: 1, unit: tsp, name: black sesame seeds, item: sesame-seeds }
   - { amount: 1, unit: tsp, name: white sesame seeds, item: sesame-seeds }

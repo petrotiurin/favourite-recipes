@@ -272,7 +272,8 @@
     "section": "Dairy & eggs",
     "unit": "g",
     "aliases": [
-      "cheddar"
+      "cheddar",
+      "mature cheddar"
     ]
   },
   "cheese": {
@@ -1174,6 +1175,9 @@
     "name": "Onions",
     "section": "Fresh produce",
     "unit": "count",
+    "per": {
+      "g": 0.008
+    },
     "aliases": [
       "small onion",
       "large onion"
@@ -1300,6 +1304,16 @@
     "section": "Tins & jars",
     "unit": "g"
   },
+  "pickles": {
+    "name": "Pickles",
+    "section": "Tins & jars",
+    "unit": "g",
+    "per": {
+      "tsp": 5,
+      "tbsp": 15,
+      "piece": 30
+    }
+  },
   "pitta": {
     "name": "Wholemeal pitta",
     "section": "Bakery",
@@ -1399,7 +1413,8 @@
     "section": "Fresh produce",
     "unit": "count",
     "per": {
-      "g": 0.0067
+      "g": 0.0067,
+      "piece": 1
     }
   },
   "red-pepper": {
@@ -1680,6 +1695,10 @@
     "name": "Sweetcorn",
     "section": "Tins & jars",
     "unit": "g",
+    "per": {
+      "tsp": 4,
+      "tbsp": 12
+    },
     "aliases": [
       "frozen sweetcorn"
     ]
@@ -1720,7 +1739,8 @@
     "section": "Fresh produce",
     "unit": "bunch",
     "per": {
-      "sprig": 0.1
+      "sprig": 0.05,
+      "pinch": 0.02
     }
   },
   "tomato": {

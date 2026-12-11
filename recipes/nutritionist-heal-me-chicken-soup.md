@@ -7,6 +7,7 @@ tags: [High Protein]
 total_mins: 40
 serves: 4
 calories: 400
+next: true
 ingredients:
   - { amount: 1, unit: tbsp, name: olive oil, item: olive-oil }
   - { amount: 1, name: onion, note: "large, finely chopped", item: onion }
