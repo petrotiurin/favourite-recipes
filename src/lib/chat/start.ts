@@ -1,5 +1,5 @@
 // The chat on the page (docs/chatbot-design.md 9): starting up (the panel as it was on the last page of this tab, the server asked who is
-// signed in), the phone's keyboard (the panel is as tall as the visual viewport; the tray folds while the keyboard is up), and the bubble lifted
+// signed in; links swap pages in place and keep this island, so that is only for a real page load), the page swapped under it, the phone's keyboard (the panel is as tall as the visual viewport; the tray folds while the keyboard is up), and the bubble lifted
 // above the page's sticky bars (the shopping page's Save bar, the recipe page's cook bar).
 import type { ChatApp } from "./app.ts";
 import { onAuthChange, refreshMe } from "./session.ts";
@@ -155,12 +155,23 @@ export function start(app: ChatApp): () => void {
   };
   win.addEventListener("scroll", queueLift, { passive: true, signal });
   win.addEventListener("resize", queueLift, { signal });
-  if (typeof MutationObserver !== "undefined") {
-    const mo = new MutationObserver(queueLift);
-    mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
-    cleanups.push(() => mo.disconnect());
-  }
+  const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(queueLift) : null;
+  const watchBars = () => mo?.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+  watchBars();
+  if (mo) cleanups.push(() => mo.disconnect());
   queueLift();
+
+  // A link swapped in another page (Astro's ClientRouter; this island is kept): the new page's context, its <body> and its sticky bars.
+  doc.addEventListener(
+    "astro:after-swap",
+    () => {
+      app.pageSwapped();
+      mo?.disconnect();
+      watchBars();
+      queueLift();
+    },
+    { signal },
+  );
 
   // The new page's context chip already shows this page; the next message carries it to the server.
   const restored = loadUi(app.session);

@@ -2,7 +2,8 @@
 // - the week switch card: what moves up from next week, the regular recipes going back to the book, then one row per draft of this week
 //   with Liked / Not for us / Not tried yet. Nothing is picked to start with, and "Start the week" stays off until every draft has an answer;
 // - the optional items: one row per item only garnishes and extras need, every row ticked (kept) to start, one Done that sends every answer.
-// Answers are kept on the message too, so a redraw of the panel keeps them. Once answered the card fades and its buttons stop (`old`).
+// Answers are kept on the message too, so a redraw of the panel keeps them, and for the tab (app.keepCardAnswers), so a page change keeps them.
+// Once answered the card fades and its buttons stop (`old`).
 import { useState } from "preact/hooks";
 import type { ChatApp } from "../../lib/chat/app.ts";
 import { optionalText, reviewComplete, reviewText, REVIEW_ANSWERS, REVIEW_LABELS, type OptionalCard, type Review, type ReviewAnswer } from "../../lib/chat/clean.ts";
@@ -23,6 +24,7 @@ export function ReviewView({ app, review, old }: { app: ChatApp; review: Review;
     const next = { ...answers, [slug]: a };
     review.drafts.find((x) => x.slug === slug)!.answer = a; // kept on the message, so a redraw of the panel keeps the picks
     setAnswers(next);
+    app.keepCardAnswers("review", next);
   };
   const answered = review.drafts.filter((d) => answers[d.slug]).length;
   const ready = reviewComplete(review, answers);
@@ -78,6 +80,7 @@ export function ReviewView({ app, review, old }: { app: ChatApp; review: Review;
             if (old || !reviewComplete(review, answers)) return;
             const all: Record<string, string> = {};
             review.drafts.forEach((d) => (all[d.slug] = answers[d.slug]));
+            app.keepCardAnswers("review", null);
             send(app, reviewText(review, all), { action: "review_drafts", answers: all });
           }}
         >
@@ -108,6 +111,7 @@ export function OptionalView({ app, card, old }: { app: ChatApp; card: OptionalC
     else next[item] = "drop";
     card.items.find((x) => x.item === item)!.answer = next[item] === "drop" ? "drop" : ""; // kept on the message, so a redraw keeps the ticks
     setAnswers(next);
+    app.keepCardAnswers("optional", next);
   };
   return (
     <div class={`chat-review chat-optional${old ? " is-old" : ""}`} role="group" aria-label="Optional items">
@@ -142,6 +146,7 @@ export function OptionalView({ app, card, old }: { app: ChatApp; card: OptionalC
             if (old) return;
             const all: Record<string, string> = {};
             card.items.forEach((it) => (all[it.item] = answers[it.item] === "drop" ? "drop" : "keep"));
+            app.keepCardAnswers("optional", null);
             send(app, optionalText(card, all), { action: "review_optional", answers: all });
           }}
         >

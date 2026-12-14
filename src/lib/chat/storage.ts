@@ -12,6 +12,7 @@
 //   recipes-chat-off      "1": the server said the chat is switched off (no bubble on later pages)
 //   recipes-chat-public   "1" | "0": whether the server lets signed-out visitors chat (CHAT_PUBLIC_ENABLED), so later pages know at once
 //   recipes-chat-tray-fold { folded, changed }: the tray folded by hand
+//   recipes-chat-card     { conv, turn, kind, answers }: the answers picked so far on the open week switch / optional card, for the next page
 import { MAX_STORED, cleanHistory, type Message } from "./clean.ts";
 
 export const STORE_KEY = "recipes-chat";
@@ -23,6 +24,7 @@ export const UI_KEY = "recipes-chat-ui";
 export const OFF_KEY = "recipes-chat-off";
 export const PUBLIC_KEY = "recipes-chat-public";
 export const TRAY_FOLD_KEY = "recipes-chat-tray-fold";
+export const CARD_KEY = "recipes-chat-card";
 
 /** A sign-in from the chat less than this long ago continues the visit it was sent from (and reopens the panel). */
 export const SIGNIN_PENDING_MS = 30 * 60 * 1000;
@@ -131,6 +133,24 @@ export function saveTrayFold(session: Storage, folded: boolean, changed: boolean
   } catch {
     // not remembered: it opens again on the next page
   }
+}
+
+/**
+ * The answers picked so far on a review card (the week switch card's Liked / Not for us / Not tried yet, the optional card's untickings),
+ * kept for this tab so moving to another page doesn't reset them. They belong to one card: the conversation and the turn that showed it.
+ */
+export type CardKind = "review" | "optional";
+export function loadCardAnswers(session: Storage, conv: string | null, turn: string | undefined, kind: CardKind): Record<string, string> {
+  if (!conv || !turn) return {};
+  const v = readJson(session, CARD_KEY) as { conv?: unknown; turn?: unknown; kind?: unknown; answers?: unknown } | null;
+  if (!v || v.conv !== conv || v.turn !== turn || v.kind !== kind || !v.answers || typeof v.answers !== "object") return {};
+  const out: Record<string, string> = {};
+  for (const [k, a] of Object.entries(v.answers as Record<string, unknown>).slice(0, 60)) if (typeof a === "string") out[k.slice(0, 80)] = a.slice(0, 20);
+  return out;
+}
+export function saveCardAnswers(session: Storage, conv: string | null, turn: string | undefined, kind: CardKind, answers: Record<string, string> | null): void {
+  if (!conv || !turn) return;
+  writeJson(session, CARD_KEY, answers ? { conv, turn, kind, answers } : null);
 }
 
 export function switchedOff(session: Storage): boolean {

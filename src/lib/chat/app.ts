@@ -8,13 +8,13 @@
 // and the chips sit exactly where they were put; `renderAll()` rebuilds it from the conversation, as a page load does.
 import { signal } from "@preact/signals";
 import type { Auth } from "../auth.ts";
-import type { Message, OptionalCard, PhotoGroups, PhotoState, Question, Reply, Review } from "./clean.ts";
+import { REVIEW_ANSWERS, type Message, type OptionalCard, type PhotoGroups, type PhotoState, type Question, type Reply, type Review, type ReviewAnswer } from "./clean.ts";
 import type { GroupViewer } from "./photo-groups.ts";
 import { contextLabel, startersFor } from "./labels.ts";
 import type { PendingPhoto } from "./photo-files.ts";
 import {
-  EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadChat, loadTrayFold, loadUi, newId, publicKnown, readJson, rememberOff, rememberPublic, saveChat as storeChat, saveUi as storeUi,
-  startVisit, storageOf, switchedOff, writeJson, type PendingTurn,
+  EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadCardAnswers, loadChat, loadTrayFold, saveCardAnswers, loadUi, newId, publicKnown, readJson, rememberOff, rememberPublic, saveChat as storeChat, saveUi as storeUi,
+  startVisit, storageOf, switchedOff, writeJson, type CardKind, type PendingTurn,
 } from "./storage.ts";
 import type { Reading, Tray, TrayButton, TrayItem } from "./tray-data.ts";
 import { closeViewer, paintPhotoLine, paintShelf, schedulePhotoPoll } from "./photos.ts";
@@ -121,8 +121,8 @@ export class ChatApp {
   readonly origin: string;
   readonly local: Storage;
   readonly session: Storage;
-  /** The page context the build wrote (`#page-context`): which page this is. */
-  readonly ctx: { page?: string; slug?: string; title?: string; next_count?: number };
+  /** The page context the build wrote (`#page-context`): which page this is. Read again for every page the ClientRouter swaps in. */
+  ctx: { page?: string; slug?: string; title?: string; next_count?: number };
 
   /** Bumped by `redraw()`: the island draws again. */
   readonly rev = signal(0);
@@ -225,13 +225,7 @@ export class ChatApp {
     this.origin = this.win.location.origin;
     this.local = storageOf(this.win, "localStorage");
     this.session = storageOf(this.win, "sessionStorage");
-    this.ctx = (() => {
-      try {
-        return JSON.parse(this.doc.getElementById("page-context")!.textContent as string) || {};
-      } catch {
-        return {};
-      }
-    })();
+    this.ctx = this.readContext();
     this.switchedOffEarlier = switchedOff(this.session);
     // A new visit (a new tab, or the site opened again later) starts a new conversation (storage.ts startVisit); the tray stays.
     this.newVisit = startVisit(this.session, this.local);
@@ -331,8 +325,12 @@ export class ChatApp {
   }
 
   intro(): EntryOf<"intro"> {
+    return { key: this.key(), kind: "intro", starters: this.starters(), old: false };
+  }
+  /** The empty chat's starter chips for this page. */
+  starters(): string[] {
     const page = this.ctx.page === "recipe" && this.contextDismissed ? "" : this.ctx.page;
-    return { key: this.key(), kind: "intro", starters: startersFor(page, this.mode === "editor", this.ctx.next_count), old: false };
+    return startersFor(page, this.mode === "editor", this.ctx.next_count);
   }
 
   /** Draws the whole log again from the conversation (as a page load would). */
@@ -360,6 +358,7 @@ export class ChatApp {
       if (editorChat && m.role === "assistant" && m.turn_id) this.push({ key: this.key(), kind: "feedback", m, old: !last, convId: this.chat.id });
       if (m.photoGroups && last && editorChat) this.push({ key: this.key(), kind: "photo_groups", card: m.photoGroups, old: false });
       if (m.question && last) this.push({ key: this.key(), kind: "question", q: m.question, old: false });
+      if (last && editorChat) this.restoreCardAnswers(m);
       if (m.review && last && editorChat) this.push({ key: this.key(), kind: "review", review: m.review, old: false });
       if (m.optional && last && editorChat) this.push({ key: this.key(), kind: "optional", card: m.optional, old: false });
       if (m.replies && m.replies.length && last) this.push({ key: this.key(), kind: "chips", replies: m.replies, old: false });
@@ -409,6 +408,26 @@ export class ChatApp {
   }
 
   // --- what is kept between pages ---
+  /** The answers picked so far on the open review card (the last message's), kept for this tab: a page change doesn't reset them. */
+  keepCardAnswers(kind: CardKind, answers: Record<string, string> | null): void {
+    const last = this.chat.messages[this.chat.messages.length - 1];
+    saveCardAnswers(this.session, this.chat.id, last?.turn_id, kind, answers);
+  }
+  /** Puts the answers kept for this message's card back on it (a card drawn again from the server starts unanswered). */
+  restoreCardAnswers(m: Message): void {
+    if (m.review) {
+      const kept = loadCardAnswers(this.session, this.chat.id, m.turn_id, "review");
+      m.review.drafts.forEach((d) => {
+        if (!d.answer && REVIEW_ANSWERS.indexOf(kept[d.slug] as ReviewAnswer) !== -1) d.answer = kept[d.slug] as ReviewAnswer;
+      });
+    }
+    if (m.optional) {
+      const kept = loadCardAnswers(this.session, this.chat.id, m.turn_id, "optional");
+      m.optional.items.forEach((it) => {
+        if (kept[it.item] === "drop") it.answer = "drop";
+      });
+    }
+  }
   saveChat(): void {
     if (this.chat.server) return;
     storeChat(this.local, this.chat);
@@ -473,6 +492,26 @@ export class ChatApp {
         : "";
     this.redraw();
     if (!editor && this.listing) setListing(this, false);
+  }
+  readContext(): ChatApp["ctx"] {
+    try {
+      return JSON.parse(this.doc.getElementById("page-context")!.textContent as string) || {};
+    } catch {
+      return {};
+    }
+  }
+  /**
+   * Another page was swapped in by the ClientRouter (the panel itself is kept, `transition:persist`): the conversation, a reply still
+   * streaming and the cards stay as they are; what belongs to the page is taken from the new one (its context and the empty chat's starters,
+   * and the new <body>'s chat-open).
+   */
+  pageSwapped(): void {
+    this.ctx = this.readContext();
+    this.contextDismissed = false; // as on a page load: the context chip is back for the new page
+    this.doc.body.classList.toggle("chat-open", !this.panelHidden);
+    for (const e of this.entries) if (e.kind === "intro" && !e.old) e.starters = this.starters();
+    this.paintContext();
+    layoutPanel(this);
   }
   paintContext(): void {
     const label = contextLabel(this.ctx);

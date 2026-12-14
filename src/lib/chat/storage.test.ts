@@ -2,7 +2,7 @@
 // tab without the visit marker, and blocked storage never breaks anything.
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  EDITOR_KEY, OFF_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, TRAY_FOLD_KEY, UI_KEY, VISIT_KEY, cleanPending, loadChat, loadTrayFold, loadUi, readJson, rememberOff,
+  CARD_KEY, EDITOR_KEY, OFF_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, TRAY_FOLD_KEY, UI_KEY, VISIT_KEY, cleanPending, loadChat, loadTrayFold, loadUi, readJson, rememberOff,
   saveChat, saveTrayFold, saveUi, startVisit, storageOf, switchedOff, writeJson,
 } from "./storage.ts";
 
@@ -14,8 +14,8 @@ beforeEach(() => {
 
 describe("keys", () => {
   it("are the ones the chat has always used", () => {
-    expect([STORE_KEY, EDITOR_KEY, PENDING_KEY, SEEN_KEY, VISIT_KEY, UI_KEY, OFF_KEY, TRAY_FOLD_KEY]).toEqual([
-      "recipes-chat", "recipes-chat-editor", "recipes-chat-signin", "recipes-chat-seen", "recipes-chat-visit", "recipes-chat-ui", "recipes-chat-off", "recipes-chat-tray-fold",
+    expect([STORE_KEY, EDITOR_KEY, PENDING_KEY, SEEN_KEY, VISIT_KEY, UI_KEY, OFF_KEY, TRAY_FOLD_KEY, CARD_KEY]).toEqual([
+      "recipes-chat", "recipes-chat-editor", "recipes-chat-signin", "recipes-chat-seen", "recipes-chat-visit", "recipes-chat-ui", "recipes-chat-off", "recipes-chat-tray-fold", "recipes-chat-card",
     ]);
   });
 });

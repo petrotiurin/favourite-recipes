@@ -71,6 +71,16 @@ function unmount() {
   act(() => render(null, root));
   store.dispose();
 }
+/** A link swapped in another page (Astro's ClientRouter): a new <body>, with the kept island moved into it, and `astro:after-swap`. */
+async function swapTo(ctx: object, extra = "") {
+  const body = document.createElement("body");
+  body.innerHTML = `${extra}<script type="application/json" id="page-context">${JSON.stringify(ctx)}</script><div id="root-target"></div>`;
+  const kept = root;
+  document.body.replaceWith(body);
+  body.querySelector("#root-target")!.replaceWith(kept);
+  act(() => void document.dispatchEvent(new Event("astro:after-swap")));
+  await settle();
+}
 /** A new page load in the same tab: the island goes, the page comes back, the island starts again. */
 async function reload(ctx: object = { page: "index" }, props: { publicOff?: boolean } = {}) {
   unmount();
@@ -161,6 +171,34 @@ describe("the bubble and the panel", () => {
     act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await settle();
     expect($(".chat-panel")!.hidden).toBe(true);
+  });
+
+  it("a page swapped in by a link keeps the panel, a reply still streaming and the draft; the page's context and starters follow it", async () => {
+    setPage({ page: "recipe", slug: "steamed-rice", title: "Steamed Rice" }, '<div class="servings-picker"><button aria-pressed="true" data-serves="2">2</button></div>');
+    await mount();
+    await click($(".chat-bubble"));
+    const panel = $(".chat-panel");
+    let finish!: () => void;
+    route("POST", API, () => new Promise<Response>((r) => (finish = () => r(sse([["text", { delta: "Rice goes with everything." }], ["done", { suggestions: false }]])))));
+    await submit("what goes with it?");
+    await swapTo({ page: "index" });
+    expect($(".chat-panel"), "the same panel, not a new one").toBe(panel);
+    expect($(".chat-panel")!.hidden).toBe(false);
+    expect(document.body.classList.contains("chat-open"), "the new body stops scrolling too").toBe(true);
+    expect(text(".chat-context-label")).toBe("On: The recipe list");
+    finish();
+    await settle();
+    expect($$(".chat-log > *").at(-1)!.textContent).toContain("Rice goes with everything.");
+    route("POST", API, sse([["text", { delta: "ok" }], ["done", { suggestions: false }]]));
+    await submit("and now?");
+    expect(lastSent().body.page).toEqual({ page: "index" });
+  });
+
+  it("an empty chat's starters follow the page swapped in", async () => {
+    await mount();
+    await swapTo({ page: "recipe", slug: "steamed-rice", title: "Steamed Rice" });
+    expect($$(".chat-starters .chat-chip").map((c) => c.textContent)).toEqual(["Swap an ingredient", "Scale it for 6", "What goes with it?"]);
+    expect(document.body.classList.contains("chat-open")).toBe(false);
   });
 
   it("Escape closes the sign-in sheet first, not the panel", async () => {
@@ -747,6 +785,30 @@ describe("the plan tray", () => {
     await click($(".tray-head"));
     expect($(".chat-tray")!.className).toBe("chat-tray");
     expect(sessionStorage.getItem("recipes-chat-tray-fold")).toBeNull();
+  });
+
+  it("the week switch card keeps its picks across a page change (for the tab, for that card only)", async () => {
+    route("GET", `${API}/plan`, json(trayOf([newItem])));
+    const review = {
+      drafts: [{ slug: "pea-soup", title: "Pea Soup", image: "", url: page("recipes/pea-soup.html"), meta: "20 min" }, { slug: "rice", title: "Rice", image: "", url: page("recipes/rice.html"), meta: "" }],
+      moving: ["Granola"],
+      leaving: [],
+    };
+    route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, title: "Plan", messages: [{ role: "user", content: "Start next week" }, { role: "assistant", content: "How were they?", turn_id: "t2", review }] }));
+    await mount();
+    await click($(".chat-bubble"));
+    const pressed = () => $$(".chat-switch-seg button").map((b) => b.getAttribute("aria-pressed"));
+    expect(pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
+    await click($$(".chat-switch-seg")[0].querySelector("button:nth-child(1)"));
+    expect(JSON.parse(sessionStorage.getItem("recipes-chat-card")!)).toEqual({ conv: CONV, turn: "t2", kind: "review", answers: { "pea-soup": "liked" } });
+    await reload({ page: "next-week" });
+    expect(pressed(), "Liked is still picked after the page change").toEqual(["true", "false", "false", "false", "false", "false"]);
+    await click($$(".chat-switch-seg")[1].querySelector("button:nth-child(3)"));
+    expect(($(".chat-switch .chat-review-done") as HTMLButtonElement).disabled).toBe(false);
+    // a later card (another turn) starts with nothing picked
+    route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, title: "Plan", messages: [{ role: "assistant", content: "Again.", turn_id: "t5", review }] }));
+    await reload();
+    expect(pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
   });
 
   it("Finalise list: the week switch card, then the optional items card, then Save to site; the summary comes back with Publishing… cards", async () => {

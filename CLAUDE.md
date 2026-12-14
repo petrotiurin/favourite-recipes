@@ -9,6 +9,8 @@ The family's cooking app: the recipe book, this week's and next week's plans, an
 2. **Client-side JS**: Preact islands in `src/islands/` (search, servings, wake-lock, cook with Claude, the shopping list, sign-in, and the chat in `src/islands/chat/` with its logic in `src/lib/chat/`). Every page is still written to HTML
    by the build; JS may add features that only exist with JS. Dynamic JS is allowed
    (frameworks, a bundler or npm packages too, as long as the build runs in the Pages workflow and the output is static files).
+   Links swap pages in place (Astro's ClientRouter fetches the next page's static HTML), keeping the chat alive across pages; scripts run once
+   per tab, so per-page code listens to `astro:page-load` (`.claude/rules/site.md`).
    Network calls from the browser go only to **our own backend** (part 3), Supabase Auth and the site's own static files, never
    to third-party APIs directly, and no secrets in the browser: anything that needs a key goes through the backend.
 3. **The backend** (`mcp-server/` on Vercel, **not part of the site**; see `mcp-server/CLAUDE.md` and `mcp-server/README.md`):

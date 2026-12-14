@@ -351,6 +351,9 @@ start next week ("Start next week (n)" starter chip, "promote next week", "make 
 **week switch card** shows what moves up, what goes back to the book and each of this week's drafts with
 Liked / Not for us / Not tried yet, none picked; *Start the week* is off until every draft has an answer,
 and only then is the Switch staged, with the answers on it (it promotes, removes and keeps the drafts itself).
+A link keeps the card as it is (the panel is kept across page swaps, §7.3); the answers picked so far are also kept for the tab
+(`recipes-chat-card` in sessionStorage, for that card's conversation and turn), so even a real page load doesn't reset them; the optional
+items card keeps its untickings the same way.
 
 **What's in it.** Staged changes: new recipes (drafts, full structured fields + photo), edits,
 promotions, removals, next week / not next week, the week switch, servings, and the shopping list.
@@ -489,15 +492,22 @@ index: active filter and search text) and sends it with every message.
 ### 7.3 Navigation
 
 - The bot only offers (`offer_navigation`); the user taps.
-- It's a static site, so navigating is a full page load. The chat has to restore the panel: open
-  state and the active conversation id in `sessionStorage`, history re-fetched (editor) or read
-  from `localStorage` (anonymous). The new page's context is picked up on the next message.
+- Links swap pages in place (Astro's `ClientRouter`: the next page's static HTML is fetched and its
+  `<body>` swapped in, no full page load), and the chat island is kept (`transition:persist`), so the
+  panel, the conversation, a reply still streaming, the unsent text and a card half answered simply
+  stay. The chat takes the new page's context (`#page-context`), its empty chat's starters and the
+  new `<body>`'s classes on `astro:after-swap` (`pageSwapped()` in `app.ts`).
+- A real page load (reload, a link typed in, a magic link, a page that couldn't be swapped) still
+  restores the panel: open state and the active conversation id in `sessionStorage`, history
+  re-fetched (editor) or read from `localStorage` (anonymous), and the picks on an open review card
+  (`recipes-chat-card`).
 - That restore is within one visit (one tab: a `sessionStorage` marker, `recipes-chat-visit`). A new
   visit starts a new conversation, signed in or not: the visitor's stored history is cleared and an
   editor's last conversation isn't reopened (it stays in the Chats list); the tray is untouched. A
   magic link back from a sign-in started in the chat counts as the same visit, and an editor whose
   newest reply hasn't been seen (`/chat/me` `last_reply`) gets that conversation.
-- Don't offer to navigate while a reply is still streaming; it would cut the stream.
+- Navigating while a reply is still streaming is fine: a swap doesn't cut the stream (a real page load
+  still would; an editor's turn then carries on on the server and is picked up, §11).
 - **Deploy lag:** a recipe saved a minute ago has no page yet. Cards and links for just-saved
   recipes show "Publishing…" and stay disabled until the page exists (the server can check with a
   HEAD request to the Pages URL; the client asks `/chat/status`, not the Pages URL directly).
@@ -671,7 +681,7 @@ draft kickers, calm states.
 4. **Abuse and cost** of a public endpoint calling a paid model (§8).
 5. **"Add" on an existing recipe**: "add this recipe" on its own page means "add to next week" (§7.2).
 6. **Deploy lag**: saved recipes aren't on the site for a minute or two (§7.3).
-7. **Full page loads** on navigation close the chat unless it's restored (§7.3).
+7. **Navigation** keeps the chat: links swap pages in place and the island is kept; a real page load restores it (§7.3).
 8. **Inputs the editor flow depends on**: today you hand over screenshots and links. The chat needs
    image attachments (camera / photo library) and our own `fetch_url` (D3: no hosted web fetch
    through OpenRouter). The recipe's own photo (source-link image, else generated, else the upload

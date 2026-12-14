@@ -67,17 +67,24 @@ export function markFirstUseBy(root: ParentNode, today: string = localToday()): 
   });
 }
 
-const started = new WeakSet<Document>();
+// One set of listeners per tab, however many copies of this module the pages' scripts carry (a symbol on the document, not module state).
+const STARTED = Symbol.for("recipes.use-by-marks");
 
-/** Marks the page now, and again whenever the tab is shown (the day may have changed). Once per page, whichever component starts it. */
+/**
+ * Marks the page now, again whenever the tab is shown (the day may have changed), and on every page the ClientRouter swaps in (a page's
+ * script runs once per tab, not once per page). Once per tab, whichever component starts it; a page with no dates is left alone.
+ */
 export function startUseByMarks(doc: Document = document): void {
-  if (started.has(doc) || !doc.querySelector("li[data-use-by], [data-first-use-by]")) return;
-  started.add(doc);
+  const d = doc as Document & { [STARTED]?: boolean };
   const mark = () => {
+    if (!doc.querySelector("li[data-use-by], [data-first-use-by]")) return;
     markUseBy(doc);
     markFirstUseBy(doc);
   };
   mark();
+  if (d[STARTED]) return;
+  d[STARTED] = true;
   doc.addEventListener("visibilitychange", () => doc.visibilityState === "visible" && mark());
+  doc.addEventListener("astro:page-load", mark);
   doc.defaultView?.addEventListener("pageshow", mark);
 }
