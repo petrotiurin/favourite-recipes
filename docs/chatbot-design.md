@@ -351,6 +351,8 @@ start next week ("Start next week (n)" starter chip, "promote next week", "make 
 **week switch card** shows what moves up, what goes back to the book and each of this week's drafts with
 Liked / Not for us / Not tried yet, none picked; *Start the week* is off until every draft has an answer,
 and only then is the Switch staged, with the answers on it (it promotes, removes and keeps the drafts itself).
+The answers picked so far stay for the tab (`recipes-chat-card` in sessionStorage, for that card's conversation and turn),
+so going to another page and back doesn't reset them; the optional items card keeps its untickings the same way.
 
 **What's in it.** Staged changes: new recipes (drafts, full structured fields + photo), edits,
 promotions, removals, next week / not next week, the week switch, servings, and the shopping list.

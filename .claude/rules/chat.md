@@ -99,7 +99,8 @@ only, while the card is the open question) it stages ONE switch with the answers
 removes and keeps the drafts itself, so there are no separate Promote / Remove cards for them), then the site carries on with the list's review
 (or Save is offered: a switch alone needs no list). The switch operation itself (`startNextWeek` in `lib/recipes.ts`) refuses to run while a
 draft of this week has no answer, so neither `stage_start_next_week` nor Save can skip the question. The model's own `review_drafts` UI tool
-shows the same card; drafts are never asked about one by one.
+shows the same card; drafts are never asked about one by one. The picks made so far on the card (and the optional card's untickings) are kept for the tab
+(`keepCardAnswers` in `app.ts`, `recipes-chat-card`), so a page change doesn't reset them.
 
 **Save is `POST /chat/plan/apply`, never a model tool**: fresh token + `EDITORS`, re-validation, clash detection, ONE commit
 (`lib/plan-apply.ts`) with the photos, then the tray is emptied and a summary is posted into the chat (written by `chatLine` in

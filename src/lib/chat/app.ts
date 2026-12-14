@@ -8,13 +8,13 @@
 // and the chips sit exactly where they were put; `renderAll()` rebuilds it from the conversation, as a page load does.
 import { signal } from "@preact/signals";
 import type { Auth } from "../auth.ts";
-import type { Message, OptionalCard, PhotoGroups, PhotoState, Question, Reply, Review } from "./clean.ts";
+import { REVIEW_ANSWERS, type Message, type OptionalCard, type PhotoGroups, type PhotoState, type Question, type Reply, type Review, type ReviewAnswer } from "./clean.ts";
 import type { GroupViewer } from "./photo-groups.ts";
 import { contextLabel, startersFor } from "./labels.ts";
 import type { PendingPhoto } from "./photo-files.ts";
 import {
-  EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadChat, loadTrayFold, loadUi, newId, publicKnown, readJson, rememberOff, rememberPublic, saveChat as storeChat, saveUi as storeUi,
-  startVisit, storageOf, switchedOff, writeJson, type PendingTurn,
+  EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadCardAnswers, loadChat, loadTrayFold, saveCardAnswers, loadUi, newId, publicKnown, readJson, rememberOff, rememberPublic, saveChat as storeChat, saveUi as storeUi,
+  startVisit, storageOf, switchedOff, writeJson, type CardKind, type PendingTurn,
 } from "./storage.ts";
 import type { Reading, Tray, TrayButton, TrayItem } from "./tray-data.ts";
 import { closeViewer, paintPhotoLine, paintShelf, schedulePhotoPoll } from "./photos.ts";
@@ -360,6 +360,7 @@ export class ChatApp {
       if (editorChat && m.role === "assistant" && m.turn_id) this.push({ key: this.key(), kind: "feedback", m, old: !last, convId: this.chat.id });
       if (m.photoGroups && last && editorChat) this.push({ key: this.key(), kind: "photo_groups", card: m.photoGroups, old: false });
       if (m.question && last) this.push({ key: this.key(), kind: "question", q: m.question, old: false });
+      if (last && editorChat) this.restoreCardAnswers(m);
       if (m.review && last && editorChat) this.push({ key: this.key(), kind: "review", review: m.review, old: false });
       if (m.optional && last && editorChat) this.push({ key: this.key(), kind: "optional", card: m.optional, old: false });
       if (m.replies && m.replies.length && last) this.push({ key: this.key(), kind: "chips", replies: m.replies, old: false });
@@ -409,6 +410,26 @@ export class ChatApp {
   }
 
   // --- what is kept between pages ---
+  /** The answers picked so far on the open review card (the last message's), kept for this tab: a page change doesn't reset them. */
+  keepCardAnswers(kind: CardKind, answers: Record<string, string> | null): void {
+    const last = this.chat.messages[this.chat.messages.length - 1];
+    saveCardAnswers(this.session, this.chat.id, last?.turn_id, kind, answers);
+  }
+  /** Puts the answers kept for this message's card back on it (a card drawn again from the server starts unanswered). */
+  restoreCardAnswers(m: Message): void {
+    if (m.review) {
+      const kept = loadCardAnswers(this.session, this.chat.id, m.turn_id, "review");
+      m.review.drafts.forEach((d) => {
+        if (!d.answer && REVIEW_ANSWERS.indexOf(kept[d.slug] as ReviewAnswer) !== -1) d.answer = kept[d.slug] as ReviewAnswer;
+      });
+    }
+    if (m.optional) {
+      const kept = loadCardAnswers(this.session, this.chat.id, m.turn_id, "optional");
+      m.optional.items.forEach((it) => {
+        if (kept[it.item] === "drop") it.answer = "drop";
+      });
+    }
+  }
   saveChat(): void {
     if (this.chat.server) return;
     storeChat(this.local, this.chat);

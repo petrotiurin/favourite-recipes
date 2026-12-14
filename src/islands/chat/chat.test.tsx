@@ -749,6 +749,30 @@ describe("the plan tray", () => {
     expect(sessionStorage.getItem("recipes-chat-tray-fold")).toBeNull();
   });
 
+  it("the week switch card keeps its picks across a page change (for the tab, for that card only)", async () => {
+    route("GET", `${API}/plan`, json(trayOf([newItem])));
+    const review = {
+      drafts: [{ slug: "pea-soup", title: "Pea Soup", image: "", url: page("recipes/pea-soup.html"), meta: "20 min" }, { slug: "rice", title: "Rice", image: "", url: page("recipes/rice.html"), meta: "" }],
+      moving: ["Granola"],
+      leaving: [],
+    };
+    route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, title: "Plan", messages: [{ role: "user", content: "Start next week" }, { role: "assistant", content: "How were they?", turn_id: "t2", review }] }));
+    await mount();
+    await click($(".chat-bubble"));
+    const pressed = () => $$(".chat-switch-seg button").map((b) => b.getAttribute("aria-pressed"));
+    expect(pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
+    await click($$(".chat-switch-seg")[0].querySelector("button:nth-child(1)"));
+    expect(JSON.parse(sessionStorage.getItem("recipes-chat-card")!)).toEqual({ conv: CONV, turn: "t2", kind: "review", answers: { "pea-soup": "liked" } });
+    await reload({ page: "next-week" });
+    expect(pressed(), "Liked is still picked after the page change").toEqual(["true", "false", "false", "false", "false", "false"]);
+    await click($$(".chat-switch-seg")[1].querySelector("button:nth-child(3)"));
+    expect(($(".chat-switch .chat-review-done") as HTMLButtonElement).disabled).toBe(false);
+    // a later card (another turn) starts with nothing picked
+    route("GET", `${API}/conversations/${CONV}`, json({ id: CONV, title: "Plan", messages: [{ role: "assistant", content: "Again.", turn_id: "t5", review }] }));
+    await reload();
+    expect(pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
+  });
+
   it("Finalise list: the week switch card, then the optional items card, then Save to site; the summary comes back with Publishing… cards", async () => {
     route("GET", `${API}/plan`, json(trayOf([newItem])));
     await mount();
