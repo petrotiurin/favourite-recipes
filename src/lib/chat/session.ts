@@ -5,7 +5,7 @@ import type { ChatApp, Locked } from "./app.ts";
 import { cleanPhotos, cleanServerMessages, type Feedback, type Message } from "./clean.ts";
 import { clearTray, loadTray } from "./tray.ts";
 import { paintShelf, schedulePhotoPoll } from "./photos.ts";
-import { EDITOR_KEY, PENDING_KEY, SIGNIN_PENDING_MS, loadUi, readJson, writeJson } from "./storage.ts";
+import { EDITOR_KEY, PENDING_KEY, SIGNIN_PENDING_MS, loadUi, publicKnown, readJson, rememberPublic, writeJson } from "./storage.ts";
 import { resumePending } from "./turn.ts";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,6 +74,7 @@ export function onAuthChange(app: ChatApp, _session: Session | null, info: AuthI
     app.me = { signedIn: false, email: "" };
     app.checkingMe = false;
     goPublic(app, { keepEmail });
+    void visitorCheck(app); // editors only: back to the sign-in screen
   }
 }
 
@@ -184,9 +185,7 @@ export function refreshMe(app: ChatApp): Promise<void> {
   if (!app.canSignIn || !app.auth.getSession()) {
     stopMeRetry(app);
     app.me = { signedIn: false, email: "" };
-    app.checkingMe = false;
-    goPublic(app);
-    return Promise.resolve();
+    return visitorCheck(app);
   }
   const seq = ++app.meSeq;
   if (!app.meFailed) {
@@ -235,7 +234,10 @@ export function refreshMe(app: ChatApp): Promise<void> {
           enterEditor(app);
         } else if (j.public_enabled === false) {
           app.lock(j.signedIn ? "account" : "signin"); // editors only: this account (or no account) can't use it
-        } else goPublic(app);
+        } else {
+          if (j.public_enabled === true) rememberPublic(app.session, true);
+          goPublic(app);
+        }
       },
       (err: Error) => {
         if (seq !== app.meSeq) return;
@@ -262,6 +264,50 @@ export function refreshMe(app: ChatApp): Promise<void> {
         app.meTimer = setTimeout(() => void refreshMe(app), wait);
       },
     );
+}
+
+/**
+ * A signed-out visitor: GET /chat/me without a token says whether the chat is open to visitors (`public_enabled`). When it is for editors only
+ * the panel is the sign-in screen from the start, so nobody types a message only to be told afterwards. The answer is kept for the tab
+ * (`recipes-chat-public`): later pages open straight on it and ask again quietly. While nobody knows yet the panel says "Opening the chat…" and
+ * sending waits; if the server can't be reached it is the visitor's chat (a message then gets the server's own answer, a sign-in screen included).
+ */
+function visitorCheck(app: ChatApp): Promise<void> {
+  if (app.locked === "off") {
+    app.checkingMe = false;
+    app.renderAll();
+    return Promise.resolve();
+  }
+  const seq = ++app.meSeq;
+  const known = publicKnown(app.session);
+  const show = (open: boolean | null) => {
+    app.checkingMe = false;
+    if (app.locked === "signin" || app.locked === "account") app.locked = null;
+    if (app.mode !== "public") goPublic(app); // an editor's chat that was open leaves the panel
+    if (open === false) app.lock("signin");
+    else app.renderAll();
+  };
+  if (known !== null) show(known); // this tab knows: no wait
+  else if (!app.checkingMe) {
+    app.checkingMe = true;
+    app.renderAll();
+  }
+  return fetch(`${app.apiBase}/me`)
+    .then(async (res) => {
+      const j = (await res.json().catch(() => null)) as { disabled?: boolean; public_enabled?: boolean } | null;
+      if (seq !== app.meSeq || app.auth.getSession()) return; // signed in meanwhile: that check answers
+      if (j && j.disabled === true) {
+        app.checkingMe = false;
+        return app.lock("off");
+      }
+      if (!res.ok || !j || typeof j.public_enabled !== "boolean") return void (known === null && show(null));
+      rememberPublic(app.session, j.public_enabled);
+      if (j.public_enabled !== known) show(j.public_enabled);
+    })
+    .catch(() => {
+      if (seq !== app.meSeq || app.auth.getSession()) return;
+      if (known === null) show(null);
+    });
 }
 
 // --- the chats list ---

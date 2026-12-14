@@ -168,7 +168,7 @@ export function start(app: ChatApp): () => void {
   app.paintNotice();
   app.renderAll();
   app.paintHeader();
-  if (app.checkingMe) void refreshMe(app);
+  if (app.checkingMe || !app.auth.getSession()) void refreshMe(app); // a signed-out visitor asks too: is the chat open to visitors?
   if ((restored.id === app.chat.id || app.checkingMe) && typeof restored.draft === "string" && restored.draft) app.setInput(restored.draft.slice(0, 2000));
   if (restored.open === true) {
     app.open({ restore: true });

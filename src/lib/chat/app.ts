@@ -13,7 +13,7 @@ import type { GroupViewer } from "./photo-groups.ts";
 import { contextLabel, startersFor } from "./labels.ts";
 import type { PendingPhoto } from "./photo-files.ts";
 import {
-  EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadChat, loadTrayFold, loadUi, newId, readJson, rememberOff, saveChat as storeChat, saveUi as storeUi,
+  EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadChat, loadTrayFold, loadUi, newId, publicKnown, readJson, rememberOff, rememberPublic, saveChat as storeChat, saveUi as storeUi,
   startVisit, storageOf, switchedOff, writeJson, type PendingTurn,
 } from "./storage.ts";
 import type { Reading, Tray, TrayButton, TrayItem } from "./tray-data.ts";
@@ -238,8 +238,12 @@ export class ChatApp {
     if (this.newVisit) writeJson(this.local, STORE_KEY, null);
     this.anonChat = loadChat(this.local, this.origin); // the visitor's chat, kept in this browser (for this visit)
     this.chat = this.anonChat;
-    this.checkingMe = !!(this.auth.enabled && this.auth.getSession()); // until /chat/me has answered we don't know which chat to show
-    this.locked = this.switchedOffEarlier ? "off" : null;
+    // Until /chat/me has answered we don't know which chat to show: a signed-in visitor's role, and for a signed-out one whether the chat
+    // is open to visitors at all (CHAT_PUBLIC_ENABLED); a signed-out visitor never gets a box to type in before an editors-only chat says so.
+    const signedIn = !!(this.auth.enabled && this.auth.getSession());
+    const visitorsKnown = publicKnown(this.session);
+    this.checkingMe = signedIn || (!this.switchedOffEarlier && visitorsKnown === null);
+    this.locked = this.switchedOffEarlier ? "off" : !signedIn && visitorsKnown === false ? "signin" : null;
     const ui = loadUi(this.session);
     this.unread = ui.unread === true;
     this.pendingTurn = cleanPending(ui.pending);
@@ -345,7 +349,7 @@ export class ChatApp {
       return;
     }
     if (this.checkingMe) {
-      this.push({ key: this.key(), kind: "wait", text: "Checking your sign-in…" });
+      this.push({ key: this.key(), kind: "wait", text: this.auth.getSession() ? "Checking your sign-in…" : "Opening the chat…" });
       return;
     }
     const editorChat = this.mode === "editor" && !!this.chat.server;
@@ -491,6 +495,7 @@ export class ChatApp {
   lock(kind: Exclude<Locked, null>): void {
     this.locked = kind;
     if (kind === "off") rememberOff(this.session);
+    if (kind === "signin") rememberPublic(this.session, false); // editors only: later pages open on the sign-in screen
     this.streaming = null;
     this.setBusy(false);
     this.renderAll();
