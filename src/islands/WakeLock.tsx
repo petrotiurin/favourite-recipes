@@ -32,7 +32,12 @@ export default function WakeLock() {
       if (wantedRef.current && !lock.current && document.visibilityState === "visible") acquire();
     };
     document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      // Leaving the recipe (a swapped-in page unmounts this island; the tab stays): the screen may sleep again.
+      lock.current?.release();
+      lock.current = null;
+    };
   }, []);
 
   if (!supported) return null;

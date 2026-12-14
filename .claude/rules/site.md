@@ -19,7 +19,17 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
 
 - `src/pages/`: one file per URL (`index.astro`, `next-week.astro`, `shopping-list.astro`, `recipes/[slug].astro`; the recipe's Markdown
   body is rendered by Astro's Markdown from the `recipes` collection, `src/content.config.ts`).
-- `src/components/`: `Layout.astro` (the shell, the `#page-context` JSON, the bundled stylesheet and the reload-once guard), `SiteBar`, `Tile`,
+- **Links swap pages in place.** `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (no animation: `transition:animate="none"` on `<html>`):
+  a same-site link fetches the next page's static HTML and swaps its `<head>` and `<body>` in, with no full page load; without JS, or when the
+  swap can't happen, it is an ordinary page load. Kept across swaps (`transition:persist`): the chat island (`"chat"`) and the sign-in sheet's root
+  (`#auth-sheet-root`, `"auth-sheet"`). So:
+  - a bundled `<script>` (and `auth-boot.ts`, the reload guard) runs **once per tab**, not once per page: anything per page listens to
+    `astro:page-load` (fires on the first load too) or `astro:after-swap` (as `use-by-marks.ts` does);
+  - module state lives on across pages: a store that belongs to one page is reset on `astro:before-swap` (as `servings.ts` does);
+  - the other islands are unmounted on a swap (Astro's `astro:unmount`) and the new page's hydrate: their effects' cleanups must release what they
+    hold (as `WakeLock.tsx` does), since there is no page unload any more;
+  - `<body>` is replaced: a class a kept part sets on it is set again after the swap (`chat-open`, `sheet-open`).
+- `src/components/`: `Layout.astro` (the shell, the `#page-context` JSON, the bundled stylesheet, the reload-once guard and the ClientRouter), `SiteBar`, `Tile`,
   `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`; with `useBy`, given only for recipes in this week or next week, each line gets a `.ub-mark`: the snowflake drawn at build time, the clock or the past-its-date dot by `src/lib/use-by-marks.ts` in the browser, which knows today), `FirstUseBy` (a recipe's first use-by: the tab on a tile's photo, the entry beside the calories; redrawn for today by the same script), `Icon`. Their tests
   (`components.test.ts`) use Astro's Container API and run in the node environment.
 - `src/lib/`: site-only helpers (`status.ts` for the week and draft rules, `week.ts` for the home page's order, `shopping.ts` for the

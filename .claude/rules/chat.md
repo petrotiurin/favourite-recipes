@@ -31,8 +31,11 @@ sends it from the `#page-context` JSON every page has), and per-IP rate limits (
 `supabase/migrations/`, needs `SUPABASE_SERVICE_ROLE_KEY`) and optional Langfuse tracing apply (`lib/langfuse.ts`, Langfuse JS SDK v6
 over OpenTelemetry: one `agent` trace per turn with a generation per model call and a `retriever` / `tool` observation per tool
 call; see design 8.1; change tracing with the `langfuse` skill, `.claude/skills/langfuse/`, installed from github.com/langfuse/skills;
-`npx skills update` refreshes it). The widget is one Preact island, `src/islands/chat/Chat.tsx` (`client:idle`, written by `Layout.astro` with the build's
-`CHAT_API_URL`, `CHAT_PUBLIC` and `SUPABASE_URL` as props), with its state and logic in `src/lib/chat/` (below). History is in `localStorage`; a new visit, i.e. a tab
+`npx skills update` refreshes it). The widget is one Preact island, `src/islands/chat/Chat.tsx` (`client:idle`, `transition:persist="chat"`, written by `Layout.astro` with the build's
+`CHAT_API_URL`, `CHAT_PUBLIC` and `SUPABASE_URL` as props), with its state and logic in `src/lib/chat/` (below). Links swap pages in place
+(Astro's `ClientRouter`, `.claude/rules/site.md`) and keep the island: the panel, a reply still streaming and the cards stay; on `astro:after-swap`
+it reads the new page's context and redraws only what belongs to the page (`pageSwapped()` in `app.ts`, wired in `start.ts`). What is kept in storage
+below is for real page loads. History is in `localStorage`; a new visit, i.e. a tab
 without the `recipes-chat-visit` sessionStorage marker, starts a new chat for everyone, the tray stays (design 7.3); every key the chat keeps is listed in
 `src/lib/chat/storage.ts` and must not be renamed (chats in progress would be lost on deploy). It only exists on builds that set the build env var `CHAT_API_URL`
 (a repo Actions variable, like `STOCKTAKE_API_URL`), otherwise no bubble and no script.
@@ -100,7 +103,7 @@ removes and keeps the drafts itself, so there are no separate Promote / Remove c
 (or Save is offered: a switch alone needs no list). The switch operation itself (`startNextWeek` in `lib/recipes.ts`) refuses to run while a
 draft of this week has no answer, so neither `stage_start_next_week` nor Save can skip the question. The model's own `review_drafts` UI tool
 shows the same card; drafts are never asked about one by one. The picks made so far on the card (and the optional card's untickings) are kept for the tab
-(`keepCardAnswers` in `app.ts`, `recipes-chat-card`), so a page change doesn't reset them.
+(`keepCardAnswers` in `app.ts`, `recipes-chat-card`), so even a real page load doesn't reset them.
 
 **Save is `POST /chat/plan/apply`, never a model tool**: fresh token + `EDITORS`, re-validation, clash detection, ONE commit
 (`lib/plan-apply.ts`) with the photos, then the tray is emptied and a summary is posted into the chat (written by `chatLine` in

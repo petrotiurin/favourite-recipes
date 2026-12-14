@@ -71,6 +71,16 @@ function unmount() {
   act(() => render(null, root));
   store.dispose();
 }
+/** A link swapped in another page (Astro's ClientRouter): a new <body>, with the kept island moved into it, and `astro:after-swap`. */
+async function swapTo(ctx: object, extra = "") {
+  const body = document.createElement("body");
+  body.innerHTML = `${extra}<script type="application/json" id="page-context">${JSON.stringify(ctx)}</script><div id="root-target"></div>`;
+  const kept = root;
+  document.body.replaceWith(body);
+  body.querySelector("#root-target")!.replaceWith(kept);
+  act(() => void document.dispatchEvent(new Event("astro:after-swap")));
+  await settle();
+}
 /** A new page load in the same tab: the island goes, the page comes back, the island starts again. */
 async function reload(ctx: object = { page: "index" }, props: { publicOff?: boolean } = {}) {
   unmount();
@@ -161,6 +171,34 @@ describe("the bubble and the panel", () => {
     act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await settle();
     expect($(".chat-panel")!.hidden).toBe(true);
+  });
+
+  it("a page swapped in by a link keeps the panel, a reply still streaming and the draft; the page's context and starters follow it", async () => {
+    setPage({ page: "recipe", slug: "steamed-rice", title: "Steamed Rice" }, '<div class="servings-picker"><button aria-pressed="true" data-serves="2">2</button></div>');
+    await mount();
+    await click($(".chat-bubble"));
+    const panel = $(".chat-panel");
+    let finish!: () => void;
+    route("POST", API, () => new Promise<Response>((r) => (finish = () => r(sse([["text", { delta: "Rice goes with everything." }], ["done", { suggestions: false }]])))));
+    await submit("what goes with it?");
+    await swapTo({ page: "index" });
+    expect($(".chat-panel"), "the same panel, not a new one").toBe(panel);
+    expect($(".chat-panel")!.hidden).toBe(false);
+    expect(document.body.classList.contains("chat-open"), "the new body stops scrolling too").toBe(true);
+    expect(text(".chat-context-label")).toBe("On: The recipe list");
+    finish();
+    await settle();
+    expect($$(".chat-log > *").at(-1)!.textContent).toContain("Rice goes with everything.");
+    route("POST", API, sse([["text", { delta: "ok" }], ["done", { suggestions: false }]]));
+    await submit("and now?");
+    expect(lastSent().body.page).toEqual({ page: "index" });
+  });
+
+  it("an empty chat's starters follow the page swapped in", async () => {
+    await mount();
+    await swapTo({ page: "recipe", slug: "steamed-rice", title: "Steamed Rice" });
+    expect($$(".chat-starters .chat-chip").map((c) => c.textContent)).toEqual(["Swap an ingredient", "Scale it for 6", "What goes with it?"]);
+    expect(document.body.classList.contains("chat-open")).toBe(false);
   });
 
   it("Escape closes the sign-in sheet first, not the panel", async () => {

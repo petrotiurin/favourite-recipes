@@ -56,3 +56,11 @@ it("starts on a page with only first use-bys (the home page), once", () => {
   startUseByMarks(document);
   expect(document.querySelector(".ub-tab")!.classList.contains("is-expired")).toBe(true);
 });
+
+it("marks every page the ClientRouter swaps in (the page's script runs once per tab)", () => {
+  document.body.innerHTML = "<ul><li>plain</li></ul>";
+  startUseByMarks(document); // the first page has no dates
+  document.body.innerHTML = first("tab", "2026-12-01"); // the next page is swapped in; its script doesn't run again
+  document.dispatchEvent(new Event("astro:page-load"));
+  expect(document.querySelector(".ub-tab")!.classList.contains("is-expired")).toBe(true);
+});

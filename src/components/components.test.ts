@@ -90,7 +90,7 @@ describe("Layout", () => {
     const block = doc.getElementById("page-context")!;
     expect(block.getAttribute("type")).toBe("application/json");
     expect(pageContextSchema.parse(JSON.parse(block.textContent))).toEqual(pageContext);
-    expect(html.match(/<script/g)?.length).toBe(2); // the page context and the reload guard
+    expect(html.match(/<script/g)?.length).toBe(3); // the page context, the reload guard and the ClientRouter
     expect(html).not.toMatch(/id="page-context">[^]*?[<>&][^]*?<\/script>/);
   });
 
@@ -138,7 +138,12 @@ describe("Layout", () => {
     const island = islands[0];
     expect(island.getAttribute("client")).toBe("idle");
     const props = JSON.parse(island.getAttribute("props")!) as Record<string, [number, unknown]>;
-    expect(Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v[1]]))).toEqual({ api: 'https://api.test/chat?a=1&b="2"', publicOff: true, supabaseUrl: "https://x.supabase.co" });
+    const { "data-astro-transition-persist": _persist, ...own } = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v[1]]));
+    expect(own).toEqual({ api: 'https://api.test/chat?a=1&b="2"', publicOff: true, supabaseUrl: "https://x.supabase.co" });
+    // Links swap pages in place (ClientRouter) and keep the chat and the sign-in sheet's root alive from page to page.
+    expect(island.getAttribute("data-astro-transition-persist")).toBe("chat");
+    expect(doc.getElementById("auth-sheet-root")!.getAttribute("data-astro-transition-persist")).toBe("auth-sheet");
+    expect(doc.querySelector('meta[name="astro-view-transitions-enabled"]')).not.toBeNull();
     expect(island.textContent!.trim()).toBe("");
     expect(doc.querySelector('script[src$="chat.js"]')).toBeNull();
     // The island is the last thing on the page, after the footer.

@@ -121,8 +121,8 @@ export class ChatApp {
   readonly origin: string;
   readonly local: Storage;
   readonly session: Storage;
-  /** The page context the build wrote (`#page-context`): which page this is. */
-  readonly ctx: { page?: string; slug?: string; title?: string; next_count?: number };
+  /** The page context the build wrote (`#page-context`): which page this is. Read again for every page the ClientRouter swaps in. */
+  ctx: { page?: string; slug?: string; title?: string; next_count?: number };
 
   /** Bumped by `redraw()`: the island draws again. */
   readonly rev = signal(0);
@@ -225,13 +225,7 @@ export class ChatApp {
     this.origin = this.win.location.origin;
     this.local = storageOf(this.win, "localStorage");
     this.session = storageOf(this.win, "sessionStorage");
-    this.ctx = (() => {
-      try {
-        return JSON.parse(this.doc.getElementById("page-context")!.textContent as string) || {};
-      } catch {
-        return {};
-      }
-    })();
+    this.ctx = this.readContext();
     this.switchedOffEarlier = switchedOff(this.session);
     // A new visit (a new tab, or the site opened again later) starts a new conversation (storage.ts startVisit); the tray stays.
     this.newVisit = startVisit(this.session, this.local);
@@ -331,8 +325,12 @@ export class ChatApp {
   }
 
   intro(): EntryOf<"intro"> {
+    return { key: this.key(), kind: "intro", starters: this.starters(), old: false };
+  }
+  /** The empty chat's starter chips for this page. */
+  starters(): string[] {
     const page = this.ctx.page === "recipe" && this.contextDismissed ? "" : this.ctx.page;
-    return { key: this.key(), kind: "intro", starters: startersFor(page, this.mode === "editor", this.ctx.next_count), old: false };
+    return startersFor(page, this.mode === "editor", this.ctx.next_count);
   }
 
   /** Draws the whole log again from the conversation (as a page load would). */
@@ -494,6 +492,26 @@ export class ChatApp {
         : "";
     this.redraw();
     if (!editor && this.listing) setListing(this, false);
+  }
+  readContext(): ChatApp["ctx"] {
+    try {
+      return JSON.parse(this.doc.getElementById("page-context")!.textContent as string) || {};
+    } catch {
+      return {};
+    }
+  }
+  /**
+   * Another page was swapped in by the ClientRouter (the panel itself is kept, `transition:persist`): the conversation, a reply still
+   * streaming and the cards stay as they are; what belongs to the page is taken from the new one (its context and the empty chat's starters,
+   * and the new <body>'s chat-open).
+   */
+  pageSwapped(): void {
+    this.ctx = this.readContext();
+    this.contextDismissed = false; // as on a page load: the context chip is back for the new page
+    this.doc.body.classList.toggle("chat-open", !this.panelHidden);
+    for (const e of this.entries) if (e.kind === "intro" && !e.old) e.starters = this.starters();
+    this.paintContext();
+    layoutPanel(this);
   }
   paintContext(): void {
     const label = contextLabel(this.ctx);

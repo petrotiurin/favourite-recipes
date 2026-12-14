@@ -5,3 +5,6 @@
 import { signal } from "@preact/signals";
 
 export const servings = signal<number | null>(null);
+
+// Pages swapped in by the ClientRouter keep this module: the next recipe starts from its own number again, not the last one's pick.
+if (typeof document !== "undefined") document.addEventListener("astro:before-swap", () => (servings.value = null));
