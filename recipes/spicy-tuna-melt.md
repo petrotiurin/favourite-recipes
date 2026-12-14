@@ -6,7 +6,7 @@ course: [Breakfast]
 total_mins: 10
 serves: 1
 calories: 510
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 1, unit: can, name: tuna, item: tuna }

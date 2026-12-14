@@ -6,7 +6,7 @@ course: [Lunch]
 total_mins: 15
 serves: 2
 calories: 510
-next: true
+current: true
 ingredients:
   - { amount: 8, name: chicken chipolata sausages, note: skinned, item: chipolata-sausages }
   - { amount: 4, name: tortilla wraps, note: "corn or wheat, small", item: tortillas }

@@ -7,7 +7,7 @@ tags: [Vegetarian]
 total_mins: 15
 serves: 1
 calories: 330
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 1, unit: tsp, name: olive oil, item: olive-oil }

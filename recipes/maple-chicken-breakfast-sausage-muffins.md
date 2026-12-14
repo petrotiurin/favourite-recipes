@@ -7,8 +7,6 @@ tags: [healthyrecipes, mealprep]
 total_mins: 30
 serves: 4
 calories: 390
-current: true
-draft: true
 ingredients:
   - { amount: 320, unit: g, name: chicken mince, section: Sausage patties, item: minced-chicken }
   - { amount: 1, unit: tbsp, name: maple syrup, section: Sausage patties, item: maple-syrup }

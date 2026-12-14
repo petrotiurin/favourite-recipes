@@ -6,8 +6,6 @@ course: [Breakfast]
 total_mins: 30
 serves: 2
 calories: 500
-current: true
-draft: true
 ingredients:
   - { amount: 250, unit: g, name: jumbo oats, item: jumbo-oats }
   - { amount: 150, unit: g, name: pecans, note: roughly chopped, item: pecans }

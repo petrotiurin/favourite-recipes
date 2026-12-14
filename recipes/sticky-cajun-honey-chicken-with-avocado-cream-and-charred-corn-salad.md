@@ -7,8 +7,6 @@ tags: [":"]
 total_mins: 30
 serves: 4
 calories: 450
-current: true
-draft: true
 ingredients:
   - { amount: 450, unit: g, name: chicken breast fillets or chicken breasts, note: cut into strips, section: Chicken, item: chicken-breast }
   - { amount: 1, unit: tbsp, name: Greek yogurt, section: Chicken, item: greek-yogurt }

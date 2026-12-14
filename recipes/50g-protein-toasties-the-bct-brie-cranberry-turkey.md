@@ -6,8 +6,6 @@ course: [Lunch]
 total_mins: 15
 serves: 1
 calories: 540
-current: true
-draft: true
 ingredients:
   - { amount: 100, unit: g, name: cooked chicken or turkey, note: shredded, item: cooked-chicken }
   - { amount: 2, unit: tbsp, name: cottage cheese, note: heaped, item: cottage-cheese }
