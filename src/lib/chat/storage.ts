@@ -10,6 +10,7 @@
 //   recipes-chat-visit    "1": this tab's visit has started (without it, a new visit starts a new chat)
 //   recipes-chat-ui       { open, id, draft, unread, pending }: the panel as it was, for the next page
 //   recipes-chat-off      "1": the server said the chat is switched off (no bubble on later pages)
+//   recipes-chat-public   "1" | "0": whether the server lets signed-out visitors chat (CHAT_PUBLIC_ENABLED), so later pages know at once
 //   recipes-chat-tray-fold { folded, changed }: the tray folded by hand
 import { MAX_STORED, cleanHistory, type Message } from "./clean.ts";
 
@@ -20,6 +21,7 @@ export const SEEN_KEY = "recipes-chat-seen";
 export const VISIT_KEY = "recipes-chat-visit";
 export const UI_KEY = "recipes-chat-ui";
 export const OFF_KEY = "recipes-chat-off";
+export const PUBLIC_KEY = "recipes-chat-public";
 export const TRAY_FOLD_KEY = "recipes-chat-tray-fold";
 
 /** A sign-in from the chat less than this long ago continues the visit it was sent from (and reopens the panel). */
@@ -143,6 +145,23 @@ export function rememberOff(session: Storage): void {
     session.setItem(OFF_KEY, "1");
   } catch {
     // not remembered
+  }
+}
+
+/** What the server last said about visitors' chats in this tab: true (open to visitors), false (editors only), null (not asked yet). */
+export function publicKnown(session: Storage): boolean | null {
+  try {
+    const v = session.getItem(PUBLIC_KEY);
+    return v === "1" ? true : v === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+export function rememberPublic(session: Storage, on: boolean): void {
+  try {
+    session.setItem(PUBLIC_KEY, on ? "1" : "0");
+  } catch {
+    // not remembered: the next page asks again
   }
 }
 

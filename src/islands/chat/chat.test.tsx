@@ -435,6 +435,44 @@ describe("locked states and sign-in", () => {
     expect(text(".chat-locked-text")).toBe("Signed in as stranger@example.com. Only family editors can use the chat right now.");
   });
 
+  it("editors only, signed out: the panel opens on the sign-in screen before anything can be typed, and later pages know at once", async () => {
+    route("GET", `${API}/me`, json({ role: "public", signedIn: false, public_enabled: false }));
+    await mount();
+    expect(requests.find((r) => r.path === "/chat/me")?.auth, "asked without a token").toBeUndefined();
+    await click($(".chat-bubble"));
+    expect($(".chat-panel")!.classList.contains("is-locked")).toBe(true);
+    expect(text(".chat-locked-title")).toBe("Chat is for signed-in editors");
+    expect($(".chat-locked-signin")).not.toBeNull();
+    expect(sessionStorage.getItem("recipes-chat-public")).toBe("0");
+    route("GET", `${API}/me`, () => new Promise<Response>(() => {}));
+    await reload();
+    expect(text(".chat-locked-title"), "no wait on the next page").toBe("Chat is for signed-in editors");
+    expect(requests.filter((r) => r.method === "POST").length).toBe(0);
+  });
+
+  it("signed out, while /chat/me hasn't answered: Opening the chat…, and sending waits; open to visitors: the visitor's chat", async () => {
+    let answer!: (r: Response) => void;
+    route("GET", `${API}/me`, () => new Promise<Response>((r) => (answer = r)));
+    await mount();
+    expect(text(".chat-log .chat-status")).toBe("Opening the chat…");
+    await click($(".chat-bubble"));
+    await submit("hi");
+    expect(requests.filter((r) => r.method === "POST").length).toBe(0);
+    answer(json({ role: "public", signedIn: false, public_enabled: true }));
+    await settle();
+    expect($(".chat-panel")!.classList.contains("is-locked")).toBe(false);
+    expect(text(".chat-log .chat-status")).toBeNull();
+    expect(sessionStorage.getItem("recipes-chat-public")).toBe("1");
+  });
+
+  it("signed out and the server can't be reached: the visitor's chat (the server's answer to a message decides)", async () => {
+    route("GET", `${API}/me`, () => Promise.reject(new TypeError("offline")));
+    await mount();
+    await click($(".chat-bubble"));
+    expect($(".chat-panel")!.classList.contains("is-locked")).toBe(false);
+    expect(text(".chat-log .chat-status")).toBeNull();
+  });
+
   it("while /chat/me hasn't answered: Checking your sign-in…, and sending waits", async () => {
     signedIn();
     route("GET", `${API}/me`, () => new Promise<Response>(() => {}));

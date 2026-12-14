@@ -173,5 +173,7 @@ Three (`mcp-server/README.md`): `CHAT_ENABLED=false` (Vercel; every `/chat` rout
 needs a redeploy to change), `CHAT_PUBLIC_ENABLED=false` (editors only; 403 `{ signin: true }` for everyone else; `/chat/me` reports
 `public_enabled`) with the site build variable `CHAT_PUBLIC=false` (the `publicOff` prop of the island: bubble only for signed-in
 visitors), and no `CHAT_API_URL` at build time (no chat at all). The panel shows a calm locked state (switched off / editors only /
-this account can't use it) with no input, and remembers "switched off" in `sessionStorage` so later pages in the tab have no bubble.
+this account can't use it) with no input, and remembers "switched off" in `sessionStorage` so later pages in the tab have no bubble. A signed-out
+visitor asks `GET /chat/me` without a token on load (`visitorCheck` in `session.ts`): editors only opens the panel on the sign-in screen before
+anything can be typed (kept for the tab as `recipes-chat-public`), never a box that is refused after sending.
 Try it all locally with `cd mcp-server && npm run dev`.
