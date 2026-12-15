@@ -351,6 +351,10 @@ start next week ("Start next week (n)" starter chip, "promote next week", "make 
 **week switch card** shows what moves up, what goes back to the book and each of this week's drafts with
 Liked / Not for us / Not tried yet, none picked; *Start the week* is off until every draft has an answer,
 and only then is the Switch staged, with the answers on it (it promotes, removes and keeps the drafts itself).
+Each draft's photo (72px, with an enlarge mark) opens it **enlarged**: the whole panel on a phone, a large window over the dimmed
+page from 720px, with the draft's name and the three answers under the photo; a swipe, the arrows or the arrow keys go to the next or
+previous draft, and an answer there moves on to the next draft without one (back to the card once all have one). The name still links
+to the recipe.
 A link keeps the card as it is (the panel is kept across page swaps, §7.3); the answers picked so far are also kept for the tab
 (`recipes-chat-card` in sessionStorage, for that card's conversation and turn), so even a real page load doesn't reset them; the optional
 items card keeps its untickings the same way.

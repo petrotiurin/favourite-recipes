@@ -3280,6 +3280,201 @@ button.chat-attachment-state {
   cursor: pointer;
 }
 
+/* A draft's photo on the card: 72px, with a small enlarge mark; a tap opens the enlarged view. The name beside it wraps, in the serif. */
+.chat-switch-tip {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.chat-switch-photo {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: zoom-in;
+}
+
+.chat-switch-photo:disabled {
+  cursor: default;
+}
+
+.chat-switch-photo .chat-review-img {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.chat-switch-zoom {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--text);
+}
+
+.chat-switch-zoom .icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.chat-switch-row .chat-review-words {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.chat-switch-row .chat-review-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.05rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+/* The enlarged view: the whole panel on a phone; from 720px a large window over the page, the page dimmed behind it. */
+.chat-dview {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--chat-top, 0px);
+  height: var(--chat-h, 100dvh);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+}
+
+.chat-dview-backdrop {
+  display: none;
+}
+
+.chat-dview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0.5rem 1rem;
+}
+
+.chat-dview-count {
+  margin: 0;
+  color: var(--draft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.chat-dview-stage {
+  position: relative;
+  flex: 1;
+  min-height: 12rem;
+  background: var(--track);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.chat-dview-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chat-dview-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chat-dview-nav.is-prev {
+  left: 0.6rem;
+}
+
+.chat-dview-nav.is-next {
+  right: 0.6rem;
+}
+
+.chat-dview-nav:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chat-dview-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.chat-dview-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+
+.chat-dview-sub,
+.chat-dview-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.chat-dview-hint {
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.chat-switch-seg.is-big {
+  margin-top: 0.5rem;
+}
+
+.chat-switch-seg.is-big button {
+  height: 3rem;
+  font-size: 1rem;
+}
+
+@media (min-width: 720px) {
+  .chat-dview-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 17;
+    background: rgba(22, 21, 20, 0.45);
+  }
+
+  .chat-dview {
+    left: 50%;
+    right: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(640px, calc(100vw - 4rem));
+    height: min(860px, calc(100dvh - 4rem));
+    border-radius: 18px;
+    box-shadow: var(--shadow-hover);
+    overflow: hidden;
+  }
+}
+
 .chat-review-done:disabled {
   opacity: 0.45;
   cursor: not-allowed;

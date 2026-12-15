@@ -823,6 +823,56 @@ describe("the plan tray", () => {
     expect(pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
   });
 
+  it("the week switch card: a draft's photo enlarges with the answers under it; an answer there moves on to the next draft without one", async () => {
+    route("GET", `${API}/plan`, json(trayOf([newItem])));
+    await mount();
+    await click($(".chat-bubble"));
+    const review = {
+      drafts: [
+        { slug: "pea-soup", title: "Pea Soup", image: page("images/recipes/pea-soup.jpg"), url: page("recipes/pea-soup.html"), meta: "20 min", also_next: false },
+        { slug: "rice", title: "Rice", image: "", url: page("recipes/rice.html"), meta: "", also_next: true },
+        { slug: "dal", title: "Dal", image: page("images/recipes/dal.jpg"), url: page("recipes/dal.html"), meta: "30 min", also_next: false },
+      ],
+      moving: ["Granola"],
+      leaving: [],
+    };
+    route("POST", API, ({ body }) => (body.action === "finalise" ? sse([["meta", { conversation_id: CONV, turn_id: "t2" }], ["review", review], ["done", { suggestions: false }]]) : undefined));
+    await click($(".tray-go"));
+    expect($$(".chat-switch-photo").map((b) => b.getAttribute("aria-label"))).toEqual(["See Pea Soup bigger", "See Rice bigger", "See Dal bigger"]);
+    expect($(".chat-switch-row a.chat-review-words")!.getAttribute("href"), "the name still opens the recipe").toBe(page("recipes/pea-soup.html"));
+    await click($$(".chat-switch-photo")[0]);
+    const view = () => $(".chat-dview");
+    expect(view()).not.toBeNull();
+    expect(text(".chat-dview-count")).toBe("Draft 1 of 3");
+    expect(text(".chat-dview-title")).toBe("Pea Soup");
+    expect($(".chat-dview-img")!.getAttribute("src")).toBe(page("images/recipes/pea-soup.jpg"));
+    expect(document.activeElement).toBe($(".chat-dview-close"));
+    expect(($(".chat-dview-nav.is-prev") as HTMLButtonElement).disabled).toBe(true);
+    await click($(".chat-dview-nav.is-next"));
+    expect(text(".chat-dview-title")).toBe("Rice");
+    expect(text(".chat-dview-sub")).toBe("Also planned for next week");
+    const answer = async (label: string) => click($$(".chat-dview .chat-switch-seg button").find((b) => b.textContent === label)!);
+    await answer("Not tried yet");
+    expect(text(".chat-dview-title"), "on to the next draft").toBe("Dal");
+    await answer("Liked");
+    expect(text(".chat-dview-title"), "back round to the one still open").toBe("Pea Soup");
+    act(() => void view()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    await settle(1);
+    expect(text(".chat-dview-title"), "the arrow keys step too").toBe("Rice");
+    act(() => void view()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+    await settle(1);
+    await answer("Not for us");
+    expect(view(), "every draft answered: back to the card").toBeNull();
+    expect($(".chat-panel")!.hidden).toBe(false);
+    expect($$(".chat-switch-row > .chat-switch-seg button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false", "false", "false", "true", "true", "false", "false"]);
+    expect(($(".chat-switch .chat-review-done") as HTMLButtonElement).disabled).toBe(false);
+    await click($$(".chat-switch-photo")[2]);
+    act(() => void view()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await settle();
+    expect(view(), "Escape goes back to the card").toBeNull();
+    expect($(".chat-panel")!.hidden, "and leaves the chat open").toBe(false);
+  });
+
   it("Finalise list: the week switch card, then the optional items card, then Save to site; the summary comes back with Publishing… cards", async () => {
     route("GET", `${API}/plan`, json(trayOf([newItem])));
     await mount();
