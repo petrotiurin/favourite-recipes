@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllEnvs());
 // The Pages workflow builds (and runs these tests) with the public variables set: every Layout test starts from a build without them,
 // and the one about them sets its own.
 const plainBuild = () => {
-  for (const k of ["CHAT_API_URL", "CHAT_PUBLIC", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STOCKTAKE_API_URL"]) vi.stubEnv(k, "");
+  for (const k of ["CHAT_API_URL", "CHAT_PUBLIC", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STOCKTAKE_API_URL", "POSTHOG_KEY", "POSTHOG_HOST"]) vi.stubEnv(k, "");
 };
 
 describe("IngredientList", () => {
@@ -152,6 +152,21 @@ describe("Layout", () => {
     const pub = dom(await (await AstroContainer.create({ renderers })).renderToString(Layout, { props: { title: "T", pageContext: { page: "index" } }, slots: { default: "" } }));
     const pubProps = JSON.parse([...pub.querySelectorAll("astro-island")].find((i) => /Chat/.test(i.getAttribute("component-url") ?? ""))!.getAttribute("props")!);
     expect(pubProps.publicOff[1]).toBe(false);
+  });
+});
+
+describe("Layout analytics", () => {
+  beforeEach(plainBuild);
+
+  it("writes PostHog's public config and its script only on builds with POSTHOG_KEY", async () => {
+    const render = async () => (await AstroContainer.create({ renderers })).renderToString(Layout, { props: { title: "T", pageContext: { page: "index" } }, slots: { default: "" } });
+    expect(await render()).not.toContain("posthog-config");
+    vi.stubEnv("POSTHOG_KEY", "phc_test");
+    const doc = dom(await render());
+    const config = doc.querySelector("script#posthog-config")!;
+    expect(config.getAttribute("type")).toBe("application/json");
+    expect(JSON.parse(config.textContent)).toEqual({ key: "phc_test", host: "https://eu.i.posthog.com" });
+    expect(doc.querySelectorAll("script").length).toBe(5); // the page context, the reload guard, the ClientRouter, the config and the analytics module
   });
 });
 

@@ -38,3 +38,13 @@ export function useByApi(env: NodeJS.ProcessEnv = process.env): string | null {
     return null;
   }
 }
+
+/**
+ * Analytics and session replay (src/lib/analytics.ts): PostHog, only on builds with POSTHOG_KEY (the project's public token, an Actions
+ * variable), so dev and test builds send nothing. POSTHOG_HOST defaults to PostHog's EU cloud. The one third-party host the browser calls (CLAUDE.md).
+ */
+export function posthogConfig(env: NodeJS.ProcessEnv = process.env): { key: string; host: string } | null {
+  const key = env.POSTHOG_KEY?.trim();
+  if (!key) return null;
+  return { key, host: (env.POSTHOG_HOST?.trim() || "https://eu.i.posthog.com").replace(/\/$/, "") };
+}

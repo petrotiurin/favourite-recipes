@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, chatConfig, stocktakeAuth, useByApi } from "./env.ts";
+import { authConfig, chatConfig, posthogConfig, stocktakeAuth, useByApi } from "./env.ts";
 
 describe("build env", () => {
   it("has no chat, sign-in or stocktake without the variables", () => {
@@ -28,5 +28,14 @@ describe("useByApi", () => {
     expect(useByApi({ ...auth, STOCKTAKE_API_URL: "http://localhost:8787/stocktake" })).toBe("http://localhost:8787/use-by");
     expect(useByApi({ STOCKTAKE_API_URL: "https://recipes.vercel.app/stocktake" })).toBeNull();
     expect(useByApi(auth)).toBeNull();
+  });
+});
+
+describe("posthogConfig", () => {
+  it("is off without POSTHOG_KEY and defaults to the EU host", () => {
+    expect(posthogConfig({})).toBeNull();
+    expect(posthogConfig({ POSTHOG_KEY: " " })).toBeNull();
+    expect(posthogConfig({ POSTHOG_KEY: "phc_x" })).toEqual({ key: "phc_x", host: "https://eu.i.posthog.com" });
+    expect(posthogConfig({ POSTHOG_KEY: "phc_x", POSTHOG_HOST: "https://us.i.posthog.com/" })).toEqual({ key: "phc_x", host: "https://us.i.posthog.com" });
   });
 });
