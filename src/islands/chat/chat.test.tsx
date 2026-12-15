@@ -173,6 +173,18 @@ describe("the bubble and the panel", () => {
     expect($(".chat-panel")!.hidden).toBe(true);
   });
 
+  it("a touch on the box that already has the cursor but no keyboard gives the cursor back, so the tap opens the keyboard (iPad)", async () => {
+    await mount();
+    await click($(".chat-bubble"));
+    const input = $<HTMLTextAreaElement>(".chat-input")!;
+    expect(document.activeElement).toBe(input);
+    const down = (pointerType: string) => act(() => void input.dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true }), { pointerType })));
+    down("mouse");
+    expect(document.activeElement, "a mouse keeps it").toBe(input);
+    down("touch");
+    expect(document.activeElement, "a touch lets the tap place it").not.toBe(input);
+  });
+
   it("a page swapped in by a link keeps the panel, a reply still streaming and the draft; the page's context and starters follow it", async () => {
     setPage({ page: "recipe", slug: "steamed-rice", title: "Steamed Rice" }, '<div class="servings-picker"><button aria-pressed="true" data-serves="2">2</button></div>');
     await mount();

@@ -37,6 +37,16 @@ export function onInputFocus(app: ChatApp): void {
     if (!app.panelHidden) app.toBottom();
   }, 350);
 }
+/**
+ * A tap on the box while it already has the cursor but no on-screen keyboard (iPad Safari: the panel put the cursor there on opening,
+ * outside the tap, so no keyboard came up) gives the cursor back first, so the tap itself places it and the keyboard opens.
+ * A phone whose keyboard is already up, a mouse and a pen are left alone.
+ */
+export function onInputPointerDown(app: ChatApp, e: PointerEvent): void {
+  const input = app.els.input;
+  if (e.pointerType !== "touch" || !input || app.doc.activeElement !== input || app.keyboardOpen) return;
+  input.blur();
+}
 export function onInputBlur(app: ChatApp): void {
   setTimeout(() => checkKeyboard(app), 50);
 }
