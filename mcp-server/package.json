@@ -26,8 +26,10 @@
     "@opentelemetry/otlp-exporter-base": "~0.222.0",
     "@opentelemetry/resources": "~2.11.0",
     "@opentelemetry/sdk-trace-base": "~2.11.0",
+    "@posthog/mcp": "1.15.1",
     "@vercel/functions": "^3.11.0",
     "gray-matter": "^4.0.3",
+    "posthog-node": "^6.10.0",
     "sharp": "^0.34.5",
     "zod": "^4.6.7"
   },

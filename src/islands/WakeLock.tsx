@@ -49,6 +49,7 @@ export default function WakeLock() {
       onClick={() => {
         const next = !wanted;
         setWanted(next);
+        (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("keep_screen_on_toggled", { enabled: next });
         if (next) acquire();
         else if (lock.current) {
           lock.current.release();

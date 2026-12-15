@@ -65,6 +65,13 @@ export function send(app: ChatApp, rawText: unknown, opts?: SendOptions): void {
   app.clearStatus();
   app.entries = app.entries.filter((e) => e.kind !== "intro" && e.kind !== "error");
 
+  // The message text is left out of the event: only its shape is recorded.
+  (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("chat_message_sent", {
+    mode: editorTurn ? "editor" : "public",
+    action: action ?? "message",
+    photo_count: photos.length,
+    page: app.ctx.page,
+  });
   const sent: Message = { role: "user", content: text };
   if (photos.length) sent.images = photos.map((p) => p.url);
   app.chat.messages.push(sent);

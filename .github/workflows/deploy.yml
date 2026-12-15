@@ -44,6 +44,9 @@ jobs:
           STOCKTAKE_API_URL: ${{ vars.STOCKTAKE_API_URL }}
           # Where the chat widget posts (the MCP server's /chat). Without it the site has no chat bubble.
           CHAT_API_URL: ${{ vars.CHAT_API_URL }}
+          # PostHog analytics (public project token and ingestion host). Without them the site has no analytics.
+          PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ vars.PUBLIC_POSTHOG_PROJECT_TOKEN }}
+          PUBLIC_POSTHOG_HOST: ${{ vars.PUBLIC_POSTHOG_HOST }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

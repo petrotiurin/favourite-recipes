@@ -23,6 +23,14 @@ export function FeedbackView({ app, m, old, convId }: { app: ChatApp; m: Message
     };
   });
   const post = (value: 0 | 1 | null, fb: Feedback | null) => {
+    // Taking a thumb back (null) isn't feedback; the note's text is user-written, so only its presence is recorded.
+    if (value !== null) {
+      (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("chat_feedback_submitted", {
+        rating: value === 1 ? "up" : "down",
+        reasons: fb?.reasons ?? [],
+        has_note: !!fb?.note,
+      });
+    }
     void postFeedback(app, convId, m, value, fb).then((ok) => !ok && setS((x) => ({ ...x, failed: true })));
   };
   const choose = (value: 0 | 1) => {

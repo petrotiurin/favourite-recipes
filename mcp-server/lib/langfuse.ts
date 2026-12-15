@@ -25,6 +25,7 @@ import { LangfuseClient } from "@langfuse/client";
 import type { SpanExporter } from "@opentelemetry/sdk-trace-base";
 import { config } from "./config.ts";
 import { errorMessage } from "./errors.ts";
+import { withPostHog } from "./posthog-ai.ts";
 import type { GenerationEnd, GenerationStart, Observation, OpenRouterUsage, SpanEnd, SpanStart, Trace, TraceEvent, TraceOptions } from "./types/chat.ts";
 
 const MAX_TEXT = 40_000; // per string: as much as the model itself is given (the system prompt, the largest tool result), no more
@@ -211,8 +212,14 @@ export function usageFor(usage: OpenRouterUsage | null | undefined) {
  * Starts a trace. Returns an object with generation(), span(), event() and finish(output); everything is a no-op when tracing is
  * off, and nothing here ever throws. finish() ends the root observation and flushes in the background.
  * opts: { name, sessionId, userId, tags, version, metadata, input }
+ *
+ * The same calls are also sent to PostHog AI Observability when PostHog is configured (lib/posthog-ai.ts), whether or not Langfuse is on.
  */
 export function startTrace(opts: TraceOptions = {}): Trace {
+  return withPostHog(startLangfuseTrace(opts), opts, maskText);
+}
+
+function startLangfuseTrace(opts: TraceOptions): Trace {
   if (!langfuseEnabled()) return NOOP;
   try {
     sdk();
