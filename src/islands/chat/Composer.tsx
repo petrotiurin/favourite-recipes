@@ -2,7 +2,7 @@
 // the message box with its attach and send buttons. The box keeps its own text (the app reads and sets it), so typing never redraws the panel.
 import type { ChatApp } from "../../lib/chat/app.ts";
 import { openPicker, pickFiles, removePhoto, retryPhoto } from "../../lib/chat/photos.ts";
-import { onInput, onInputBlur, onInputFocus, onInputKeydown } from "../../lib/chat/start.ts";
+import { onInput, onInputBlur, onInputFocus, onInputKeydown, onInputPointerDown } from "../../lib/chat/start.ts";
 import { send } from "../../lib/chat/turn.ts";
 import { AttachIcon, CloseIcon, SendIcon } from "./icons.tsx";
 
@@ -76,6 +76,7 @@ export function Composer({ app }: { app: ChatApp }) {
           ref={(el) => { app.els.input = el; }}
           onInput={() => onInput(app)}
           onKeyDown={(e) => onInputKeydown(app, e)}
+          onPointerDown={(e) => onInputPointerDown(app, e)}
           onFocus={() => onInputFocus(app)}
           onBlur={() => onInputBlur(app)}
         />
