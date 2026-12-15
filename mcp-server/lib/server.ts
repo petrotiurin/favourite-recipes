@@ -1,9 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { instrument } from "@posthog/mcp";
 import { z } from "zod";
 import { COURSES } from "./config.ts";
 import { WORKFLOWS } from "./workflows.ts";
 import { TOOLS, accessOf, dispatch, makeCaller } from "./tools.ts";
 import { DEFAULT_SERVINGS, MAX_SERVINGS } from "./shopping-list.ts";
+import { posthog } from "./posthog.ts";
 
 // The /mcp endpoint is the shared-secret agent (docs/chatbot-design.md 4.1): a fixed, frozen caller, never built from request data.
 const AGENT = makeCaller({ role: "agent" });
@@ -128,6 +130,7 @@ The server resizes to <=1600px, fixes rotation, strips metadata and stores it as
 /** The prompts (workflow guides) and the registry's tools, each tool call going through dispatch() as the agent caller. */
 export function buildServer({ origin }: { origin: string }) {
   const server = new McpServer({ name: "favourite-recipes", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  if (posthog) instrument(server, posthog); // PostHog MCP analytics: every tool call is captured as $mcp_tool_call
 
   for (const [name, wf] of Object.entries(WORKFLOWS)) {
     server.registerPrompt(

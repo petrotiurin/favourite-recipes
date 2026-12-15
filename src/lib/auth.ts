@@ -61,6 +61,18 @@ export function emailFromJwt(token: unknown): string {
   }
 }
 
+/** The user's id (Supabase's `sub` claim) in a JWT's payload (unverified, like the email), or "". Stored sessions carry no id of their own, so it is read from the token. */
+export function userIdFromJwt(token: unknown): string {
+  try {
+    const payload = String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+    const sub = (JSON.parse(new TextDecoder().decode(bytes)) as { sub?: unknown }).sub;
+    return typeof sub === "string" ? sub : "";
+  } catch {
+    return "";
+  }
+}
+
 interface Tokens {
   access_token: string;
   refresh_token: string;

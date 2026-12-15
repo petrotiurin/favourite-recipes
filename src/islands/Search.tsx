@@ -10,6 +10,18 @@ export default function Search() {
   // The box isn't controlled, so text typed before this loaded (or put back by the browser on Back) stays; pick it up.
   useEffect(() => setQuery(input.current?.value ?? ""), []);
   useLayoutEffect(() => filterTiles(document, query), [query]);
+  // Once typing settles, record that a search happened (not the text) and how many recipes matched.
+  useEffect(() => {
+    if (!query.trim()) return;
+    const t = setTimeout(() => {
+      const shown = [...document.querySelectorAll<HTMLElement>(".tile-grid .tile")].filter((el) => el.style.display !== "none").length;
+      (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("recipe_searched", {
+        query_length: query.trim().length,
+        result_count: shown,
+      });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [query]);
   return (
     <label class="search">
       <Icon name="search" />

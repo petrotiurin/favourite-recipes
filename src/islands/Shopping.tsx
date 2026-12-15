@@ -168,6 +168,10 @@ export default function Shopping(props: ShoppingProps) {
         });
         const at = body.stocktake || new Date().toISOString();
         update({ have: saved, draft: null, savedNow: true, stocktakeAt: at });
+        (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("stocktake_saved", {
+          changed_count: changed,
+          at_home_count: Object.keys(saved).length,
+        });
         save(keys.draft, undefined);
         save(keys.pending, { saved: at, have: saved });
       } else if (res.status === 401) {
@@ -272,7 +276,10 @@ export default function Shopping(props: ShoppingProps) {
       }
       const res = await fetch(useByApi!, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
       const body: { error?: string } = await res.json().catch(() => ({}));
-      if (res.ok) setUb(afterSave(ubRows, latest.current.ub), { ubSavedNow: true });
+      if (res.ok) {
+        setUb(afterSave(ubRows, latest.current.ub), { ubSavedNow: true });
+        (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("use_by_saved", { changed_count: items.length });
+      }
       else if (res.status === 401) auth.sessionExpired(body.error || "Sign in again to save; your changes are kept.");
       else update({ message: { text: body.error || "Saving failed. Try again.", error: true } });
     } catch {

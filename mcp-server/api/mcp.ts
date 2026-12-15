@@ -3,6 +3,7 @@ import { assertConfigured } from "../lib/config.ts";
 import { isAuthorized } from "../lib/auth.ts";
 import { buildServer } from "../lib/server.ts";
 import { errorMessage } from "../lib/errors.ts";
+import { flushAnalytics } from "../lib/posthog.ts";
 
 // Stateless Streamable HTTP: a fresh server + transport per request, which is
 // what serverless functions want (no session affinity, no Redis).
@@ -23,7 +24,11 @@ async function handle(request: Request) {
     enableJsonResponse: true,
   });
   await server.connect(transport);
-  return transport.handleRequest(request);
+  try {
+    return await transport.handleRequest(request);
+  } finally {
+    flushAnalytics(); // serverless: send the queued PostHog events before the function is frozen
+  }
 }
 
 export const GET = handle;

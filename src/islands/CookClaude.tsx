@@ -18,7 +18,14 @@ export default function CookClaude({ scalable, pageUrl, ...recipe }: CookClaudeP
   // Until the picker has loaded the page shows the recipe's own amounts.
   const n = scalable ? (servings.value ?? recipe.serves) : null;
   return (
-    <a class="pill cook-claude" target="_blank" rel="noopener" aria-label="Cook with Claude (opens Claude)" href={cookLink(recipe, n, url)}>
+    <a class="pill cook-claude" target="_blank" rel="noopener" aria-label="Cook with Claude (opens Claude)" href={cookLink(recipe, n, url)}
+      onClick={() =>
+        (window as unknown as { posthog?: { capture: (e: string, p?: Record<string, unknown>) => void } }).posthog?.capture("cook_with_claude_clicked", {
+          recipe_slug: recipe.slug,
+          servings: n,
+        })
+      }
+    >
       <Icon name="external" />
       Cook with Claude
     </a>

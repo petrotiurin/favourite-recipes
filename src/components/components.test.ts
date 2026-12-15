@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllEnvs());
 // The Pages workflow builds (and runs these tests) with the public variables set: every Layout test starts from a build without them,
 // and the one about them sets its own.
 const plainBuild = () => {
-  for (const k of ["CHAT_API_URL", "CHAT_PUBLIC", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STOCKTAKE_API_URL"]) vi.stubEnv(k, "");
+  for (const k of ["CHAT_API_URL", "CHAT_PUBLIC", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STOCKTAKE_API_URL", "PUBLIC_POSTHOG_PROJECT_TOKEN", "PUBLIC_POSTHOG_HOST"]) vi.stubEnv(k, "");
 };
 
 describe("IngredientList", () => {
