@@ -60,6 +60,10 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
   - `chat/` (`Chat.tsx`, `client:idle`, the last thing in every page's body, only on builds with `CHAT_API_URL`; `.claude/rules/chat.md`): the chat's bubble and
     panel. The build writes nothing for it (the bubble depends on who is signed in); it draws once awake. Its state and logic are `src/lib/chat/`.
   - Shared state between islands goes in a small store in `src/lib/` with `@preact/signals` (as `servings.ts` and `auth.ts`), not in globals or the DOM.
+- **Analytics** (`src/lib/analytics.ts`): PostHog page views, autocapture and session replay, on builds with `POSTHOG_KEY` (`posthogConfig` in
+  `src/lib/env.ts`; the Layout writes `#posthog-config` and imports the module, which runs once per tab). Page swaps are history changes, recorded
+  as page views (`capture_pageview: "history_change"`). Replays mask every input and the visitor's own chat messages (`.chat-msg.is-user`): keep
+  that class on them, and mask anything new that shows what someone typed. PostHog is the only third-party host the browser calls (CLAUDE.md).
 - **Hashed files and the reload guard.** Astro names the stylesheet (imported by `Layout.astro`) and every island's script after their contents, and each
   page links the files it was built with. A page left open across a deploy asks for an island script that is gone; `src/lib/reload-guard.ts`
   (written into every page's head by the Layout) reloads once on Vite's `vite:preloadError` or Astro's `astro:hydration-error`, at most once a minute

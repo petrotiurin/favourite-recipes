@@ -14,6 +14,7 @@
     "@preact/signals": "^2.11.4",
     "astro": "^7.4.13",
     "gray-matter": "^4.0.3",
+    "posthog-js": "^1.462.0",
     "preact": "^11.2.0",
     "zod": "^4.6.7"
   },

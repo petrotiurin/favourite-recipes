@@ -6,7 +6,7 @@
 // Without JS, or where the swap fails, links are ordinary page loads. What runs per page listens to `astro:page-load` / `astro:after-swap`.
 import { ClientRouter } from "astro:transitions";
 import { pageContextSchema, type PageContext } from "../../shared/page-context.ts";
-import { authConfig, chatConfig } from "../lib/env.ts";
+import { authConfig, chatConfig, posthogConfig } from "../lib/env.ts";
 import { scriptJson } from "../lib/json.ts";
 import Chat from "../islands/chat/Chat.tsx";
 import { reloadOnStaleScript } from "../lib/reload-guard.ts";
@@ -28,6 +28,9 @@ const auth = authConfig();
 const authJson = auth && scriptJson({ supabaseUrl: auth.supabaseUrl, supabaseKey: auth.supabaseKey });
 // The chat (src/islands/chat/Chat.tsx, docs/chatbot-design.md): no bubble and no script without CHAT_API_URL. It wakes once the page has settled.
 const chat = chatConfig();
+// Analytics and session replay (src/lib/analytics.ts): only on builds with POSTHOG_KEY.
+const posthog = posthogConfig();
+const posthogJson = posthog && scriptJson(posthog);
 // Reloads once when an island's script is gone after a deploy (src/lib/reload-guard.ts), written into the page as it is.
 const reloadGuard = `(${reloadOnStaleScript.toString()})(window)`;
 ---
@@ -46,6 +49,8 @@ const reloadGuard = `(${reloadOnStaleScript.toString()})(window)`;
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Public+Sans:wght@400;500;600&display=swap">
   {auth && <script is:inline type="application/json" id="auth-config" set:html={authJson}></script>}
   {auth && <script>import "../lib/auth-boot.ts";</script>}
+  {posthog && <script is:inline type="application/json" id="posthog-config" set:html={posthogJson}></script>}
+  {posthog && <script>import "../lib/analytics.ts";</script>}
 </head>
 <body class={bodyClass || undefined}>
   <slot />
