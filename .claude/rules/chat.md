@@ -36,7 +36,9 @@ call; see design 8.1; change tracing with the `langfuse` skill, `.claude/skills/
 (Astro's `ClientRouter`, `.claude/rules/site.md`) and keep the island: the panel, a reply still streaming and the cards stay; on `astro:after-swap`
 it reads the new page's context and redraws only what belongs to the page (`pageSwapped()` in `app.ts`, wired in `start.ts`). What is kept in storage
 below is for real page loads. History is in `localStorage`; a new visit, i.e. a tab
-without the `recipes-chat-visit` sessionStorage marker, starts a new chat for everyone, the tray stays (design 7.3); every key the chat keeps is listed in
+without the `recipes-chat-visit` sessionStorage marker or a reload of the tab (`isReload`; not a sign-in from the chat coming back), starts a new chat for
+everyone, the tray stays (design 7.3); an editor's new visit reopens the last chat only when its newest reply is newer than `recipes-chat-seen`, which
+moves to the newest reply the panel has heard of (`noteReply`) whenever the panel is open or opened; every key the chat keeps is listed in
 `src/lib/chat/storage.ts` and must not be renamed (chats in progress would be lost on deploy). It only exists on builds that set the build env var `CHAT_API_URL`
 (a repo Actions variable, like `STOCKTAKE_API_URL`), otherwise no bubble and no script.
 

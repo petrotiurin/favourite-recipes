@@ -150,6 +150,7 @@ export function loadConversation(app: ChatApp, id: string): Promise<void> {
         app.photoState = j ? cleanPhotos(j.photos) : null;
         app.renderAll();
         app.saveUi();
+        if (j) app.noteReply(j.last_reply_at);
         if (j && !app.panelHidden) app.markSeen(j.last_reply_at);
         // the reading counts from now: without this a page load (photoChangedAt still 0) took it for 10 quiet minutes and dropped it
         app.photoChangedAt = Date.now();
@@ -227,7 +228,7 @@ export function refreshMe(app: ChatApp): Promise<void> {
             app.paintNotice();
             app.saveUi();
           }
-          app.lastReplyAt = last;
+          app.noteReply(last);
         }
         if (j.role === "editor") {
           app.locked = app.locked === "off" ? null : app.locked;

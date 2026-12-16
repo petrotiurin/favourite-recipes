@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CARD_KEY, EDITOR_KEY, OFF_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, TRAY_FOLD_KEY, UI_KEY, VISIT_KEY, cleanPending, loadChat, loadTrayFold, loadUi, readJson, rememberOff,
-  saveChat, saveTrayFold, saveUi, startVisit, storageOf, switchedOff, writeJson,
+  isReload, saveChat, saveTrayFold, saveUi, startVisit, storageOf, switchedOff, writeJson,
 } from "./storage.ts";
 
 const blocked = storageOf({ get localStorage(): Storage { throw new Error("SecurityError"); } } as unknown as Window, "localStorage");
@@ -33,6 +33,19 @@ describe("a new visit", () => {
     sessionStorage.clear();
     writeJson(localStorage, PENDING_KEY, { t: now - 31 * 60 * 1000, open: true, draft: "" });
     expect(startVisit(sessionStorage, localStorage, now)).toBe(true);
+  });
+  it("is a reload of the tab too, unless it's a sign-in from the chat coming back", () => {
+    expect(startVisit(sessionStorage, localStorage)).toBe(true);
+    expect(startVisit(sessionStorage, localStorage, Date.now(), true)).toBe(true);
+    writeJson(localStorage, PENDING_KEY, { t: Date.now(), open: true, draft: "" });
+    expect(startVisit(sessionStorage, localStorage, Date.now(), true)).toBe(false);
+  });
+  it("tells a reload from other page loads", () => {
+    const win = (type: string) => ({ performance: { getEntriesByType: () => [{ type }] } }) as unknown as Window;
+    expect(isReload(win("reload"))).toBe(true);
+    expect(isReload(win("navigate"))).toBe(false);
+    expect(isReload(win("back_forward"))).toBe(false);
+    expect(isReload({} as Window)).toBe(false);
   });
   it("never happens when sessionStorage can't be used (the conversation is kept)", () => {
     expect(startVisit(blocked, localStorage)).toBe(false);

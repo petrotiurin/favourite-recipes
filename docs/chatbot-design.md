@@ -257,7 +257,7 @@ Git is out: every commit is a site deploy. We already have a Supabase project.
 
 UI: the panel header has a "Chats" list (title, last updated) and "New chat". The server titles a
 chat after its first exchange. A chat open in the panel stays open across page loads in the same visit; a new visit
-starts a new chat (see §7.3).
+(a new tab, or a reload) starts a new chat (see §7.3).
 
 **History is per user** (decided, Q4): each editor sees only their own chats, on any of their
 devices. The shared thing between editors is the plan tray (D5), not the conversations, so a tray
