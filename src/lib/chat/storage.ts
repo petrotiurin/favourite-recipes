@@ -7,7 +7,7 @@
 //   recipes-chat-signin   { t, open, draft }: the sign-in sheet was opened from the chat (a magic link back reopens the panel with the draft)
 //   recipes-chat-seen     { email, at }: the newest reply this browser has seen (a newer one on the server is the bubble's dot)
 // sessionStorage (this tab, across page loads):
-//   recipes-chat-visit    "1": this tab's visit has started (without it, a new visit starts a new chat)
+//   recipes-chat-visit    "1": this tab's visit has started (without it, or on a reload, a new visit starts a new chat)
 //   recipes-chat-ui       { open, id, draft, unread, pending }: the panel as it was, for the next page
 //   recipes-chat-off      "1": the server said the chat is switched off (no bubble on later pages)
 //   recipes-chat-public   "1" | "0": whether the server lets signed-out visitors chat (CHAT_PUBLIC_ENABLED), so later pages know at once
@@ -67,15 +67,25 @@ export function saveChat(storage: Storage, chat: { id: string | null; messages: 
   }
 }
 
-/**
- * Whether this page load starts a new visit, and marks the visit as started. A new visit (a new tab, or the site opened again later) starts a
- * new conversation; the tray stays (it is the household's, on the server), and an editor's earlier chats stay in the Chats list. Pages loaded
- * in the same tab are the same visit. A magic link that just signed in from the chat (PENDING_KEY, fresh) continues the visit it was sent from.
- * If sessionStorage can't be used, nothing counts as a new visit (the conversation is kept).
- */
-export function startVisit(session: Storage, local: Storage, now = Date.now()): boolean {
+/** Whether this document was loaded by reloading the page (the browser's reload button, pull to refresh). */
+export function isReload(win: Window): boolean {
   try {
-    if (session.getItem(VISIT_KEY) === "1") return false;
+    const nav = win.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+    return nav?.type === "reload";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether this page load starts a new visit, and marks the visit as started. A new visit (a new tab, a reload, or the site opened again later)
+ * starts a new conversation; the tray stays (it is the household's, on the server), and an editor's earlier chats stay in the Chats list. Pages
+ * opened in the same tab are the same visit. A magic link that just signed in from the chat (PENDING_KEY, fresh) continues the visit it was sent
+ * from, even when it reloads the tab. If sessionStorage can't be used, nothing counts as a new visit (the conversation is kept).
+ */
+export function startVisit(session: Storage, local: Storage, now = Date.now(), reload = false): boolean {
+  try {
+    if (session.getItem(VISIT_KEY) === "1" && !reload) return false;
     session.setItem(VISIT_KEY, "1");
     if (session.getItem(VISIT_KEY) !== "1") return false;
   } catch {

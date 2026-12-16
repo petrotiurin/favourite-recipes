@@ -14,7 +14,7 @@ import { contextLabel, startersFor } from "./labels.ts";
 import type { PendingPhoto } from "./photo-files.ts";
 import {
   EDITOR_KEY, PENDING_KEY, SEEN_KEY, STORE_KEY, cleanPending, loadCardAnswers, loadChat, loadTrayFold, saveCardAnswers, loadUi, newId, publicKnown, readJson, rememberOff, rememberPublic, saveChat as storeChat, saveUi as storeUi,
-  startVisit, storageOf, switchedOff, writeJson, type CardKind, type PendingTurn,
+  UI_KEY, isReload, startVisit, storageOf, switchedOff, writeJson, type CardKind, type PendingTurn,
 } from "./storage.ts";
 import type { Reading, Tray, TrayButton, TrayItem } from "./tray-data.ts";
 import { closeViewer, paintPhotoLine, paintShelf, schedulePhotoPoll } from "./photos.ts";
@@ -227,9 +227,12 @@ export class ChatApp {
     this.session = storageOf(this.win, "sessionStorage");
     this.ctx = this.readContext();
     this.switchedOffEarlier = switchedOff(this.session);
-    // A new visit (a new tab, or the site opened again later) starts a new conversation (storage.ts startVisit); the tray stays.
-    this.newVisit = startVisit(this.session, this.local);
-    if (this.newVisit) writeJson(this.local, STORE_KEY, null);
+    // A new visit (a new tab, a reload, or the site opened again later) starts a new conversation (storage.ts startVisit); the tray stays.
+    this.newVisit = startVisit(this.session, this.local, Date.now(), isReload(this.win));
+    if (this.newVisit) {
+      writeJson(this.local, STORE_KEY, null);
+      writeJson(this.session, UI_KEY, null); // the panel as the last page left it belongs to the chat this visit replaces
+    }
     this.anonChat = loadChat(this.local, this.origin); // the visitor's chat, kept in this browser (for this visit)
     this.chat = this.anonChat;
     // Until /chat/me has answered we don't know which chat to show: a signed-in visitor's role, and for a signed-out one whether the chat
@@ -442,6 +445,10 @@ export class ChatApp {
     if (typeof at !== "string" || !at) return;
     const seen = readJson(this.local, SEEN_KEY) as { email?: string; at?: string } | null;
     if (!seen || seen.email !== this.me.email || !((seen.at as string) >= at)) writeJson(this.local, SEEN_KEY, { email: this.me.email, at: at.slice(0, 40) });
+  }
+  /** The newest reply time the panel has heard of (from /chat/me, a conversation loaded or polled): what opening the panel marks as seen. */
+  noteReply(at: unknown): void {
+    if (typeof at === "string" && at && at > this.lastReplyAt) this.lastReplyAt = at.slice(0, 40);
   }
   seenAt(): string {
     const seen = readJson(this.local, SEEN_KEY) as { email?: string; at?: unknown } | null;

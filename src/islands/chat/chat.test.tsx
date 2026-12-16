@@ -599,6 +599,25 @@ describe("an editor's chat", () => {
     expect($(".chat-dot")!.hidden).toBe(false);
   });
 
+  it("a reply read after the dot is seen: the next visit doesn't bring that chat back", async () => {
+    sessionStorage.clear();
+    localStorage.setItem("recipes-chat-seen", JSON.stringify({ email: "owner@example.com", at: "2026-11-20T10:00:00Z" }));
+    // the page loaded before the reply; the reply (11:00) is only heard of when its conversation is loaded
+    route("GET", `${API}/me`, me({ last_reply: { at: "2026-11-21T10:00:00Z", conversation_id: CONV2 } }));
+    route("GET", `${API}/conversations/${CONV2}`, json({ id: CONV2, title: "Photos", messages: [{ role: "assistant", content: "Read your photos." }], last_reply_at: "2026-11-21T11:00:00Z" }));
+    await mount();
+    expect($(".chat-dot")!.hidden).toBe(false);
+    await click($(".chat-bubble"));
+    expect(JSON.parse(localStorage.getItem("recipes-chat-seen")!).at, "the newest reply the panel knows of").toBe("2026-11-21T11:00:00Z");
+    unmount();
+    sessionStorage.clear();
+    route("GET", `${API}/me`, me({ last_reply: { at: "2026-11-21T11:00:00Z", conversation_id: CONV2 } }));
+    await mount();
+    expect(requests.filter((r) => r.path.includes("/conversations/")).length, "not opened again").toBe(1);
+    expect(log()).toEqual(["chat-intro"]);
+    expect($(".chat-dot")!.hidden).toBe(true);
+  });
+
   it("the chats list: open one, delete one (after asking)", async () => {
     route("GET", `${API}/conversations`, json({ conversations: [{ id: CONV, title: "Quick dinners", updated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400_000).toISOString() }, { id: CONV2, title: "", updated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 3 * 86400_000).toISOString() }] }));
     route("GET", `${API}/conversations/${CONV2}`, json({ id: CONV2, title: "", messages: [{ role: "user", content: "x" }] }));

@@ -167,6 +167,7 @@ function pollPhotos(app: ChatApp): void {
           void loadTray(app, { highlight: true });
           if (grew) app.markUnread();
         }
+        app.noteReply(j.last_reply_at); // read with the panel closed, it is marked seen when the panel is opened
         if (!app.panelHidden) app.markSeen(j.last_reply_at);
         schedulePhotoPoll(app, photos);
       },
