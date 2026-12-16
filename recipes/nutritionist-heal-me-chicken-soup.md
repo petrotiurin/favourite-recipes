@@ -22,7 +22,7 @@ ingredients:
   - { amount: 1, unit: sprig, name: rosemary, note: small, item: rosemary }
   - { amount: 150, unit: g, name: brown rice, item: brown-rice }
   - { amount: 2, name: chicken stock cubes, item: stock-cubes }
-  - { amount: 2.5, unit: l, name: water, note: boiling, item: water }
+  - { amount: 1.5, unit: l, name: water, note: boiling, item: water }
   - { amount: [320, 400], unit: g, name: cooked chicken, note: "roasted, shredded", item: cooked-chicken }
   - { amount: 1, name: lemon, note: zest and juice, item: lemon }
   - { amount: 2, name: eggs, item: eggs }
@@ -36,7 +36,7 @@ ingredients:
 2. Heat the **olive oil** in a large pot over a medium heat.
 3. Add the **onion**, **carrots**, **butternut squash**, **celery** and a pinch of **salt** and sauté for 5 minutes.
 4. Add the **chestnut mushrooms** and cook until softened.
-5. Stir in the **ginger paste**, **garlic**, **rosemary** and **brown rice** and cook for 1–2 minutes until fragrant.
+5. Stir in the **ginger paste**, **garlic**, the **rosemary** sprig (it goes in whole and is taken out later) and **brown rice** and cook for 1–2 minutes until fragrant.
 6. Pour in most of the hot stock, reserving about a quarter to top up, and bring to a simmer.
 7. Cook for 20 minutes with a lid on, stirring occasionally and topping up with the reserved stock as needed to keep it soupy.
 8. Stir in the **cooked chicken** and **lemon** zest and simmer for 5 minutes or until the **brown rice** is cooked.
