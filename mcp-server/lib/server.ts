@@ -35,6 +35,9 @@ planning and shopping for, next: true). A recipe can be in this week, next week,
 list_recipes shows current: true / next: true and lists this week first (drafts first), then next week, then the rest.
 - New recipes for the plan go into next week: create_recipe with week: "next". Existing recipes are added to (or taken out of)
   a week with set_week_recipes({ week: "this" | "next", slugs, add: true | false }).
+- A recipe the user asks to add to the BOOK ("add this to our breakfast recipes", "save it to the recipes", "keep it for later") is
+  create_recipe with no week: it goes into the book only, no week and no shopping list, and the plan-recipes flow doesn't apply.
+  When their words don't say whether it's for next week or just the book (only "add this recipe"), ask first, never guess.
 - The switch: "start next week", "promote next week", "make next week current", "move next week up", "next week has started"
   all mean the WEEK SWITCH, never promote_recipe on next week's recipes. FIRST call get_workflow_guide({ name: "start-next-week" })
   (or, when they also hand over recipes, the plan-recipes workflow, which starts with the same steps): preview_next_week, ask the

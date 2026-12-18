@@ -503,6 +503,9 @@ const asAttachment = (n: number | undefined, ctx: ToolContext): { uploadPath: st
 };
 
 const { image: _createImage, week: _createWeek, ...createFields } = createShape;
+/** A new recipe's week is the user's choice, never a default (a "add it to our breakfast recipes" once went into next week). */
+const NEXT_WEEK_MISSING =
+  'Say where the recipe goes: next_week: true (planned for next week) or next_week: false (just the recipe book, no week). If the user\'s words don\'t say, ask_user "Next week or just the book?" first; nothing was staged.';
 const photoDescriptionSchema = z
   .string()
   .trim()
@@ -524,7 +527,13 @@ const stageCreateShape = {
   image_url: z.string().url().optional().describe("A link to the recipe's page or straight to its photo (http/https). Its photo (og:image) is used; leave out to have a photo generated."),
   photo_description: photoDescriptionSchema,
   photo_from_attachment: attachmentSchema,
-  next_week: z.boolean().optional().describe("Default true: the recipe is planned for next week. false only to add it to the book without planning it."),
+  next_week: z
+    .boolean({ error: (iss) => (iss.input === undefined ? NEXT_WEEK_MISSING : undefined) })
+    .describe(
+      "Required, no default: where the new recipe goes. true = planned for next week (and on its shopping list): the user is planning or cooking it (\"for next week\", \"let's cook\", \"plan\", recipes handed over to plan). " +
+        "false = only into the recipe book, in no week: the user asked to add or save it to the book / our recipes / a course's recipes (\"add to our breakfast recipes\", \"save it to the book\", \"just keep it\"). " +
+        "If their words don't say which, don't guess: ask_user \"Next week or just the book?\" with \"Plan for next week\" and \"Just the book\" first.",
+    ),
   reason: reasonSchema,
 };
 const { image: _updateImage, ...updateFields } = updateShape;
@@ -604,7 +613,7 @@ const STAGE_TOOLS: ToolDef[] = [
     title: "Stage a new recipe",
     description:
       "Add a NEW recipe to the plan tray (not to the site: a person saves it). For a recipe read off the user's photos pass from_photo (its id from the site's note) and only the fields the user changed. Otherwise the same fields and rules as create_recipe (structured ingredients: amount, unit, name, note, optional; a catalogue change when a problem asks for one; bolded ingredient names in the steps, no amounts repeated in steps, drafts by default). " +
-      "It goes into next week unless next_week is false. A photo is made at once in the background: pass image_url (the recipe's page or photo) if the user gave a link, else it is generated. Staging the same title again replaces it.",
+      "next_week is required: true plans it for next week, false puts it only in the recipe book (no week); when the user's words don't say which, ask_user before staging. A photo is made at once in the background: pass image_url (the recipe's page or photo) if the user gave a link, else it is generated. Staging the same title again replaces it.",
     inputSchema: stageCreateShape,
     access: "stage",
     handler: safe(async ({ from_photo, keep_both, image_url, photo_description, photo_from_attachment, next_week, reason, ...given }, ctx) => {
@@ -640,7 +649,7 @@ const STAGE_TOOLS: ToolDef[] = [
         const old = tray?.items.find((i) => i.id === id);
         if (old && !(old.kind === "new" && slugify(old.op.title) === slugify(fields.title))) await dropItem(id, ctx.caller, { trace: ctx.chat.trace });
       }
-      const op: TrayOp = { action: "create_recipe", ...fields, ...(next_week === false ? {} : { week: "next" as const }) };
+      const op: TrayOp = { action: "create_recipe", ...fields, ...(next_week ? { week: "next" as const } : {}) };
       const attachment = asAttachment(photo_from_attachment, ctx);
       return staged({ op, imageUrl: image_url, photoDescription: photo_description, ...attachment, notes: [...(attachment.notes || []), ...notes], reason }, ctx, async (out) => {
         if (fromRows && out.item) await markStaged(fromRows, out.item.id).catch((e) => console.error("Remembering the staged card failed:", errorMessage(e)));

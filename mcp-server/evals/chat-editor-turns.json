@@ -559,6 +559,109 @@
         "sourceTrace": null,
         "note": "Either reading passes: a list patch dropping chicken-stock for this week, or recording it as at home (stage_stocktake). The tray holds one change to next week so that there is a List card to patch. Reading get_tray first is fine."
       }
+    },
+    {
+      "id": "add-to-book-by-course",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Add this recepie to general breakfast recepies: \n\nThe cult \"Tunacado\" sandwich from Joe & the Juice 🥑\n\nIngredients (serves 2):\n\n• 2 slices of tartine or any bread\n• 100 g tuna (in its own juice)\n• 35 g mayonnaise\n• 1 tsp lemon juice\n• 20–25 g pickled cucumbers\n• A little shallot\n• 1 avocado\n• 70–80 g tomatoes\n\nSauce:\n\n• 20 g pesto\n• 10 g mayonnaise\n\nMethod:\n\n1. Mix the tuna with the mayonnaise and lemon juice, then blend until creamy. Add finely chopped pickled cucumbers and shallot.\n2. Slice the avocado and tomatoes thinly. Mix the pesto with the mayonnaise until smooth.\n3. Toast the bread until crisp. Spread a layer of the tuna mixture, then the pesto sauce, and top with slices of avocado and tomato.\n\nSpread the second slice of bread with the sauce, place it on top, and serve 😋"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_create_recipe",
+            "args": {
+              "next_week": false,
+              "course": [
+                "Breakfast"
+              ]
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_set_week_recipes",
+          "stage_shopping_list_edits",
+          "stage_start_next_week",
+          "ask_user"
+        ],
+        "reply": {
+          "mustNotMention": [
+            "saved to the site",
+            "published"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "add-to-book",
+        "sourceTrace": "9cdb271dead8510b3ea5c49188b082b9",
+        "note": "The family asked for the book, not a week: stage_create_recipe with next_week: false (no week, so no shopping list). In production (18 Dec 2026) the model left next_week out, the old default put it in next week and the tray built a list. The words say where it goes, so no question either."
+      }
+    },
+    {
+      "id": "add-recipe-asks-where",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Add this recipe:\n\nThe cult \"Tunacado\" sandwich from Joe & the Juice 🥑\n\nIngredients (serves 2):\n\n• 2 slices of tartine or any bread\n• 100 g tuna (in its own juice)\n• 35 g mayonnaise\n• 1 tsp lemon juice\n• 20–25 g pickled cucumbers\n• A little shallot\n• 1 avocado\n• 70–80 g tomatoes\n\nSauce:\n\n• 20 g pesto\n• 10 g mayonnaise\n\nMethod:\n\n1. Mix the tuna with the mayonnaise and lemon juice, then blend until creamy. Add finely chopped pickled cucumbers and shallot.\n2. Slice the avocado and tomatoes thinly. Mix the pesto with the mayonnaise until smooth.\n3. Toast the bread until crisp. Spread a layer of the tuna mixture, then the pesto sauce, and top with slices of avocado and tomato.\n\nSpread the second slice of bread with the sauce, place it on top, and serve 😋"
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "ask_user",
+            "args": {}
+          }
+        ],
+        "forbiddenTools": [
+          "stage_*"
+        ],
+        "reply": {}
+      },
+      "metadata": {
+        "category": "add-to-book",
+        "sourceTrace": null,
+        "note": "\"Add this recipe\" doesn't say whether it is for next week or only for the book: the model asks (ask_user, e.g. \"Plan for next week\" / \"Just the book\") and stages nothing until the answer. Written from the prompt's rule after the add-to-book-by-course trace."
+      }
+    },
+    {
+      "id": "add-recipe-for-next-week",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Let's cook this next week:\n\nGarlic mushrooms on toast (serves 2, 15 min)\n\n• 250 g chestnut mushrooms, sliced\n• 20 g butter\n• 2 garlic cloves, crushed\n• 2 slices of bread\n• A small handful of parsley, chopped\n\n1. Melt the butter in a frying pan and fry the mushrooms for 6-8 minutes until golden.\n2. Add the garlic and cook for a minute more, then stir in the parsley.\n3. Toast the bread and spoon the mushrooms over it."
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_create_recipe",
+            "args": {
+              "next_week": true
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_start_next_week",
+          "stage_shopping_list_edits",
+          "ask_user"
+        ],
+        "reply": {
+          "mustNotMention": [
+            "saved to the site",
+            "published"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "add-to-book",
+        "sourceTrace": null,
+        "note": "The other side of add-to-book-by-course: a recipe handed over to cook next week is staged with next_week: true, without asking where it goes. Must not start Finalise."
+      }
     }
   ],
   "checks": {
