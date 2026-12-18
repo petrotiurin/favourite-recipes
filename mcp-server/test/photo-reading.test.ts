@@ -134,11 +134,11 @@ test("six-ish photos: the model starts the read and ends its turn at once; the g
   assert.match(note.content.content, /photo-2\+3: read together: "Dal Makhani" · serves 4 · 480 kcal/);
   assert.match(note.content.summary, /^Photos read: 2 recipes/);
   assert.ok(note.handled_at, "the follow-up claimed it");
-  // the follow-up staged both, from what was read (the model only passed from_photo)
+  // the follow-up staged both, from what was read (the model only passed from_photo and where it goes)
   const staged = trayItems().filter((i: any) => i.kind === "new").map((i: any) => i.op.title).sort();
   assert.deepEqual(staged, ["Dal Makhani", "Miso Aubergine"]);
   const followCalls = openrouter.requests.flatMap((r: any) => r.messages).filter((m: any) => m.role === "assistant" && m.tool_calls).flatMap((m: any) => m.tool_calls).filter((c: any) => c.function.name === "stage_create_recipe");
-  assert.ok(followCalls.every((c: any) => Object.keys(JSON.parse(c.function.arguments)).join() === "from_photo"), "about 30 tokens per recipe");
+  assert.ok(followCalls.every((c: any) => Object.keys(JSON.parse(c.function.arguments)).sort().join() === "from_photo,next_week"), "about 30 tokens per recipe");
   const rows = supabase.tables.photo_reads.filter((r: any) => r.conversation_id === conversation_id);
   assert.ok(rows.every((r: any) => r.status === "read" && r.reported_at && r.tray_item_id), "every photo is read, reported and staged");
   assert.deepEqual(rows.map((r: any) => r.group_id), ["1", "2+3", "2+3"]);
@@ -439,7 +439,7 @@ test("from_photo: other fields override what was read; another conversation's id
   const a = await say("keep it", { images: [asUrl(await solid(RED))] });
   supabase.tables.trays.length = 0;
   const chatCtx = (conversationId: any) => ({ chat: { emit() {}, conversationId, photos: [], userText: "" } });
-  const ok = await tools.dispatch("stage_create_recipe", { from_photo: "photo-1", course: ["Lunch"], serves: 2 }, caller(), chatCtx(a.conversation_id));
+  const ok = await tools.dispatch("stage_create_recipe", { next_week: true, from_photo: "photo-1", course: ["Lunch"], serves: 2 }, caller(), chatCtx(a.conversation_id));
   assert.ok(!ok.isError, ok.content[0].text);
   assert.match(ok.content[0].text, /estimated \(not in the photo\): calories/);
   const item = trayItems()[0];
@@ -449,17 +449,17 @@ test("from_photo: other fields override what was read; another conversation's id
   assert.equal(item.photo.status === "pending" || item.photo.status === "ready", true, "a photo is made (a screenshot isn't the recipe's photo)");
   // the same id from another of the owner's conversations (or anyone else's) resolves nothing
   const b = await say("hello");
-  const other = await tools.dispatch("stage_create_recipe", { from_photo: "photo-1" }, caller(), chatCtx(b.conversation_id));
+  const other = await tools.dispatch("stage_create_recipe", { next_week: true, from_photo: "photo-1" }, caller(), chatCtx(b.conversation_id));
   assert.equal(other.isError, true);
   assert.match(other.content[0].text, /isn't a photo that was read in this chat/);
-  const none = await tools.dispatch("stage_create_recipe", { from_photo: "photo-1" }, caller(), chatCtx(undefined));
+  const none = await tools.dispatch("stage_create_recipe", { next_week: true, from_photo: "photo-1" }, caller(), chatCtx(undefined));
   assert.equal(none.isError, true);
   // still reading
   supabase.tables.photo_reads[0].status = "reading";
-  const busy = await tools.dispatch("stage_create_recipe", { from_photo: "photo-1" }, caller(), chatCtx(a.conversation_id));
+  const busy = await tools.dispatch("stage_create_recipe", { next_week: true, from_photo: "photo-1" }, caller(), chatCtx(a.conversation_id));
   assert.match(busy.content[0].text, /still being read/);
   // without from_photo the old rules hold: every field is needed
-  const bare = await tools.dispatch("stage_create_recipe", { title: "Bare" }, caller(), chatCtx(a.conversation_id));
+  const bare = await tools.dispatch("stage_create_recipe", { next_week: true, title: "Bare" }, caller(), chatCtx(a.conversation_id));
   assert.equal(bare.isError, true);
   assert.match(bare.content[0].text, /Invalid arguments/);
 });
@@ -479,9 +479,9 @@ test("two editors: a recipe Sam already put in the tray is flagged in the report
   assert.match(content, /looks like "Miso Aubergine" already in the tray \(added by Sam Smith\)/);
   assert.equal(trayItems().length, 1, "the follow-up didn't add a second card");
   const ctx = { chat: { emit() {}, conversationId: conversation_id, photos: [], userText: "" } };
-  const refused = await tools.dispatch("stage_create_recipe", { from_photo: "photo-1" }, caller(), ctx);
+  const refused = await tools.dispatch("stage_create_recipe", { next_week: true, from_photo: "photo-1" }, caller(), ctx);
   assert.match(refused.content[0].text, /Not staged[\s\S]*"duplicate_of":"[a-f0-9]{8}","added_by":"Sam Smith"/);
-  const kept = await tools.dispatch("stage_create_recipe", { from_photo: "photo-1", keep_both: true }, caller(), ctx);
+  const kept = await tools.dispatch("stage_create_recipe", { next_week: true, from_photo: "photo-1", keep_both: true }, caller(), ctx);
   assert.ok(!kept.isError);
   assert.equal(trayItems().length, 2);
   // grouping never crosses people: each conversation numbers its own photos from 1
@@ -855,7 +855,7 @@ test("a follow-up turn can't read again or correct on its own: it asks the user 
 
 test("Finalise on a chat that is busy is refused without leaving the tray 'finalising'", async () => {
   const ctx = { chat: { emit() {}, photos: [], userText: "" } };
-  const staged = await tools.dispatch("stage_create_recipe", { title: "Busy Day Soup", course: ["Lunch"], total_mins: 20, serves: 2, calories: 300, ingredients: [{ amount: 1, name: "onion" }], instructions: ["Cook the **onion**."] }, caller(), ctx);
+  const staged = await tools.dispatch("stage_create_recipe", { next_week: true, title: "Busy Day Soup", course: ["Lunch"], total_mins: 20, serves: 2, calories: 300, ingredients: [{ amount: 1, name: "onion" }], instructions: ["Cook the **onion**."] }, caller(), ctx);
   assert.ok(!staged.isError, staged.content[0].text);
   await background.backgroundIdle();
   const convo = await store.createConversation({ userId: OWNER, title: "x" });

@@ -130,19 +130,37 @@ test("an editor stages a new recipe: it goes in the tray (not the repo), with a 
 
 test("the dry run reports problems on the card at once, and re-staging the same title replaces it", async () => {
   const slug = anySlug();
-  const out = await tools.dispatch("stage_create_recipe", { title: "Bad One", course: ["Dinner"], total_mins: 10, serves: 2, calories: 100, ingredients: [{ name: "salt" }], instructions: ["Do the **salt**."] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {}, trace: {} } });
+  const out = await tools.dispatch("stage_create_recipe", { next_week: true, title: "Bad One", course: ["Dinner"], total_mins: 10, serves: 2, calories: 100, ingredients: [{ name: "salt" }], instructions: ["Do the **salt**."] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {}, trace: {} } });
   assert.match(out.content[0].text, /PROBLEM on the card/);
   assert.match(out.content[0].text, /needs an amount/);
   const t = await plan();
   assert.match(t.items.find((i: any) => i.kind === "new").error, /needs an amount/);
   assert.equal(t.can_save, false);
   assert.equal(slug.length > 0, true);
-  const again = await tools.dispatch("stage_create_recipe", { title: "Bad One", course: ["Dinner"], total_mins: 10, serves: 2, calories: 100, ingredients: [{ amount: 1, unit: "tsp", name: "salt" }], instructions: ["Do the **salt**."] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {}, trace: {} } });
+  const again = await tools.dispatch("stage_create_recipe", { next_week: true, title: "Bad One", course: ["Dinner"], total_mins: 10, serves: 2, calories: 100, ingredients: [{ amount: 1, unit: "tsp", name: "salt" }], instructions: ["Do the **salt**."] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {}, trace: {} } });
   assert.doesNotMatch(again.content[0].text, /PROBLEM/);
   await background.backgroundIdle();
   const t2 = await plan();
   assert.equal(t2.items.filter((i: any) => i.kind === "new").length, 1, "replaced, not duplicated");
   assert.equal(t2.items.find((i: any) => i.kind === "new").error, null);
+});
+
+test("a new recipe's week is never a default: next_week is required, and false puts it in the book only, with no list", async () => {
+  const ed = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
+  const recipe = { title: "Tunacado Sandwich", course: ["Breakfast"], total_mins: 10, serves: 2, calories: 465, ingredients: [{ amount: 100, unit: "g", name: "tuna" }, { amount: 1, name: "avocado" }], instructions: ["Mash the **tuna** with the **avocado**."] };
+  const missing = await tools.dispatch("stage_create_recipe", recipe, ed, { chat: { emit() {}, trace: {} } });
+  assert.equal(missing.isError, true);
+  assert.match(missing.content[0].text, /next_week: Say where the recipe goes.*ask_user/);
+  assert.equal((await plan())?.items?.length ?? 0, 0, "nothing staged without an answer");
+  const def = tools.toolDefinitions("editor").find((d: any) => d.function.name === "stage_create_recipe").function.parameters;
+  assert.ok(def.required.includes("next_week"), "the model sees next_week as required");
+  await tools.dispatch("stage_create_recipe", { ...recipe, next_week: false }, ed, { chat: { emit() {}, trace: {} } });
+  await background.backgroundIdle();
+  const t = await plan();
+  const card = t.items.find((i: any) => i.kind === "new");
+  assert.equal(card.next, false, "in the book, not next week");
+  assert.equal(t.items.some((i: any) => i.kind === "list"), false, "no shopping list for a book-only recipe");
+  assert.equal(t.needs_list, false);
 });
 
 test("stage tools and the tray writes refuse a public caller, whatever called them", async () => {
@@ -246,14 +264,14 @@ test("the list is rebuilt on every change: a change after the review keeps Save,
   const ctx = { chat: { emit() {}, conversationId: conversation_id } };
   const base = { course: ["Dinner"], total_mins: 10, serves: 2, calories: 300, instructions: ["Cook the **pasta**."] };
   // nothing new to look at: the list just updates, Save stays
-  await tools.dispatch("stage_create_recipe", { ...base, title: "Plain Pasta", ingredients: [{ amount: 100, unit: "g", name: "pasta" }] }, ed, ctx);
+  await tools.dispatch("stage_create_recipe", { next_week: true, ...base, title: "Plain Pasta", ingredients: [{ amount: 100, unit: "g", name: "pasta" }] }, ed, ctx);
   await background.backgroundIdle(); // its photo
   t = await plan();
   assert.equal(t.list_current, true, "still reviewed");
   assert.equal(t.can_save, true);
   assert.match(t.items.find((i: any) => i.kind === "list").title, /for 2 recipes$/, "the List card is live");
   // a new optional item: Finalise list comes back, for just that
-  await tools.dispatch("stage_create_recipe", { ...base, title: "Chilli Pasta", ingredients: [{ amount: 100, unit: "g", name: "pasta" }, { name: "chilli flakes", note: "to serve", optional: true }] }, ed, ctx);
+  await tools.dispatch("stage_create_recipe", { next_week: true, ...base, title: "Chilli Pasta", ingredients: [{ amount: 100, unit: "g", name: "pasta" }, { name: "chilli flakes", note: "to serve", optional: true }] }, ed, ctx);
   await background.backgroundIdle();
   t = await plan();
   assert.equal(t.list_current, false);
@@ -782,7 +800,7 @@ test("a recipe page's og:image (or JSON-LD Recipe image) is found and used; the 
   };
   try {
     const ed = tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER });
-    await tools.dispatch("stage_create_recipe", { title: "Linked Pasta", course: ["Dinner"], total_mins: 10, serves: 2, calories: 300, ingredients: [{ amount: 100, unit: "g", name: "pasta" }], instructions: ["Cook the **pasta**."], image_url: "https://r.example/pasta" }, ed, { chat: { emit() {} } });
+    await tools.dispatch("stage_create_recipe", { next_week: true, title: "Linked Pasta", course: ["Dinner"], total_mins: 10, serves: 2, calories: 300, ingredients: [{ amount: 100, unit: "g", name: "pasta" }], instructions: ["Cook the **pasta**."], image_url: "https://r.example/pasta" }, ed, { chat: { emit() {} } });
     await background.backgroundIdle();
     const t = await plan();
     assert.equal(t.items[0].photo.status, "ready");
@@ -897,7 +915,7 @@ test("Finalise with something flagged: ONE model call reviews it with patches (n
   const { conversation_id } = await say("hello");
   const ctx = { chat: { emit() {}, conversationId: conversation_id } };
   // serves 8 and the juice of 1 lime: half a lime at the planned 4 servings
-  await tools.dispatch("stage_create_recipe", { title: "Lime Rice", course: ["Dinner"], total_mins: 20, serves: 8, calories: 300, ingredients: [{ amount: 400, unit: "g", name: "pasta" }, { amount: 1, unit: "juice", name: "lime" }], instructions: ["Cook the **pasta** with the **lime**."] }, ed, ctx);
+  await tools.dispatch("stage_create_recipe", { next_week: true, title: "Lime Rice", course: ["Dinner"], total_mins: 20, serves: 8, calories: 300, ingredients: [{ amount: 400, unit: "g", name: "pasta" }, { amount: 1, unit: "juice", name: "lime" }], instructions: ["Cook the **pasta** with the **lime**."] }, ed, ctx);
   await background.backgroundIdle();
   let t = await plan();
   assert.deepEqual(t.review, { flags: 1, optional: 0 });

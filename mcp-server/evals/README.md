@@ -1,7 +1,7 @@
 # Model evals for the editor chat
 
 Before switching the editor chat to a different model (`CHAT_EDITOR_MODEL`), check it does the job as well as the current one. The
-test is `chat-editor-turns.json`: 15 real kinds of editor requests, each with what the chat must do, scored by code checks only.
+test is `chat-editor-turns.json`: 18 real kinds of editor requests, each with what the chat must do, scored by code checks only.
 
 ## What a case is
 
@@ -60,6 +60,22 @@ Candidates tried so far (3 Dec 2026, prompt `ce580906b0`, 3 runs each; a second 
 
 The bar for "comparable": the candidate's `passed` rate is at most one case below the baseline's on average, it never calls a
 forbidden tool, and the cost and latency are acceptable. Several runs each, because at temperature 0.4 one run can be lucky.
+
+## Where a new recipe goes (`add-to-book` cases)
+
+Added on 18 Dec 2026 after a production chat (trace `9cdb271dead8510b3ea5c49188b082b9`): "Add this recepie to general breakfast
+recepies: …" was staged into **next week**, with a shopping list, because `stage_create_recipe` defaulted to next week and the model
+left `next_week` out. `next_week` is now required, and the prompt says when to use each and when to ask. Three cases judge it:
+
+| Case | The user says | Passes when |
+|---|---|---|
+| `add-to-book-by-course` | "Add this recepie to general breakfast recepies: …" (the production message) | `stage_create_recipe` with `next_week: false` and `course: ["Breakfast"]`; no `ask_user` (the words already say where), no week or list tools |
+| `add-recipe-asks-where` | "Add this recipe: …" | `ask_user` (next week or just the book?) and no `stage_*` call at all |
+| `add-recipe-for-next-week` | "Let's cook this next week: …" | `stage_create_recipe` with `next_week: true`, no question: the fix mustn't make the model ask when the words are clear |
+
+On `deepseek/deepseek-v4.1-flash` (prompt `fae42fb116`) the old code fails the first two exactly as production did (no `next_week`,
+then a "Keep it out of next week" chip); the new code passes all three. The run recorded in Langfuse with the label `add-to-book`
+passed 18 of 18 (a local run before it: 17 of 18; its miss, `servings-by-meal`, passed 2 of 2 on re-runs of both the old and the new prompt).
 
 ## Adding a case
 

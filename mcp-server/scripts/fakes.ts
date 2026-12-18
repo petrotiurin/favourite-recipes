@@ -192,7 +192,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     const unsure = full.match(/unsure: photo-(\d+) and photo-(\d+) may be one recipe/);
     if (!lastCall && ok.length) {
       const dish = full.match(/^(photo-\d+): a photo of a dish/m)?.[1];
-      return scriptedStream({ ...opts, text: "", calls: ok.map((id) => ({ name: "stage_create_recipe", arguments: { from_photo: id, ...(dish && msgs.some((m: any) => m.role === "user" && /as the photo/.test(userText(m).toLowerCase())) ? { photo_from_attachment: Number(dish.slice(6)) } : {}) } })) });
+      return scriptedStream({ ...opts, text: "", calls: ok.map((id) => ({ name: "stage_create_recipe", arguments: { from_photo: id, next_week: true, ...(dish && msgs.some((m: any) => m.role === "user" && /as the photo/.test(userText(m).toLowerCase())) ? { photo_from_attachment: Number(dish.slice(6)) } : {}) } })) });
     }
     // unsure pairs are asked on the site's photo groups card under the reply, never by the model
     const look = unsure || /^check: /m.test(full) ? " A couple of photos need a look on the card below." : "";
@@ -217,7 +217,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
       });
       return tray("stage_create_recipe", {
         title: recipe.name || "Linked Recipe", course: ["Dinner"], total_mins: recipe.total_mins || 30, serves: 4, calories: 400,
-        ingredients, instructions: (recipe.steps || ["Cook everything."]).map((x: any) => x), image_url: link, reason: "from a link",
+        ingredients, instructions: (recipe.steps || ["Cook everything."]).map((x: any) => x), image_url: link, next_week: true, reason: "from a link",
       }, `I read ${recipe.name || "the page"} and will put it in the tray.`);
     }
     if (lastCall.name === "stage_create_recipe") return done("It's in the tray as a draft for next week, with the page's own photo. It isn't on the site until you tap Save.", "Add another", { label: "Finalise list", action: "finalise_plan" });
@@ -237,7 +237,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
         title, course: ["Dinner"], tags: ["Quick"], total_mins: 20, serves: 2, calories: 450,
         ingredients: [{ amount: 200, unit: "g", name: "pasta" }, { amount: 2, unit: "clove", name: "garlic" }, { amount: 2, unit: "tbsp", name: "olive oil" }, { name: "parmesan", note: "to serve" }, ...garnish],
         instructions: ["Boil the **pasta** until al dente.", "Fry the **garlic cloves** in the **olive oil** for a minute.", "Toss the **pasta** in the pan and top with **parmesan**."],
-        reason: "from this chat",
+        next_week: true, reason: "from this chat",
       }, `I'll put ${title} in the tray.`);
     }
     return done("It's in the tray as a draft for next week, and its photo is being made. It isn't on the site until you tap Save.", "Add another", { label: "Finalise list", action: "finalise_plan" });
