@@ -996,7 +996,8 @@
     "unit": "count",
     "per": {
       "juice": 1,
-      "zest": 1
+      "zest": 1,
+      "tsp": 0.167
     },
     "aliases": [
       "lemon juice",
@@ -1303,6 +1304,17 @@
     "name": "Pesto",
     "section": "Tins & jars",
     "unit": "g"
+  },
+  "pickled-cucumbers": {
+    "name": "Pickled cucumbers",
+    "section": "Tins & jars",
+    "unit": "g",
+    "per": {
+      "g": 1
+    },
+    "aliases": [
+      "gherkins"
+    ]
   },
   "pickles": {
     "name": "Pickles",
@@ -1747,6 +1759,9 @@
     "name": "Tomatoes",
     "section": "Fresh produce",
     "unit": "count",
+    "per": {
+      "g": 0.0125
+    },
     "aliases": [
       "vine-ripened tomatoes"
     ]
