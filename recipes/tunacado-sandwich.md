@@ -7,7 +7,6 @@ tags: [High Protein]
 total_mins: 10
 serves: 2
 calories: 465
-draft: true
 ingredients:
   - { amount: 2, unit: slice, name: bread, note: tartine or any other bread, item: bread }
   - { amount: 100, unit: g, name: tuna, note: in its own juice, item: tuna }
