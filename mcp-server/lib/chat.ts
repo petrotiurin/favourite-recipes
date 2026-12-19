@@ -759,7 +759,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     }
     if (guard === "check" && held && !repeats(held)) emitText(held);
     if (guard !== "pass" && !kept) result = { ...result, text: "" }; // what was swallowed isn't part of the turn's text
-    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, servedModel: result.servedModel, ...(result.retried ? { retried: result.retried } : {}) } });
+    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, servedModel: result.servedModel, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, ...(result.retried ? { retried: result.retried } : {}) } });
     if (result.cut) lastCut = result.cut;
     if (result.cut || (!result.text.trim() && !result.toolCalls.length)) logRound(`Chat round ${round + 1} ${result.cut ? "was cut off" : "came back empty"}`, model, maxTokens, result);
 
@@ -978,7 +978,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
           provider: routing,
           onText: () => {},
         });
-        gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt, metadata: { provider: out.provider, servedModel: out.servedModel, ...(out.retried ? { retried: out.retried } : {}) } });
+        gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt, servedModel: out.servedModel, metadata: { provider: out.provider, ...(out.retried ? { retried: out.retried } : {}) } });
         const call = out.toolCalls.find((c) => c.name === "suggest_replies");
         if (call) {
           try {

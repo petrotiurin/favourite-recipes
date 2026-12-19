@@ -65,9 +65,23 @@ export const decisionsUrl = () => `${config.openrouterBaseUrl.replace(/\/v1$/, "
  * Throws GroupingError.
  */
 export async function askSame(images: string[], pairs: [number, number][], { trace }: { trace?: Trace } = {}): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  if (!pairs.length) return out;
+  if (!pairs.length) return new Map();
   const body = groupingRequest(images, pairs);
+  // A generation (not an event), so the call's tokens and cost count in Langfuse with the rest of the turn's; failures show as errors.
+  const gen = trace?.generation({ name: "photo-grouping", model: config.chatGroupingModel, input: { state: body.state, questions: body.questions }, metadata: { photos: images.length, pairs: pairs.length } });
+  try {
+    const { out, json, ms } = await decide(body, pairs);
+    const root = asRecord(json);
+    gen?.end({ output: Object.fromEntries(out), usage: asRecord(root?.usage), servedModel: typeof root?.model === "string" ? root.model : undefined, metadata: { provider: root?.provider, ms } });
+    return out;
+  } catch (err) {
+    gen?.end({ error: errorMessage(err) });
+    throw err;
+  }
+}
+
+async function decide(body: ReturnType<typeof groupingRequest>, pairs: [number, number][]): Promise<{ out: Map<string, number>; json: unknown; ms: number }> {
+  const out = new Map<string, number>();
   const started = Date.now();
   let res: Response;
   let text: string;
@@ -99,8 +113,7 @@ export async function askSame(images: string[], pairs: [number, number][], { tra
     if (typeof p !== "number" || !Number.isFinite(p) || p < 0 || p > 1) throw new GroupingError(`The photo grouping model left out photos ${i} and ${j}`, { kind: "unparseable", transient: true });
     out.set(`${i}_${j}`, Math.round(p * 1000) / 1000);
   }
-  trace?.event({ name: "photo-grouping", metadata: { model: asRecord(json)?.model ?? config.chatGroupingModel, provider: asRecord(json)?.provider, ms: Date.now() - started, photos: images.length, pairs: Object.fromEntries(out), usage: asRecord(json)?.usage } });
-  return out;
+  return { out, json, ms: Date.now() - started };
 }
 
 // --- grouping (pure) -------------------------------------------------------------------------------------------------------------------

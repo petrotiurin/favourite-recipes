@@ -352,7 +352,7 @@ test("chips: a plain 'Save to site' becomes the real button when the tray allows
       return saved(url, init);
     };
     try {
-      await runChat({ caller: editor(), messages: [...history, { role: "user", content: "ok" }], page: {}, emit: (e: any) => emitted.push(e), trace: { enabled: false, traceId: undefined, generation: () => ({ end() {} }), span: () => ({ end() {} }), event() {}, finish() {} }, apiKey: "k", model: "m" });
+      await runChat({ caller: editor(), messages: [...history, { role: "user", content: "ok" }], page: {}, emit: (e: any) => emitted.push(e), trace: { enabled: false, traceId: undefined, link: {}, generation: () => ({ end() {} }), span: () => ({ end() {} }), event() {}, finish() {} }, apiKey: "k", model: "m" });
     } finally {
       globalThis.fetch = saved;
     }
@@ -396,7 +396,7 @@ test("model calls: the editor's provider routing (CHAT_EDITOR_PROVIDER) is sent;
   config.chatEditorProvider = { preferred_max_latency: { p90: 2 }, ignore: ["river"] };
   config.chatFirstTokenTimeoutMs = 50;
   const emitted: any[] = [];
-  const trace = { enabled: false, traceId: undefined, generation: () => ({ end(x: any) { gens.push(x); } }), span: () => ({ end() {} }), event() {}, finish() {} };
+  const trace = { enabled: false, traceId: undefined, link: {}, generation: () => ({ end(x: any) { gens.push(x); } }), span: () => ({ end() {} }), event() {}, finish() {} };
   try {
     await runChat({ caller: editor(), messages: [{ role: "user", content: "hi" }], page: {}, emit: (e: any) => emitted.push(e), trace, apiKey: "k", model: "m" });
     assert.deepEqual(bodies[0].provider, { preferred_max_latency: { p90: 2 }, ignore: ["river"] });

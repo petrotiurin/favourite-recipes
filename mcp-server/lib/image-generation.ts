@@ -4,9 +4,17 @@ import { errorMessage } from "./errors.ts";
 import { asRecord } from "./narrow.ts";
 import type { DishPromptInput, ReaderUsage } from "./types/photos.ts";
 import type { DishSubject } from "./types/recipe.ts";
+import type { TraceLink } from "./types/chat.ts";
 
 const GENERATION_TIMEOUT_MS = 120_000; // Muse usually answers in 10-20s; leave room for slow runs
 const MAX_PROMPT_INGREDIENTS = 20;
+const MAX_TRACED_IMAGE = 4 * 1024 * 1024; // a larger photo is described in the trace, not uploaded to it
+
+/** The photo as a data URI for the trace (the Langfuse SDK uploads it as media, so it shows in the trace), or a line saying what it was. */
+function tracedImage(bytes: Buffer): string {
+  const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : bytes.subarray(0, 4).toString("latin1") === "\x89PNG" ? "image/png" : bytes.subarray(8, 12).toString("latin1") === "WEBP" ? "image/webp" : null;
+  return type && bytes.length <= MAX_TRACED_IMAGE ? `data:${type};base64,${bytes.toString("base64")}` : `[image, ${bytes.length} bytes]`;
+}
 
 /** Builds the image prompt from the recipe itself, in one fixed style so every generated photo on the site looks alike. */
 export function dishPrompt({ title, ingredients = [], description }: DishPromptInput) {
@@ -23,16 +31,27 @@ export function dishPrompt({ title, ingredients = [], description }: DishPromptI
     .join("\n");
 }
 
-/** Generates a dish photo with OpenRouter and returns the raw image bytes (normalise them before saving). */
-export async function generateDishImage(recipe: DishSubject) {
+/**
+ * Generates a dish photo with OpenRouter and returns the raw image bytes (normalise them before saving). `link`: the trace of the chat turn
+ * (or the editor) that asked for it, so the photo's trace sits in the same Langfuse session, under the same user.
+ */
+export async function generateDishImage(recipe: DishSubject, { link, source }: { link?: TraceLink; source?: string } = {}) {
   if (!config.openrouterKey) throw new Error("image generation isn't set up on the server (OPENROUTER_API_KEY is missing)");
   const prompt = dishPrompt(recipe);
   // Its own small trace (Langfuse, design 8.1): the photo is made in the background, after the turn that asked for it has finished.
-  const trace = startTrace({ name: "generate-recipe-photo", tags: ["image"], input: recipe.title, metadata: { ingredients: recipe.ingredients?.length || 0 } });
+  const trace = startTrace({
+    name: "generate-recipe-photo",
+    model: config.imageModel,
+    sessionId: link?.sessionId,
+    userId: link?.userId,
+    tags: ["image", ...(source ? [source] : [])],
+    input: recipe.title,
+    metadata: { ingredients: recipe.ingredients?.length || 0, ...(link?.traceId ? { requestedBy: link.traceId } : {}) },
+  });
   const gen = trace.generation({ name: "generate-image", model: config.imageModel, input: prompt });
   try {
-    const { bytes, usage } = await requestImage(prompt);
-    gen.end({ output: `[image, ${bytes.length} bytes]`, usage });
+    const { bytes, usage, servedModel, provider } = await requestImage(prompt);
+    gen.end({ output: tracedImage(bytes), usage, servedModel, metadata: { provider, bytes: bytes.length } });
     trace.finish(`photo generated (${bytes.length} bytes)`);
     return bytes;
   } catch (err) {
@@ -42,7 +61,14 @@ export async function generateDishImage(recipe: DishSubject) {
   }
 }
 
-async function requestImage(prompt: string): Promise<{ bytes: Buffer; usage: ReaderUsage | undefined }> {
+interface GeneratedImage {
+  bytes: Buffer;
+  usage: ReaderUsage | undefined;
+  servedModel?: string;
+  provider?: string;
+}
+
+async function requestImage(prompt: string): Promise<GeneratedImage> {
   let res;
   try {
     res = await fetch("https://openrouter.ai/api/v1/images", {
@@ -60,11 +86,12 @@ async function requestImage(prompt: string): Promise<{ bytes: Buffer; usage: Rea
   const data = body?.data;
   const image = asRecord(Array.isArray(data) ? data[0] : undefined);
   const usage = asRecord(body?.usage);
-  if (typeof image?.b64_json === "string" && image.b64_json) return { bytes: Buffer.from(image.b64_json, "base64"), usage };
+  const about = { usage, servedModel: typeof body?.model === "string" ? body.model : undefined, provider: typeof body?.provider === "string" ? body.provider : undefined };
+  if (typeof image?.b64_json === "string" && image.b64_json) return { bytes: Buffer.from(image.b64_json, "base64"), ...about };
   if (typeof image?.url === "string" && image.url) {
     const download = await fetch(image.url, { signal: AbortSignal.timeout(30_000) });
     if (!download.ok) throw new Error(`downloading the generated image failed: HTTP ${download.status}`);
-    return { bytes: Buffer.from(await download.arrayBuffer()), usage };
+    return { bytes: Buffer.from(await download.arrayBuffer()), ...about };
   }
   throw new Error("OpenRouter returned no image");
 }

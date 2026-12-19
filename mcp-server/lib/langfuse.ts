@@ -9,6 +9,9 @@
 //   ├─ stage_create_recipe (tool)      (refused calls included, as WARNING)
 //   ├─ tray-staged (event)             point-in-time events: tray changes, rate limits, out-of-credit
 //   └─ suggest-replies (generation)    the cheap follow-up that asks only for reply chips
+// The root carries the trace's main model too (opts.model), so the trace list shows which model answered; a generation records the model
+// OpenRouter actually served when it differs from the one asked for. A photo made for a chat turn is its own trace (it runs in the
+// background, after the turn) in the same session, for the same user, with the turn's trace id in its metadata (Trace.link).
 // Every observation carries the trace attributes (userId, sessionId, tags, trace name, version) through propagateAttributes.
 //
 // Langfuse gets its own TracerProvider (never registered globally), so it never mixes with other OpenTelemetry setups. Spans are
@@ -27,6 +30,7 @@ import { config } from "./config.ts";
 import { errorMessage } from "./errors.ts";
 import type { GenerationEnd, GenerationStart, Observation, OpenRouterUsage, SpanEnd, SpanStart, Trace, TraceEvent, TraceOptions } from "./types/chat.ts";
 
+const MODEL_ATTRIBUTE = "langfuse.observation.model.name"; // the SDK's LangfuseOtelSpanAttributes.OBSERVATION_MODEL (in @langfuse/core)
 const MAX_TEXT = 40_000; // per string: as much as the model itself is given (the system prompt, the largest tool result), no more
 
 export const langfuseEnabled = () => !!(config.langfusePublicKey && config.langfuseSecretKey && config.langfuseBaseUrl);
@@ -173,6 +177,7 @@ const NOOP_OBS = { end() {} };
 const NOOP: Trace = {
   enabled: false,
   traceId: undefined,
+  link: {},
   generation: () => NOOP_OBS,
   span: () => NOOP_OBS,
   event() {},
@@ -224,6 +229,9 @@ export function startTrace(opts: TraceOptions = {}): Trace {
     );
     const inTrace = <T>(fn: () => T): T => context.with(ctx, fn);
     const root = inTrace(() => startObservation(name, { input: clip(opts.input), metadata: clip(opts.metadata) }, { asType: "agent" }));
+    // An agent observation has no model attribute in the SDK's types, but Langfuse reads the attribute on any observation: the trace list
+    // then shows the model that answered. No usage goes with it, so nothing is costed twice.
+    if (opts.model) root.otelSpan.setAttribute(MODEL_ATTRIBUTE, opts.model);
     const safe = <T>(fn: () => T): T | typeof NOOP_OBS => {
       try {
         return fn();
@@ -237,24 +245,28 @@ export function startTrace(opts: TraceOptions = {}): Trace {
     return {
       enabled: true,
       traceId: root.traceId,
+      link: { sessionId: opts.sessionId, userId: opts.userId, traceId: root.traceId },
       /**
-       * A model call. input: the messages it was sent. end({ output, usage (OpenRouter's), finishReason, error, completionStartTime }).
+       * A model call. input: the messages it was sent. end({ output, usage (OpenRouter's), finishReason, error, completionStartTime,
+       * servedModel: the model OpenRouter reports it used; it replaces the requested one when they differ, which is kept in metadata }).
        * output: an OpenAI-style assistant message ({ role, content, tool_calls, reasoning }) or plain text.
        */
       generation({ name: genName, model, input, modelParameters, metadata }: GenerationStart): Observation<GenerationEnd> {
         return safe(() => {
           const gen = inTrace(() => root.startObservation(genName, { model, input: clip(input), modelParameters, metadata: clip(metadata) }, { asType: "generation" }));
           return {
-            end({ output, usage, finishReason, error, completionStartTime, metadata: extra }: GenerationEnd = {}) {
+            end({ output, usage, finishReason, error, completionStartTime, servedModel, metadata: extra }: GenerationEnd = {}) {
+              const switched = servedModel && servedModel !== model ? servedModel : undefined;
               safe(() =>
                 gen
                   .update({
+                    ...(switched ? { model: switched } : {}),
                     output: clip(output),
                     ...usageFor(usage),
                     ...(completionStartTime ? { completionStartTime } : {}),
                     level: error ? "ERROR" : finishReason === "length" ? "WARNING" : "DEFAULT",
                     statusMessage: error || (finishReason === "length" ? "cut off at max_tokens" : undefined),
-                    metadata: { ...extra, finishReason: finishReason ?? null },
+                    metadata: { ...extra, finishReason: finishReason ?? null, ...(servedModel ? { servedModel } : {}), ...(switched ? { requestedModel: model } : {}) },
                   })
                   .end()
               );

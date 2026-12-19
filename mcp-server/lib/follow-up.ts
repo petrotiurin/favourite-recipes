@@ -65,7 +65,7 @@ export async function runFollowUp(eventId: string, { origin }: { origin?: string
     }
     const turnId = newId();
     const summary = claimed.map((e) => summaryOf(e)).filter(Boolean).join("; ") || "note from the site";
-    const trace = startTrace({ name: "chat follow-up", sessionId: convo.id, userId: convo.user_id, tags: ["editor", "follow-up"], metadata: { mode: "follow-up", model: config.chatEditorModel, turnId, events: claimed.map((e) => e.id) }, input: summary });
+    const trace = startTrace({ name: "chat follow-up", model: config.chatEditorModel, sessionId: convo.id, userId: convo.user_id, tags: ["editor", "follow-up"], metadata: { mode: "follow-up", model: config.chatEditorModel, turnId, events: claimed.map((e) => e.id) }, input: summary });
     let output: string | undefined;
     try {
       const result = await runChat({

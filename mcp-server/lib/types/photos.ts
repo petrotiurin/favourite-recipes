@@ -2,6 +2,7 @@
 // the report's pieces, the page reader's result, the image generator's request. The reader's and the generator's answers are untrusted JSON:
 // they come in as `unknown` and are narrowed by lib/photo-reader.ts (normaliseRead) and lib/image-generation.ts before they get these types.
 import type { UNITS } from "../../../shared/ingredient-line.ts";
+import type { TraceLink } from "./chat.ts";
 import type { COURSES } from "../../../shared/recipe.ts";
 import type { startTrace } from "../langfuse.ts";
 import type { Caller, Course } from "./common.ts";
@@ -100,6 +101,8 @@ export interface Completion {
   usage?: ReaderUsage;
   /** The provider OpenRouter sent the call to, when it says. */
   provider?: string;
+  /** The model OpenRouter says it served, when it says. */
+  model?: string;
 }
 
 export interface ReaderResult {
@@ -259,6 +262,8 @@ export interface MakePhotoInput {
   imageUrl?: string | null;
   uploadPath?: string | null;
   regenerate?: boolean;
+  /** The trace that asked for the photo (lib/langfuse.ts): a generated photo's trace joins its session and user. */
+  link?: TraceLink;
 }
 export interface MadePhoto {
   buffer: Buffer;

@@ -244,7 +244,7 @@ export async function photoFromLink(link: unknown): Promise<Buffer> {
  * The photo for a staged recipe. With `imageUrl`: the source's own photo; if that fails (or there is none), a generated one. Without: generated.
  * Resolves { buffer, source: "upload" | "link" | "generated", note? }; rejects only when generation fails too.
  */
-export async function makePhoto({ title, ingredients = [], description, imageUrl, uploadPath, regenerate = false }: MakePhotoInput): Promise<MadePhoto> {
+export async function makePhoto({ title, ingredients = [], description, imageUrl, uploadPath, regenerate = false, link }: MakePhotoInput): Promise<MadePhoto> {
   let note: string | undefined;
   if (uploadPath && !regenerate) {
     // The editor's own attached photo (stored by /chat, server-built path): re-cropped to the card shape like any other photo.
@@ -263,6 +263,6 @@ export async function makePhoto({ title, ingredients = [], description, imageUrl
       note = `couldn't use the link's photo (${errorMessage(err)})`;
     }
   }
-  const generated = await generateDishImage({ title, ingredients, description: description ?? undefined });
+  const generated = await generateDishImage({ title, ingredients, description: description ?? undefined }, { link, source: regenerate ? "regenerate" : "tray" });
   return { buffer: (await normalizeImage(generated, { aspect: CARD_ASPECT })).buffer, source: "generated", ...(note ? { note } : {}) };
 }

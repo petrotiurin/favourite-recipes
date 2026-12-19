@@ -231,7 +231,7 @@ export async function processLot(conversationId: string, lot: PhotoReadRow[]) {
   const rows = await readsOf(conversationId);
   const fresh = rows.filter((r) => lotIds.has(r.id) && r.status === "reading");
   if (!fresh.length) return;
-  const trace = startTrace({ name: "photo lot", sessionId: conversationId, userId: fresh[0].user_id, tags: ["editor", "photos"], version: PHOTO_READER_PROMPT_VERSION, metadata: { model: config.chatVisionModel, grouping: config.chatGroupingModel }, input: `photos ${fresh.map((r) => r.n).join(", ")}` });
+  const trace = startTrace({ name: "photo lot", model: config.chatVisionModel, sessionId: conversationId, userId: fresh[0].user_id, tags: ["editor", "photos"], version: PHOTO_READER_PROMPT_VERSION, metadata: { model: config.chatVisionModel, grouping: config.chatGroupingModel }, input: `photos ${fresh.map((r) => r.n).join(", ")}` });
   // earlier photos already read: the latest CONTEXT_PHOTOS of them, each with its whole group
   const earlier = rows.filter((r) => !lotIds.has(r.id) && r.status === "read" && r.result);
   const recent = new Set(earlier.slice(-CONTEXT_PHOTOS).map((r) => r.n));

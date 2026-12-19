@@ -279,7 +279,7 @@ export async function readRecipeImage(imageFrontmatter: unknown): Promise<Buffer
 
 /** Starts generating a dish photo; the error is left for whoever awaits it, so an unused failure isn't an unhandled rejection. */
 function startGeneration(recipe: DishSubject): Promise<Buffer> {
-  const pending = generateDishImage(recipe);
+  const pending = generateDishImage(recipe, { source: "mcp" });
   pending.catch(() => {});
   return pending;
 }
