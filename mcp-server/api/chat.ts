@@ -730,6 +730,7 @@ export async function POST(request: Request) {
   const lastText = isEditor ? storedUser.content || (attachments.length ? "[photo]" : "") : messages[messages.length - 1].content;
   const trace = startTrace({
     name: "chat",
+    model,
     version: PROMPT_VERSION,
     sessionId: isEditor ? conversation().id : clientConversationId,
     userId: isEditor ? caller.userId : `public:${hashIp(ip)}`, // the Supabase user id, never the email or the IP
@@ -748,6 +749,9 @@ export async function POST(request: Request) {
         let closed = false;
         let content = false; // something the user can see (or an error) went out
         let lastEvent = Date.now();
+        // The turn's own time to first token, as the user feels it (tools and earlier rounds included); each generation has the model's own.
+        const turnStarted = Date.now();
+        let firstTextMs: number | undefined;
         // Long tool-heavy turns can be quiet for a while: say we're still on it instead of leaving "Thinking…" up
         const heartbeat = setInterval(() => {
           if (!closed && Date.now() - lastEvent > STILL_WORKING_MS) send("status", { text: "Still working on it…" });
@@ -756,6 +760,7 @@ export async function POST(request: Request) {
           if (closed) return;
           lastEvent = Date.now();
           if (!["meta", "title", "done", "status"].includes(event)) content = true;
+          if (event === "text" && firstTextMs === undefined) firstTextMs = lastEvent - turnStarted;
           try {
             controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
           } catch {
@@ -1010,7 +1015,7 @@ export async function POST(request: Request) {
             await settleFinalise(caller);
             trayEvent("tray-finalise", { trace, userId: caller.userId });
           }
-          trace.finish(output, shown ? { shown } : undefined);
+          trace.finish(output, { ...(shown ? { shown } : {}), timing: { firstTextMs: firstTextMs ?? null, turnMs: Date.now() - turnStarted } });
           if (isEditor && lockToken) await afterTurn(conversation().id, lockToken, { origin: originOf(request) }); // a note that came in meanwhile gets its follow-up
           closed = true;
           try {

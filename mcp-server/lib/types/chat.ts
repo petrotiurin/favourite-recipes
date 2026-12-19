@@ -185,6 +185,8 @@ export type { MessageUi };
 
 export interface TraceOptions {
   name?: string;
+  /** The model that does the trace's main work: shown on the root observation, so the trace list says which model answered. */
+  model?: string;
   sessionId?: string;
   userId?: string;
   tags?: string[];
@@ -210,6 +212,8 @@ export interface GenerationEnd {
   finishReason?: unknown;
   error?: string;
   completionStartTime?: Date;
+  /** The model id OpenRouter says it served: recorded as the generation's model when it differs from the requested one. */
+  servedModel?: string;
   metadata?: Record<string, unknown>;
 }
 
@@ -240,9 +244,18 @@ export interface Observation<E> {
 }
 
 /** A trace as lib/langfuse.ts hands it out (a no-op when tracing is off). */
+/** What ties a later trace (a photo made in the background) to the one that asked for it: same session and user, the asker's trace id. */
+export interface TraceLink {
+  sessionId?: string;
+  userId?: string;
+  traceId?: string;
+}
+
 export interface Trace {
   enabled: boolean;
   traceId: string | undefined;
+  /** This trace's session, user and id, for a trace started later on its behalf. Empty when tracing is off. */
+  link: TraceLink;
   generation(args: GenerationStart): Observation<GenerationEnd>;
   span(args: SpanStart): Observation<SpanEnd>;
   event(args: TraceEvent): void;

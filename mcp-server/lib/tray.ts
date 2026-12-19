@@ -24,6 +24,7 @@ import { clock } from "./chat-store.ts";
 import { startTrace } from "./langfuse.ts";
 import { siteUrl } from "./chat-ui.ts";
 import type { Caller } from "./types/common.ts";
+import type { TraceLink } from "./types/chat.ts";
 import type { CatalogueChange } from "./types/catalogue.ts";
 import { loadCatalogue, resolveItem } from "./catalogue.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
@@ -534,7 +535,7 @@ export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext
     return { items: checked, status: statusFor(tray, state), result: null };
   });
   const done = outcome!; // mutate ran the callback at least once
-  if (done.item && wantsPhoto && tray) startPhotoJob(tray.id, done.item.id);
+  if (done.item && wantsPhoto && tray) startPhotoJob(tray.id, done.item.id, { link: ctx.trace?.enabled ? ctx.trace.link : { userId: caller.userId } });
   trayEvent(`tray-staged`, { kind: done.item?.kind || kindOf(op), action: op.action, error: !!done.item?.error, trace: ctx.trace });
   return { ...done, error: done.item?.error || null, tray };
 }
@@ -667,7 +668,7 @@ async function updateItem(trayId: string, itemId: string, change: (item: TrayIte
 }
 
 /** Makes (or remakes) a staged item's photo in the background: "Making the photo…" on the card until it's ready or has failed. */
-export function startPhotoJob(trayId: string, itemId: string, { regenerate = false }: { regenerate?: boolean } = {}) {
+export function startPhotoJob(trayId: string, itemId: string, { regenerate = false, link }: { regenerate?: boolean; link?: TraceLink } = {}) {
   return background(async () => {
     const tray = await readTray();
     const item = tray?.items.find((i) => i.id === itemId);
@@ -675,7 +676,7 @@ export function startPhotoJob(trayId: string, itemId: string, { regenerate = fal
     const path = `${trayId}/${slugOf(item)}.jpg`;
     try {
       const subject = await photoSubject(item);
-      const made = await makePhoto({ title: subject.title, ingredients: subject.ingredients, description: item.photo.description, imageUrl: item.photo.image_url, uploadPath: item.photo.upload, regenerate });
+      const made = await makePhoto({ title: subject.title, ingredients: subject.ingredients, description: item.photo.description, imageUrl: item.photo.image_url, uploadPath: item.photo.upload, regenerate, link });
       await uploadPhoto(path, made.buffer);
       const after = await updateItem(trayId, itemId, (i) => ({ ...i, photo: { ...i.photo!, status: "ready", path, source: made.source, note: made.note || null, error: null } }));
       if (!after) await removePhotos([path]).catch(() => {}); // dropped (or saved) while we were making it
@@ -697,7 +698,7 @@ export async function regeneratePhoto(id: string, caller: Caller): Promise<TrayI
     return { items, status: tray!.status, result: null };
   });
   const regenerating = found as TrayItem | null; // set by the callback above
-  if (regenerating) startPhotoJob(tray!.id, id, { regenerate: true });
+  if (regenerating) startPhotoJob(tray!.id, id, { regenerate: true, link: { userId: caller.userId } });
   return regenerating;
 }
 

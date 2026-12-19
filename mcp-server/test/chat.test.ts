@@ -372,6 +372,9 @@ test("Langfuse: off by default; with keys, one nested trace per request (agent >
   assert.ok(Array.isArray(root.meta.shown?.replies) && root.meta.shown.replies.length, "the root records the chips the user was shown");
   assert.equal(root.meta.mode, "public");
   assert.equal(root.meta.model, "test/model");
+  assert.equal(root.model, "test/model", "the root shows the model, so the trace list does");
+  assert.ok(Number.isInteger(root.meta.timing.firstTextMs) && root.meta.timing.firstTextMs >= 0, "the turn's time to first text");
+  assert.ok(root.meta.timing.turnMs >= root.meta.timing.firstTextMs);
   assert.deepEqual(root.meta.page, { page: "recipe", slug: "avocado-toast" });
   for (const o of obs) {
     assert.equal(o.sessionId, "conv-1", `${o.name} carries the session`);
@@ -386,7 +389,8 @@ test("Langfuse: off by default; with keys, one nested trace per request (agent >
   assert.ok(generations.length >= 2);
   assert.ok(generations.every((g) => g.name === "generate-response" || g.name === "suggest-replies"), "stable names, no round numbers");
   const first: any = generations.find((g: any) => g.meta.round === 1);
-  assert.equal(first.model, "test/model");
+  assert.equal(first.model, "mock/model", "the model OpenRouter served, which differs here from the one asked for");
+  assert.equal(first.meta.requestedModel, "test/model");
   assert.equal(first.usage.total_tokens, 1280);
   assert.ok(!("cost" in first.usage), "only OpenAI usage keys, so Langfuse maps them");
   assert.equal(first.cost.total, 0.0004);
