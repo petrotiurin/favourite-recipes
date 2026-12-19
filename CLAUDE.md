@@ -136,4 +136,6 @@ The shopping list (`shopping-list.html`) covers next week's recipes only and is 
 
 ## Deployment
 
-GitHub Actions deploys `dist/` to Pages on every push to `main` (`.github/workflows/deploy.yml`). One-time manual step: in the repo's Settings → Pages, set the source to "GitHub Actions".
+GitHub Actions deploys `dist/` to Pages on every push to `main` (`.github/workflows/deploy.yml`). Pull requests run the tests that
+cover what they change: `test-site.yml` (tsc on shared/, astro check, Vitest) and `test-backend.yml` (`mcp-server`'s `npm test`), each
+with path filters; on `main` the deploy's build runs the site's checks. One-time manual step: in the repo's Settings → Pages, set the source to "GitHub Actions".

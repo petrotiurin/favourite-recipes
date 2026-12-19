@@ -124,7 +124,8 @@ test("the build tells the chat island CHAT_PUBLIC=false (publicOff), and there i
     const tag = page.match(/<astro-island[^>]*component-url="[^"]*\/Chat\.[^"]*"[^>]*>/);
     if (!tag) return null;
     const props = JSON.parse(tag[0].match(/ props="([^"]*)"/)![1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
-    return Object.fromEntries(Object.entries(props).map(([k, v]: [string, any]) => [k, v[1]]));
+    // the island's own props only: Astro adds its directives (data-astro-transition-persist) to the same object
+    return Object.fromEntries(Object.entries(props).filter(([k]) => !k.startsWith("data-astro-")).map(([k, v]: [string, any]) => [k, v[1]]));
   };
   assert.deepEqual(chatProps(html({ CHAT_API_URL: "http://x/chat" })), { api: "http://x/chat", publicOff: false, supabaseUrl: process.env.SUPABASE_URL }); // this file sets SUPABASE_URL (and the anon key)
   assert.equal(chatProps(html({ CHAT_API_URL: "http://x/chat", CHAT_PUBLIC: "false" }))!.publicOff, true);
