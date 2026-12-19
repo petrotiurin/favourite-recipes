@@ -1,0 +1,43 @@
+name: Site tests
+
+# The site's checks (tsc on shared/, astro check, Vitest) on pull requests that change what they cover. On main the deploy's
+# `npm run build` runs the same checks, so pushes there (the recipes MCP server's commits included) don't run this again.
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "shared/**"
+      - "styles/**"
+      - "recipes/**"
+      - "data/ingredients.json"
+      - "shopping-list.json"
+      - "use-by.json"
+      - "astro.config.ts"
+      - "vitest.config.ts"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".nvmrc"
+      - ".github/workflows/test-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p shared
+      - run: npx astro check
+      - run: npm test

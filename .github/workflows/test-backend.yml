@@ -1,0 +1,46 @@
+name: Backend tests
+
+# mcp-server's tests (tsc, then node --test) on pull requests that change the backend or what it uses: shared/, the site it builds
+# in its tests (src/), the catalogue and the recipes its checks run over (test/ingredients.test.ts).
+on:
+  pull_request:
+    paths:
+      - "mcp-server/**"
+      - "shared/**"
+      - "src/**"
+      - "styles/**"
+      - "recipes/**"
+      - "data/ingredients.json"
+      - "astro.config.ts"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".nvmrc"
+      - ".github/workflows/test-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp-server/package-lock.json
+      # The backend's tests also build the site (the chat island's props, the build refusing a bad recipe): the site's packages too.
+      - run: npm ci
+      - run: npm ci
+        working-directory: mcp-server
+      - run: npm test
+        working-directory: mcp-server

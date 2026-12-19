@@ -1,9 +1,9 @@
 // Structured ingredients and the ingredient catalogue (docs/structured-ingredients.md sections 2, 4, 5): the write-time checks, catalogue
 // changes, and the site build's check. The ingredient line itself is tested in shared/test/ingredient-line.test.ts.
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, mkdtempSync, writeFileSync, mkdirSync, cpSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, mkdtempSync, writeFileSync, mkdirSync, cpSync, rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import matter from "gray-matter";
@@ -20,11 +20,15 @@ const ROOT = new URL("../../", import.meta.url);
 const book = readdirSync(new URL("recipes/", ROOT)).map((f) => ({ slug: f.slice(0, -3), ...matter(readFileSync(new URL(`recipes/${f}`, ROOT), "utf8")).data } as any));
 const catalogue = parseCatalogue(readFileSync(new URL("data/ingredients.json", ROOT), "utf8"));
 
-test("every recipe in the book passes the write-time checks, and every name resolves to the item it was given", () => {
+test("every recipe in the book passes the write-time checks, and no name resolves to an item other than the one it was given", () => {
+  // A line's `item` is the authority: the server accepts a name the catalogue doesn't know (e.g. "mushrooms" set to chestnut-mushrooms).
+  // What must never happen is a name that the catalogue resolves to a DIFFERENT item, so the chat and the list would disagree.
   for (const r of book) {
     assert.deepEqual(checkIngredients(r.ingredients, catalogue).errors, [], r.slug);
     const filled = checkIngredients(r.ingredients.map(({ item, ...rest }: any) => rest), catalogue).ingredients;
-    filled.forEach((ing: any, i: any) => assert.equal(ing.item, r.ingredients[i].item, `${r.slug}: ${ing.name}`));
+    filled.forEach((ing: any, i: any) => {
+      if (ing.item) assert.equal(ing.item, r.ingredients[i].item, `${r.slug}: ${ing.name}`);
+    });
   }
 });
 
@@ -85,9 +89,11 @@ test("catalogue changes are checked: ids, names that belong to another item, sec
 });
 
 test("the site build refuses a recipe whose ingredient points at no catalogue item, or that still has an Ingredients section", () => {
-  const dir = mkdtempSync(join(tmpdir(), "build-"));
+  // A throwaway project inside the repo, so its packages resolve from the repo's node_modules by walking up. A symlinked node_modules in a
+  // folder under /tmp doesn't build: Astro's ClientRouter is then compiled under one path and its style asked for under the other.
+  const dir = mkdtempSync(fileURLToPath(new URL(".test-build-", ROOT)));
+  after(() => rmSync(dir, { recursive: true, force: true }));
   for (const p of ["astro.config.ts", "tsconfig.json", "package.json", "src", "shared", "styles"]) cpSync(new URL(p, ROOT), join(dir, p), { recursive: true });
-  symlinkSync(new URL("node_modules", ROOT).pathname, join(dir, "node_modules"));
   mkdirSync(join(dir, "recipes"));
   mkdirSync(join(dir, "data"));
   // The recipe's photo (a missing one fails the build): a copy of a real one.
@@ -95,7 +101,7 @@ test("the site build refuses a recipe whose ingredient points at no catalogue it
   cpSync(new URL("images/recipes/avocado-toast.jpg", ROOT), join(dir, "images/recipes/rice.jpg"));
   writeFileSync(join(dir, "data/ingredients.json"), JSON.stringify({ rice: { name: "Rice", section: "Pantry", unit: "g" } }));
   const fm = "title: Rice\nslug: rice\nimage: /images/recipes/rice.jpg\ncourse: [Dinner]\ntotal_mins: 20\nserves: 2\ncalories: 300";
-  const build = () => execFileSync("node", ["node_modules/astro/bin/astro.mjs", "build"], { cwd: dir, env: { ...process.env, BUILD_OUT_DIR: join(dir, "dist"), ASTRO_CACHE_DIR: join(dir, ".cache") }, stdio: "pipe" }).toString();
+  const build = () => execFileSync("node", [fileURLToPath(new URL("node_modules/astro/bin/astro.mjs", ROOT)), "build"], { cwd: dir, env: { ...process.env, BUILD_OUT_DIR: join(dir, "dist"), ASTRO_CACHE_DIR: join(dir, ".cache") }, stdio: "pipe" }).toString();
   writeFileSync(join(dir, "recipes/rice.md"), `---\n${fm}\ningredients:\n  - { amount: 200, unit: g, name: rice, item: rice }\n---\n\n## Instructions\n\n1. Cook the **rice**.\n`);
   assert.match(build(), /4 page\(s\) built/);
   const html = readFileSync(join(dir, "dist/recipes/rice.html"), "utf8");
