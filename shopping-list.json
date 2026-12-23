@@ -189,7 +189,8 @@
           "quantity": "75g",
           "recipes": [
             "breakfast-quesadillas"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Cottage cheese",
@@ -243,14 +244,16 @@
           "amounts": {
             "big-batch-raspberry-ripple-bircher": 58,
             "breakfast-quesadillas": 50
-          }
+          },
+          "have": true
         },
         {
           "name": "Parmesan cheese",
           "quantity": "40g",
           "recipes": [
             "chicken-caesar-sweet-potato"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -274,7 +277,8 @@
           "amounts": {
             "blackened-fish-tacos-with-mango-salsa": 6,
             "breakfast-quesadillas": 4
-          }
+          },
+          "have": 2
         }
       ]
     },
@@ -293,7 +297,8 @@
           "quantity": "80g",
           "recipes": [
             "ultimate-healthy-toasties"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -306,7 +311,8 @@
             "blackened-fish-tacos-with-mango-salsa",
             "chicken-tzatziki-salad",
             "ultimate-healthy-toasties"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Cayenne pepper",
@@ -314,21 +320,24 @@
           "note": "optional",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chia seeds",
           "quantity": "6g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chilli flakes",
           "quantity": "0.6g",
           "recipes": [
             "ultimate-healthy-toasties"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Crisps",
@@ -350,14 +359,16 @@
           "quantity": "3g",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Ground cumin",
           "quantity": "1g",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Honey",
@@ -371,21 +382,24 @@
             "big-batch-raspberry-ripple-bircher": 7,
             "blackened-fish-tacos-with-mango-salsa": 7,
             "ultimate-healthy-toasties": 14
-          }
+          },
+          "have": true
         },
         {
           "name": "Olive oil",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa",
             "chicken-tzatziki-salad"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Rolled oats",
           "quantity": "80g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Salt",
@@ -395,34 +409,39 @@
             "chicken-caesar-sweet-potato",
             "chicken-tzatziki-salad",
             "ultimate-healthy-toasties"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Smoked paprika",
           "quantity": "2.5g",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Sugar",
           "quantity": "2g",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Vegetable oil",
           "recipes": [
             "chicken-caesar-sweet-potato"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Worcestershire sauce",
           "quantity": "10ml",
           "recipes": [
             "chicken-caesar-sweet-potato"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -434,9 +453,11 @@
           "quantity": "75g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         }
       ]
     }
-  ]
+  ],
+  "stocktake": "2026-12-23T22:01:59.570Z"
 }
