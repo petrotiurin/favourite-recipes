@@ -92,7 +92,8 @@ List card and re-applied by item id; `remember: true` on a merge / move / rename
 card); then the **optional items card** (`lib/optional-review.ts`, `POST /chat { action: "review_optional", answers: { item: "keep" | "drop" } }`,
 once only, no model call; the model's UI tool `review_optional` shows it again; drops are this week's patches only; the panel draws it
 in `src/islands/chat/Review.tsx`, `OptionalView`, `.chat-optional`); then Save. A later change keeps Save unless it brings a new
-flag or optional item. "Not yet" to the promote question is answered by the server without a model call (`lib/shortcuts.ts`), and so
+flag or optional item. "No, just add these" to the promote question (next week keeps its recipes, the tray's join it, on to the review) and a typed
+"not yet" (nothing changes, Finalise stops) are answered by the server without a model call (`lib/shortcuts.ts`, which also fixes the question's two options), and so
 is "Start next week" (or "Promote it") as the answer to that question: the server shows the **week switch card** (`lib/draft-review.ts`,
 `.chat-switch` in `src/islands/chat/Review.tsx`) and stages NOTHING yet. Asking to start next week any other way ("promote next week",
 "make next week current", "switch weeks", the starter chip "Start next week (n)" that an editor's empty chat opens with on the home and

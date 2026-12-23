@@ -11,6 +11,7 @@ import { systemPrompt, SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION
 import { correctionCard } from "./photo-groups.ts";
 import { optionalCard } from "./optional-review.ts";
 import { switchCard } from "./draft-review.ts";
+import { isPromoteQuestion, PROMOTE_OPTIONS } from "./shortcuts.ts";
 import { trayAction, trayView, loadTray, finaliseState } from "./tray.ts";
 import { loadBook, buildCards, buildNavigation, cleanReplyList, cleanQuestion, isRecord, errorName } from "./chat-ui.ts";
 import type { Book } from "./chat-ui.ts";
@@ -819,6 +820,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
       } else if (call.name === "ask_user") {
         const q = askedUser ? null : cleanQuestion(args);
         if (q) {
+          if (isPromoteQuestion(q.question)) Object.assign(q, { options: [...PROMOTE_OPTIONS], multi: false }); // answered by the server (lib/shortcuts.ts)
           askedUser = true;
           ui.question = q;
           delete ui.replies;

@@ -20,7 +20,7 @@ import type { Caller } from "../lib/types/common.ts";
 import type { OptionalItem } from "../lib/types/shopping.ts";
 import type { Conversation, Feedback, MessageUi, ModelMessage, PhotoNumber, PhotoReadRow, StoredMessage, StoredRow, StoredUserMessage } from "../lib/types/rows.ts";
 import type { Attachment, ChatEvent, ChatEventDataMap, ChatEventName, HistoryMessage, PageState, Refusal, Reply, RequestBody, Suggestion, TurnMessage } from "../lib/types/chat.ts";
-import { isNotYet, promoteQuestionOpen, NOT_YET_REPLY } from "../lib/shortcuts.ts";
+import { isNotYet, isJustAdd, promoteQuestionOpen, NOT_YET_REPLY, JUST_ADD_REPLY } from "../lib/shortcuts.ts";
 import { applyPlan, pagesLive, PlanError } from "../lib/plan-apply.ts";
 import { sanitizeUploads, storeUploads, signedUploadUrl, removeConversationUploads, sweepOrphans, isUploadPath, UploadError, MAX_IMAGES } from "../lib/chat-uploads.ts";
 import { background } from "../lib/background.ts";
@@ -632,6 +632,7 @@ export async function POST(request: Request) {
 
   const shortcutOk = isEditor && !finalise && !review && !optionalReview && !photoGroups && !images.length && !imagePaths.length && promoteQuestionOpen(history);
   const notYet = shortcutOk && isNotYet(storedUser.content);
+  const justAdd = shortcutOk && isJustAdd(storedUser.content);
   // "Start next week" (or a plain yes) as the answer to the promote question the site asked: the week switch card, no model call. Asking to
   // start next week any other way (the starter chip, "promote next week", "make next week current") goes to the model, which calls review_drafts.
   const promoteIt = shortcutOk && isPromoteIt(storedUser.content);
@@ -947,7 +948,12 @@ export async function POST(request: Request) {
             await afterDrafts(staged.line);
             return;
           }
-          if (notYet) {
+          if (justAdd && (await loadTray())?.items?.length) {
+            // "No, just add these" to the promote question: no switch, the tray's recipes join next week; on to the list's review (design 7.1)
+            await afterDrafts(JUST_ADD_REPLY);
+            return;
+          }
+          if (notYet || justAdd) {
             // "Not yet" to the promote question: nothing is staged, the tray goes back to collecting, no model call (design 7.1)
             await settleFinalise(caller);
             let chips: Suggestion[] = [];
