@@ -199,6 +199,9 @@ export function needsList(items: TrayItem[], nextSlugs: string[]): boolean {
   );
 }
 
+/** Does the tray put recipes into next week (new ones or existing ones)? Only then can it be the start of another week's plan, so only then does Finalise ask about the switch. */
+export const plansNextWeek = (items: TrayItem[]): boolean => items.some((i) => (i.kind === "new" && i.op.week === "next") || (i.kind === "next" && i.op.add !== false));
+
 const VERDICT_LABEL: Record<string, string> = { liked: "Liked", remove: "Not for us", keep: "Not tried yet, stays this week", book: "Not tried, back to the book" };
 
 /** The switch card's line: the family's answers, grouped ("Liked: A · Not for us: B"), then any other recipe carried over. */

@@ -478,13 +478,57 @@ test("Finalise asks 'Is it ready to become this week?' when next week has recipe
   const fin = await say("x", { conversation_id, action: "finalise" });
   const q = fin.evs.find((e) => e.name === "question").data;
   assert.match(q.question, /Next week has 1 recipe\. Is it ready to become this week\?/);
-  assert.deepEqual(q.options, ["Start next week", "Not yet"]);
+  assert.deepEqual(q.options, ["Start next week", "No, just add these"]);
   assert.equal((await plan()).state, "collecting", "no list was built");
   const not = await say("Not yet", { conversation_id });
   assert.match(not.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join(""), /nothing changes/i);
   const t = await plan();
   assert.deepEqual(t.items.map((i: any) => i.kind), ["new", "list"], "nothing staged, the tray as it was");
   assert.equal(github.commitLog.length, 0);
+});
+
+test("Finalise after a fix to a recipe already in next week never asks about the switch: it goes through the review to Save, and Save commits", async () => {
+  const slug = anySlug(4);
+  setFlag(slug, "next: true");
+  const caller = { role: "editor", userId: OWNER, email: "owner@example.com" };
+  await tray.stageOp({ op: { action: "update_recipe", slug, ingredients: [{ name: "Eggs", amount: 4 }], instructions: ["Boil the **eggs**."] } }, caller);
+  assert.deepEqual((await plan()).items.map((i: any) => [i.kind, i.error ?? null]), [["edit", null], ["list", null]]);
+  const fin = await say("x", { action: "finalise" });
+  assert.equal(fin.evs.find((e) => e.name === "question"), undefined, "no switch question");
+  assert.equal(tray.trayAction(await plan()), "apply_plan", "Save is offered");
+  const saved = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { version: (await plan()).version } });
+  assert.equal(saved.status, 200);
+  assert.equal(github.commitLog.length, 1);
+});
+
+test("'No, just add these' to the promote question: no switch, no model call for the answer itself, the tray's recipe joins next week, on to Save", async () => {
+  const nextOne = anySlug(4);
+  setFlag(nextOne, "next: true");
+  const { conversation_id } = await say("add a new recipe: test pasta");
+  await say("x", { conversation_id, action: "finalise" });
+  const r = await say("No, just add these", { conversation_id });
+  assert.match(r.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join(""), /^OK, next week keeps its recipes, and these join it when you save/);
+  assert.equal(r.evs.find((e) => e.name === "review" || e.name === "question"), undefined, "no switch card, no second question");
+  const optional = r.evs.find((e) => e.name === "optional")?.data;
+  if (optional) await say("x", { conversation_id, action: "review_optional", answers: Object.fromEntries(optional.items.map((i: any) => [i.item, "keep"])) });
+  const t = await plan();
+  assert.ok(!t.items.some((i: any) => i.kind === "switch"));
+  assert.equal(tray.trayAction(t), "apply_plan", "Save is offered");
+  const saved = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { version: t.version } });
+  assert.equal(saved.status, 200);
+  assert.equal(github.commitLog.length, 1);
+  const { isJustAdd, isNotYet } = await import("../lib/shortcuts.ts");
+  for (const yes of ["No, just add these", "no", "Nope.", "just add them"]) assert.ok(isJustAdd(yes) && !isNotYet(yes), yes);
+  for (const no of ["not yet", "no, drop the soup", "just add soup", ""]) assert.ok(!isJustAdd(no), no);
+});
+
+test("plansNextWeek: only recipes put into next week count", () => {
+  const p = (kind: string, op: any) => tray.plansNextWeek([{ kind, op }]);
+  assert.ok(p("new", { week: "next" }));
+  assert.ok(p("next", { add: true }));
+  assert.ok(!p("new", {}));
+  assert.ok(!p("next", { add: false }));
+  assert.ok(!p("edit", { ingredients: [] }));
 });
 
 test("Finalise > Start next week: the server shows the week switch card and stages NOTHING (no model call); Start the week stages the switch with the answers, the model builds the list; Save applies it in one commit", async () => {
@@ -649,7 +693,7 @@ test("ask_user: solid options, multi, shown once, stored with the turn and retur
   const { conversation_id } = await say("add a new recipe: test pasta");
   await say("x", { conversation_id, action: "finalise" });
   const convo = await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json();
-  assert.deepEqual(convo.messages.at(-1).question.options, ["Start next week", "Not yet"]);
+  assert.deepEqual(convo.messages.at(-1).question.options, ["Start next week", "No, just add these"]);
 });
 
 // --- expiry -------------------------------------------------------------------------------------------------------------------
@@ -876,7 +920,7 @@ test("'Not yet' to the promote question is answered by the server: nothing stage
   assert.match(first.evs.find((e) => e.name === "question").data.question, /ready to become this week/);
   const before = openrouter.requests.length;
   const before_items = (await plan()).items.length;
-  for (const word of ["Not yet", "not yet.", "No"]) {
+  for (const word of ["Not yet", "not yet."]) {
     // each time the question is the newest thing in the chat
     const r = word === "Not yet" ? await say(word, { conversation_id }) : null;
     if (!r) continue;
@@ -891,7 +935,7 @@ test("'Not yet' to the promote question is answered by the server: nothing stage
   assert.equal(t.state, "collecting");
   // a typed equivalent works the same; an unrelated message goes to the model as usual
   const { isNotYet } = await import("../lib/shortcuts.ts");
-  for (const yes of ["Not yet", "not yet.", "No", "nope", "Not now", "later"]) assert.ok(isNotYet(yes), yes);
+  for (const yes of ["Not yet", "not yet.", "Not now", "later"]) assert.ok(isNotYet(yes), yes);
   for (const no of ["not yet, but add soup", "yes", "Promote it", ""]) assert.ok(!isNotYet(no), no);
   const msgs = (await (await call("GET", `/chat/conversations/${conversation_id}`, { token: "owner-token" })).json()).messages;
   assert.equal(msgs.at(-1).content.startsWith("OK, next week stays as it is"), true, "the answer is in the stored chat");

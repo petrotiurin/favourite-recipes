@@ -86,13 +86,14 @@ reports `balance` (recipes, dinners, average kcal, total minutes of next week af
 **The list in the tray** is the server's: whenever the tray changes next week a List card is added and rebuilt with every tray write
 (`withList` / `checkItems` / `listState` in `lib/tray.ts`), so it is never out of date. Planned servings can be staged at any time.
 
-**Finalise list** (`POST /chat { action: "finalise" }`) is a review: the promote question only if next week on the site has recipes;
+**Finalise list** (`POST /chat { action: "finalise" }`) is a review: the promote question only if next week on the site has recipes and the tray adds more to it (`plansNextWeek`; a fix to a planned recipe goes straight to the review);
 the model only when the server flags something (`reviewFlags`), answering with ONE `stage_shopping_list_edits` (patches, stored on the
 List card and re-applied by item id; `remember: true` on a merge / move / rename stages an `update_catalogue` change on one Catalogue
 card); then the **optional items card** (`lib/optional-review.ts`, `POST /chat { action: "review_optional", answers: { item: "keep" | "drop" } }`,
 once only, no model call; the model's UI tool `review_optional` shows it again; drops are this week's patches only; the panel draws it
 in `src/islands/chat/Review.tsx`, `OptionalView`, `.chat-optional`); then Save. A later change keeps Save unless it brings a new
-flag or optional item. "Not yet" to the promote question is answered by the server without a model call (`lib/shortcuts.ts`), and so
+flag or optional item. "No, just add these" to the promote question (next week keeps its recipes, the tray's join it, on to the review) and a typed
+"not yet" (nothing changes, Finalise stops) are answered by the server without a model call (`lib/shortcuts.ts`, which also fixes the question's two options), and so
 is "Start next week" (or "Promote it") as the answer to that question: the server shows the **week switch card** (`lib/draft-review.ts`,
 `.chat-switch` in `src/islands/chat/Review.tsx`) and stages NOTHING yet. Asking to start next week any other way ("promote next week",
 "make next week current", "switch weeks", the starter chip "Start next week (n)" that an editor's empty chat opens with on the home and

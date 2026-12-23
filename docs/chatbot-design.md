@@ -417,7 +417,7 @@ button with no model in it. Finalise list is a short **review** of the built lis
   the server builds it (`buildShoppingList` in `lib/shopping-list.ts`) inside every tray write and keeps it current; it
   is never out of date. Review patches (`stage_shopping_list_edits`) and the optional-item answers are stored on the card
   and re-applied by item id on every rebuild; one whose item is gone shows as a note ("1 edit no longer applies").
-- **Finalise list** runs: the promote question (*Start next week* · *Not yet*; the first opens the week switch card, 7.1) only if next week on the site has recipes; then the model, ONLY if
+- **Finalise list** runs: the promote question (*Start next week* · *No, just add these*; the first opens the week switch card, 7.1, the second adds the tray's recipes to the planned week and carries on; both answered by the server) only if next week on the site has recipes and the tray adds more to it (a fix to a planned recipe skips it); then the model, ONLY if
   the server flags something (a fraction of something bought whole at the planned servings, close names on items bought in
   the same unit, a very large total, a recipe with no ingredients), with one `stage_shopping_list_edits` call; then the
   **optional items card** (`lib/optional-review.ts`, no model). With nothing flagged and nothing optional there is no model
@@ -575,7 +575,7 @@ it went wrong, and so the model trial (Q9) has real numbers.
   See "Feedback controls" in §9 for how they look and behave
   ([sketch](https://claude.ai/artifact/LRzwSs6zavKTLxNeqzahCv)).
 - Automatic: tool error, refused tool call, empty reply, the user dropping a tray item the bot just
-  staged, a Finalise that ended in *Not yet*.
+  staged, a Finalise that ended in a typed "not yet".
 
 **How it's wired.**
 
@@ -757,9 +757,9 @@ Decided:
 - **Q6.** One editors list for everything: `SHOPPING_EDITORS` becomes `EDITORS` (old name kept as a
   fallback).
 - **Q8.** Chats are deleted 2 weeks after their last message (§5).
-- **Q13.** The tray collects without asking; at Finalise, if next week already has recipes, the
-  agent asks whether it's ready to become this week (*Start next week* · *Not yet*). *Not yet* does nothing;
-  adding to a planned next week or overwriting its list happens only on an explicit ask (7.1).
+- **Q13.** The tray collects without asking; at Finalise, if next week already has recipes and the tray adds more, the
+  agent asks whether it's ready to become this week (*Start next week* · *No, just add these*). The second is the explicit ask to
+  add to a planned next week: the list's review and Save follow. A typed "not yet" does nothing (7.1).
 - **Q13b.** Starting next week is the **week switch card**, reachable any time ("Start next week (n)" starter chip,
   "promote next week", "make next week current", or Finalise): what moves up, what goes back to the book, and every draft
   of this week with Liked / Not for us / Not tried yet. Nothing is preselected and nothing is assumed: *Start the week*

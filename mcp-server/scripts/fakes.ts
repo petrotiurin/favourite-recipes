@@ -281,7 +281,7 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     if (nextN > 0) {
       const nextSlugs = [...String(note || "").match(/Next week on the site now: ([^\n]*)/)?.[1].matchAll(/\(([a-z0-9-]+)\)/g) || []].map((m) => m[1]);
       // the recipes' cards first, then the question (both in one reply: the question ends the turn)
-      return scriptedStream({ ...opts, text: "Next week already has recipes, so first: is it ready to become this week?", calls: [showRecipes(nextSlugs.slice(0, 6)), { name: "ask_user", arguments: { question: `Next week has ${nextN} recipe${nextN === 1 ? "" : "s"}. Is it ready to become this week?`, options: ["Start next week", "Not yet"] } }] });
+      return scriptedStream({ ...opts, text: "Next week already has recipes, so first: is it ready to become this week?", calls: [showRecipes(nextSlugs.slice(0, 6)), { name: "ask_user", arguments: { question: `Next week has ${nextN} recipe${nextN === 1 ? "" : "s"}. Is it ready to become this week?`, options: ["Start next week", "No, just add these"] } }] });
     }
     // next week is empty: the site runs Finalise itself (no promote question); the model isn't asked
     return done("Next week is empty, so there's nothing to switch.");

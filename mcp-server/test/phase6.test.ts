@@ -244,13 +244,15 @@ test("get_shopping_list in chat is a compact table at the planned servings that 
   const { readFileSync } = await import("node:fs");
   const real = JSON.parse(readFileSync(new URL("../../shopping-list.json", import.meta.url), "utf8"));
   const names = real.sections.flatMap((s: any) => s.items.map((i: any) => i.name));
-  assert.ok(names.length > 50, "the repo's list is a real one");
+  assert.ok(names.length > 0, "the repo's list has items"); // how many changes every week
   putList(real);
   const inChat = (await tools.dispatch("get_shopping_list", {}, editor(), { chat: { emit() {} } })).content[0].text;
   const viaMcp = (await tools.dispatch("get_shopping_list", {}, tools.makeCaller({ role: "agent" }))).content[0].text;
   assert.ok(!viaMcp.includes("```json") && !inChat.includes("```json"), "the stored file is never returned");
   assert.ok(!inChat.includes("```json"));
   assert.ok(inChat.length < 24000, `chat result is ${inChat.length} characters`);
+  const at100 = Math.round((inChat.length / names.length) * 100); // this week's list may be short: a 100-item one has to fit too
+  assert.ok(at100 < 24000, `a 100-item list would be about ${at100} characters`);
   for (const name of names) assert.ok(inChat.includes(` | ${name} | `), `${name} is in the compact list`);
   assert.match(inChat, /Recipes: R1=/);
   assert.match(inChat, /needed at the servings above/);
@@ -363,6 +365,8 @@ test("chips: a plain 'Save to site' becomes the real button when the tray allows
   // a tray that needs its list built offers Finalise instead
   await tools.dispatch("stage_set_week_recipes", { slugs: [slugs()[1]], add: true }, editor(), { chat: { emit() {} } });
   assert.deepEqual(await ask(["Save to site", "Finalise list"]), [{ label: "Finalise list", action: "finalise_plan" }]);
+  // made as a link to a page, it still becomes the button (it used to only open the shopping page)
+  assert.deepEqual(await ask([{ label: "Finalise list", action: { navigate: "shopping" } }, "Not yet"]), [{ label: "Finalise list", action: "finalise_plan" }, "Not yet"]);
   // an empty tray: the chips go
   supabase.tables.trays.length = 0;
   assert.deepEqual(await ask(["Save to site", "Finalise list", "Something else"]), ["Something else"]);
