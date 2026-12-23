@@ -1,26 +1,20 @@
 {
-  "updated": "2026-12-11",
+  "updated": "2026-12-23",
   "recipes": [
     "big-batch-raspberry-ripple-bircher",
+    "blackened-fish-tacos-with-mango-salsa",
     "breakfast-quesadillas",
-    "creamy-oatmeal-risotto-with-mushrooms",
-    "detox-gyoza-soup",
-    "honey-salmon-with-sesame-avocado-crush",
-    "nutritionist-heal-me-chicken-soup",
-    "smashed-breakfast-sausage-tacos",
-    "spicy-tuna-melt",
-    "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+    "chicken-caesar-sweet-potato",
+    "chicken-tzatziki-salad",
+    "ultimate-healthy-toasties"
   ],
   "servings": {
-    "big-batch-raspberry-ripple-bircher": 4,
-    "breakfast-quesadillas": 4,
-    "creamy-oatmeal-risotto-with-mushrooms": 4,
-    "detox-gyoza-soup": 4,
-    "honey-salmon-with-sesame-avocado-crush": 4,
-    "nutritionist-heal-me-chicken-soup": 4,
-    "smashed-breakfast-sausage-tacos": 4,
-    "spicy-tuna-melt": 4,
-    "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 4
+    "big-batch-raspberry-ripple-bircher": 2,
+    "blackened-fish-tacos-with-mango-salsa": 4,
+    "breakfast-quesadillas": 2,
+    "chicken-caesar-sweet-potato": 2,
+    "chicken-tzatziki-salad": 4,
+    "ultimate-healthy-toasties": 4
   },
   "sections": [
     {
@@ -28,111 +22,60 @@
       "items": [
         {
           "name": "Avocados",
-          "quantity": "1.5",
+          "quantity": "2.5",
           "recipes": [
-            "honey-salmon-with-sesame-avocado-crush",
-            "smashed-breakfast-sausage-tacos"
+            "blackened-fish-tacos-with-mango-salsa",
+            "chicken-tzatziki-salad",
+            "ultimate-healthy-toasties"
           ],
           "amounts": {
-            "honey-salmon-with-sesame-avocado-crush": 1,
-            "smashed-breakfast-sausage-tacos": 0.5
+            "blackened-fish-tacos-with-mango-salsa": 0.67,
+            "chicken-tzatziki-salad": 0.67,
+            "ultimate-healthy-toasties": 1.16
           }
         },
         {
-          "name": "Bok choy",
-          "quantity": "2",
+          "name": "Basil",
+          "quantity": "1 bunch",
           "recipes": [
-            "detox-gyoza-soup"
+            "ultimate-healthy-toasties"
           ]
         },
         {
-          "name": "Butternut squash",
-          "quantity": "100g",
+          "name": "Chives",
+          "quantity": "0.5 bunch",
+          "note": "optional",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup"
+            "chicken-caesar-sweet-potato"
           ]
-        },
-        {
-          "name": "Carrots",
-          "quantity": "3",
-          "recipes": [
-            "detox-gyoza-soup",
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "amounts": {
-            "detox-gyoza-soup": 2,
-            "nutritionist-heal-me-chicken-soup": 1
-          }
-        },
-        {
-          "name": "Celery (sticks)",
-          "quantity": "1",
-          "recipes": [
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "have": true
-        },
-        {
-          "name": "Chestnut mushrooms",
-          "quantity": "220g",
-          "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms",
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "amounts": {
-            "creamy-oatmeal-risotto-with-mushrooms": 200,
-            "nutritionist-heal-me-chicken-soup": 20
-          }
         },
         {
           "name": "Coriander",
+          "quantity": "0.5 bunch",
           "recipes": [
-            "honey-salmon-with-sesame-avocado-crush",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "have": true
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
         },
         {
           "name": "Cucumbers",
           "quantity": "1",
           "recipes": [
-            "honey-salmon-with-sesame-avocado-crush",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "amounts": {
-            "honey-salmon-with-sesame-avocado-crush": 0.25,
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.75
-          },
-          "have": 1
+            "chicken-tzatziki-salad"
+          ]
         },
         {
           "name": "Dill",
-          "quantity": "2.5 bunches",
+          "quantity": "0.5 bunch",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup",
-            "spicy-tuna-melt"
-          ],
-          "amounts": {
-            "nutritionist-heal-me-chicken-soup": 0.03,
-            "spicy-tuna-melt": 2.48
-          }
+            "chicken-tzatziki-salad"
+          ]
         },
         {
           "name": "Garlic",
-          "quantity": "5 cloves",
+          "quantity": "0.5 clove",
           "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms",
-            "honey-salmon-with-sesame-avocado-crush",
-            "nutritionist-heal-me-chicken-soup",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "amounts": {
-            "creamy-oatmeal-risotto-with-mushrooms": 2,
-            "honey-salmon-with-sesame-avocado-crush": 1,
-            "nutritionist-heal-me-chicken-soup": 1,
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 1
-          },
-          "have": true
+            "chicken-tzatziki-salad"
+          ]
         },
         {
           "name": "Green peppers",
@@ -142,113 +85,64 @@
         },
         {
           "name": "Lemons",
-          "quantity": "0.5",
+          "quantity": "1.5",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "have": true
-        },
-        {
-          "name": "Limes",
-          "quantity": "3",
-          "recipes": [
-            "honey-salmon-with-sesame-avocado-crush",
-            "smashed-breakfast-sausage-tacos",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "chicken-caesar-sweet-potato",
+            "chicken-tzatziki-salad"
           ],
           "amounts": {
-            "honey-salmon-with-sesame-avocado-crush": 1,
-            "smashed-breakfast-sausage-tacos": 1,
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 1
+            "chicken-caesar-sweet-potato": 0.5,
+            "chicken-tzatziki-salad": 1
           }
         },
         {
-          "name": "Mint",
+          "name": "Limes",
+          "quantity": "1",
           "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "blackened-fish-tacos-with-mango-salsa"
           ]
         },
         {
-          "name": "Onions",
-          "quantity": "1",
+          "name": "Mangoes",
+          "quantity": "0.5",
           "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms",
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "amounts": {
-            "creamy-oatmeal-risotto-with-mushrooms": 0.48,
-            "nutritionist-heal-me-chicken-soup": 0.52
-          },
-          "have": 1
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
         },
         {
-          "name": "Parsley",
+          "name": "Mint",
           "quantity": "0.5 bunch",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup",
-            "smashed-breakfast-sausage-tacos"
-          ],
-          "amounts": {
-            "nutritionist-heal-me-chicken-soup": 0.48,
-            "smashed-breakfast-sausage-tacos": 0.02
-          },
-          "have": true
+            "chicken-tzatziki-salad"
+          ]
         },
         {
           "name": "Red chillies",
           "quantity": "0.5",
+          "note": "optional",
           "recipes": [
-            "honey-salmon-with-sesame-avocado-crush"
-          ],
-          "have": true
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
         },
         {
           "name": "Red onions",
-          "quantity": "1",
+          "quantity": "1.5",
           "recipes": [
-            "spicy-tuna-melt",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "blackened-fish-tacos-with-mango-salsa",
+            "chicken-tzatziki-salad",
+            "ultimate-healthy-toasties"
           ],
           "amounts": {
-            "spicy-tuna-melt": 0.5,
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.5
-          },
-          "have": 1
+            "blackened-fish-tacos-with-mango-salsa": 0.83,
+            "chicken-tzatziki-salad": 0.17,
+            "ultimate-healthy-toasties": 0.5
+          }
         },
         {
-          "name": "Rosemary",
-          "quantity": "0.5 bunch",
-          "recipes": [
-            "nutritionist-heal-me-chicken-soup"
-          ]
-        },
-        {
-          "name": "Spring onions",
-          "quantity": "6",
-          "recipes": [
-            "detox-gyoza-soup",
-            "honey-salmon-with-sesame-avocado-crush",
-            "smashed-breakfast-sausage-tacos"
-          ],
-          "amounts": {
-            "detox-gyoza-soup": 2,
-            "honey-salmon-with-sesame-avocado-crush": 2,
-            "smashed-breakfast-sausage-tacos": 2
-          },
-          "have": 4
-        },
-        {
-          "name": "Thyme",
-          "quantity": "0.5 bunch",
-          "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms"
-          ]
-        },
-        {
-          "name": "Tomatoes",
+          "name": "Sweet potatoes",
           "quantity": "2",
           "recipes": [
-            "smashed-breakfast-sausage-tacos"
+            "chicken-caesar-sweet-potato"
           ]
         }
       ]
@@ -263,31 +157,24 @@
           ]
         },
         {
-          "name": "Chicken chipolata sausages",
-          "quantity": "8",
+          "name": "Chicken breasts",
+          "quantity": "2",
           "recipes": [
-            "smashed-breakfast-sausage-tacos"
+            "chicken-caesar-sweet-potato"
           ]
         },
         {
           "name": "Cooked chicken",
-          "quantity": "200g",
+          "quantity": "160g",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup"
+            "chicken-tzatziki-salad"
           ]
         },
         {
-          "name": "Salmon fillets",
-          "quantity": "2",
+          "name": "White fish fillets",
+          "quantity": "250g",
           "recipes": [
-            "honey-salmon-with-sesame-avocado-crush"
-          ]
-        },
-        {
-          "name": "Sirloin steaks",
-          "quantity": "2",
-          "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "blackened-fish-tacos-with-mango-salsa"
           ]
         }
       ]
@@ -302,44 +189,45 @@
           ]
         },
         {
-          "name": "Eggs",
-          "quantity": "3",
+          "name": "Cottage cheese",
+          "quantity": "127g",
           "recipes": [
-            "breakfast-quesadillas",
-            "detox-gyoza-soup",
-            "nutritionist-heal-me-chicken-soup"
+            "chicken-tzatziki-salad",
+            "ultimate-healthy-toasties"
           ],
           "amounts": {
-            "breakfast-quesadillas": null,
-            "detox-gyoza-soup": 2,
-            "nutritionist-heal-me-chicken-soup": 1
+            "chicken-tzatziki-salad": 67,
+            "ultimate-healthy-toasties": 60
           }
         },
         {
-          "name": "Feta cheese",
-          "quantity": "40g",
+          "name": "Eggs",
           "recipes": [
-            "smashed-breakfast-sausage-tacos"
+            "breakfast-quesadillas"
+          ]
+        },
+        {
+          "name": "Feta cheese",
+          "note": "optional",
+          "recipes": [
+            "blackened-fish-tacos-with-mango-salsa"
           ]
         },
         {
           "name": "Greek yogurt",
-          "quantity": "280g",
+          "quantity": "362g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher",
-            "spicy-tuna-melt"
+            "blackened-fish-tacos-with-mango-salsa",
+            "chicken-caesar-sweet-potato",
+            "chicken-tzatziki-salad"
           ],
           "amounts": {
             "big-batch-raspberry-ripple-bircher": 250,
-            "spicy-tuna-melt": 30
+            "blackened-fish-tacos-with-mango-salsa": null,
+            "chicken-caesar-sweet-potato": 45,
+            "chicken-tzatziki-salad": 67
           }
-        },
-        {
-          "name": "Mature Cheddar cheese",
-          "quantity": "100g",
-          "recipes": [
-            "spicy-tuna-melt"
-          ]
         },
         {
           "name": "Milk",
@@ -354,19 +242,11 @@
           }
         },
         {
-          "name": "Mozzarella",
+          "name": "Parmesan cheese",
           "quantity": "40g",
           "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms"
+            "chicken-caesar-sweet-potato"
           ]
-        },
-        {
-          "name": "Parmesan cheese",
-          "quantity": "10g",
-          "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms"
-          ],
-          "have": true
         }
       ]
     },
@@ -374,22 +254,22 @@
       "name": "Bakery",
       "items": [
         {
-          "name": "Sourdough",
-          "quantity": "2 slices",
+          "name": "Bread",
+          "quantity": "4 slices",
           "recipes": [
-            "spicy-tuna-melt"
+            "ultimate-healthy-toasties"
           ]
         },
         {
           "name": "Tortillas",
-          "quantity": "4",
+          "quantity": "6",
           "recipes": [
-            "breakfast-quesadillas",
-            "smashed-breakfast-sausage-tacos"
+            "blackened-fish-tacos-with-mango-salsa",
+            "breakfast-quesadillas"
           ],
           "amounts": {
-            "breakfast-quesadillas": null,
-            "smashed-breakfast-sausage-tacos": 4
+            "blackened-fish-tacos-with-mango-salsa": 6,
+            "breakfast-quesadillas": null
           }
         }
       ]
@@ -398,41 +278,17 @@
       "name": "Tins & jars",
       "items": [
         {
-          "name": "Ginger paste",
-          "quantity": "2.5g",
+          "name": "Chickpeas",
+          "quantity": "100g",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "have": true
-        },
-        {
-          "name": "Jalapeños",
-          "quantity": "30g",
-          "recipes": [
-            "spicy-tuna-melt"
-          ],
-          "have": true
-        },
-        {
-          "name": "Pickles",
-          "quantity": "120g",
-          "recipes": [
-            "spicy-tuna-melt"
+            "chicken-tzatziki-salad"
           ]
         },
         {
-          "name": "Sweetcorn",
-          "quantity": "24g",
+          "name": "Sun-dried tomatoes",
+          "quantity": "80g",
           "recipes": [
-            "spicy-tuna-melt"
-          ],
-          "have": true
-        },
-        {
-          "name": "Tuna",
-          "quantity": "290g",
-          "recipes": [
-            "spicy-tuna-melt"
+            "ultimate-healthy-toasties"
           ]
         }
       ]
@@ -443,206 +299,126 @@
         {
           "name": "Black pepper",
           "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms",
-            "honey-salmon-with-sesame-avocado-crush",
-            "nutritionist-heal-me-chicken-soup",
-            "smashed-breakfast-sausage-tacos",
-            "spicy-tuna-melt",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "have": true
+            "blackened-fish-tacos-with-mango-salsa",
+            "chicken-tzatziki-salad",
+            "ultimate-healthy-toasties"
+          ]
         },
         {
-          "name": "Brown rice",
-          "quantity": "75g",
+          "name": "Cayenne pepper",
+          "quantity": "0.5g",
+          "note": "optional",
           "recipes": [
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "have": true
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
         },
         {
           "name": "Chia seeds",
           "quantity": "6g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ],
-          "have": true
-        },
-        {
-          "name": "Chicken stock cubes",
-          "quantity": "1",
-          "recipes": [
-            "nutritionist-heal-me-chicken-soup"
-          ],
-          "have": true
+          ]
         },
         {
           "name": "Chilli flakes",
-          "quantity": "0.3g",
+          "quantity": "0.6g",
           "recipes": [
-            "smashed-breakfast-sausage-tacos",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "amounts": {
-            "smashed-breakfast-sausage-tacos": null,
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 0.3
-          },
-          "have": true
+            "ultimate-healthy-toasties"
+          ]
         },
         {
-          "name": "Chilli oil",
-          "quantity": "10ml",
+          "name": "Crisps",
+          "note": "optional",
           "recipes": [
-            "detox-gyoza-soup"
-          ],
-          "have": true
+            "chicken-tzatziki-salad"
+          ]
         },
         {
-          "name": "Cooked rice (pouches)",
-          "quantity": "250g",
+          "name": "Crispy onions",
+          "quantity": "40g",
+          "note": "optional",
           "recipes": [
-            "honey-salmon-with-sesame-avocado-crush"
-          ],
-          "have": true
+            "chicken-caesar-sweet-potato"
+          ]
         },
         {
-          "name": "Fish sauce",
-          "quantity": "30ml",
+          "name": "Garlic granules",
+          "quantity": "3g",
           "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "have": true
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
+        },
+        {
+          "name": "Ground cumin",
+          "quantity": "1g",
+          "recipes": [
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
         },
         {
           "name": "Honey",
           "quantity": "28g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher",
-            "honey-salmon-with-sesame-avocado-crush",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "blackened-fish-tacos-with-mango-salsa",
+            "ultimate-healthy-toasties"
           ],
           "amounts": {
             "big-batch-raspberry-ripple-bircher": 7,
-            "honey-salmon-with-sesame-avocado-crush": 7,
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw": 14
-          },
-          "have": true
-        },
-        {
-          "name": "Miso soup sachets",
-          "quantity": "2",
-          "recipes": [
-            "detox-gyoza-soup"
-          ]
-        },
-        {
-          "name": "Nori sheets",
-          "note": "optional",
-          "recipes": [
-            "honey-salmon-with-sesame-avocado-crush"
-          ]
+            "blackened-fish-tacos-with-mango-salsa": 7,
+            "ultimate-healthy-toasties": 14
+          }
         },
         {
           "name": "Olive oil",
           "recipes": [
-            "creamy-oatmeal-risotto-with-mushrooms",
-            "honey-salmon-with-sesame-avocado-crush",
-            "nutritionist-heal-me-chicken-soup",
-            "smashed-breakfast-sausage-tacos"
-          ],
-          "have": true
-        },
-        {
-          "name": "Peanuts",
-          "note": "optional",
-          "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "blackened-fish-tacos-with-mango-salsa",
+            "chicken-tzatziki-salad"
           ]
         },
         {
-          "name": "Rice vinegar",
-          "quantity": "30ml",
-          "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "have": true
-        },
-        {
           "name": "Rolled oats",
-          "quantity": "180g",
+          "quantity": "80g",
           "recipes": [
-            "big-batch-raspberry-ripple-bircher",
-            "creamy-oatmeal-risotto-with-mushrooms"
-          ],
-          "amounts": {
-            "big-batch-raspberry-ripple-bircher": 80,
-            "creamy-oatmeal-risotto-with-mushrooms": 100
-          }
+            "big-batch-raspberry-ripple-bircher"
+          ]
         },
         {
           "name": "Salt",
           "recipes": [
             "big-batch-raspberry-ripple-bircher",
-            "creamy-oatmeal-risotto-with-mushrooms",
-            "honey-salmon-with-sesame-avocado-crush",
-            "nutritionist-heal-me-chicken-soup",
-            "smashed-breakfast-sausage-tacos",
-            "spicy-tuna-melt",
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "have": true
-        },
-        {
-          "name": "Sesame oil",
-          "quantity": "5ml",
-          "recipes": [
-            "honey-salmon-with-sesame-avocado-crush"
-          ],
-          "have": true
-        },
-        {
-          "name": "Sesame seeds",
-          "quantity": "6.5g",
-          "recipes": [
-            "honey-salmon-with-sesame-avocado-crush"
+            "blackened-fish-tacos-with-mango-salsa",
+            "chicken-caesar-sweet-potato",
+            "chicken-tzatziki-salad",
+            "ultimate-healthy-toasties"
           ]
         },
         {
-          "name": "Soy sauce",
-          "quantity": "30ml",
+          "name": "Smoked paprika",
+          "quantity": "2.5g",
           "recipes": [
-            "detox-gyoza-soup"
-          ],
-          "have": true
+            "blackened-fish-tacos-with-mango-salsa"
+          ]
         },
         {
           "name": "Sugar",
-          "quantity": "4g",
+          "quantity": "2g",
           "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
-          ],
-          "have": true
-        },
-        {
-          "name": "Tabasco",
-          "recipes": [
-            "smashed-breakfast-sausage-tacos"
+            "blackened-fish-tacos-with-mango-salsa"
           ]
         },
         {
-          "name": "Vermicelli noodles",
-          "quantity": "100g",
+          "name": "Vegetable oil",
           "recipes": [
-            "thai-style-weeping-steak-bowls-with-pickled-cucumber-slaw"
+            "chicken-caesar-sweet-potato"
           ]
         },
         {
-          "name": "White wine vinegar",
-          "quantity": "20ml",
+          "name": "Worcestershire sauce",
+          "quantity": "10ml",
           "recipes": [
-            "spicy-tuna-melt"
-          ],
-          "have": true
+            "chicken-caesar-sweet-potato"
+          ]
         }
       ]
     },
@@ -654,18 +430,9 @@
           "quantity": "75g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ],
-          "have": true
-        },
-        {
-          "name": "Gyoza",
-          "quantity": "12",
-          "recipes": [
-            "detox-gyoza-soup"
           ]
         }
       ]
     }
-  ],
-  "stocktake": "2026-12-11T22:32:11.301Z"
+  ]
 }

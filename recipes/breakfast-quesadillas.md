@@ -7,6 +7,7 @@ total_mins: 20
 serves: 2
 calories: 600
 current: true
+next: true
 ingredients:
   - { name: Eggs, note: to taste, item: eggs }
   - { name: Milk, note: to taste, item: milk }

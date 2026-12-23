@@ -19,7 +19,8 @@
     "section": "Fresh produce",
     "unit": "count",
     "per": {
-      "g": 0.0067
+      "g": 0.0067,
+      "piece": 1
     },
     "aliases": [
       "medium ripe avocado"
@@ -346,7 +347,8 @@
       "count": 400
     },
     "aliases": [
-      "tin chickpeas"
+      "tin chickpeas",
+      "drained chickpeas"
     ]
   },
   "chilli-flakes": {
@@ -391,7 +393,9 @@
     "section": "Fresh produce",
     "unit": "bunch",
     "per": {
-      "tsp": 0.02
+      "tsp": 0.02,
+      "bunch": 1,
+      "handful": 0.25
     }
   },
   "chorizo": {
@@ -534,12 +538,30 @@
       "tbsp": 15
     }
   },
+  "crisps": {
+    "name": "Crisps",
+    "section": "Pantry",
+    "unit": "g",
+    "per": {
+      "handful": 25
+    }
+  },
+  "crispy-onions": {
+    "name": "Crispy onions",
+    "section": "Pantry",
+    "unit": "g",
+    "per": {
+      "tbsp": 7,
+      "handful": 20
+    }
+  },
   "cucumber": {
     "name": "Cucumbers",
     "section": "Fresh produce",
     "unit": "count",
     "per": {
-      "g": 0.003
+      "g": 0.003,
+      "piece": 1
     }
   },
   "curry-paste": {
@@ -790,7 +812,8 @@
       "full fat greek yoghurt",
       "greek yoghurt",
       "plain or vanilla greek yogurt",
-      "thick greek yogurt"
+      "thick greek yogurt",
+      "thick greek yoghurt"
     ]
   },
   "green-apple": {
@@ -997,7 +1020,8 @@
     "per": {
       "juice": 1,
       "zest": 1,
-      "tsp": 0.167
+      "tsp": 0.167,
+      "piece": 1
     },
     "aliases": [
       "lemon juice",
@@ -1242,6 +1266,10 @@
     "name": "Parmesan cheese",
     "section": "Dairy & eggs",
     "unit": "g",
+    "per": {
+      "tsp": 1.7,
+      "tbsp": 5
+    },
     "aliases": [
       "parmesan"
     ]
@@ -1510,7 +1538,8 @@
     "section": "Pantry",
     "unit": "g",
     "aliases": [
-      "солі"
+      "солі",
+      "salt and black pepper"
     ],
     "staple": true
   },
