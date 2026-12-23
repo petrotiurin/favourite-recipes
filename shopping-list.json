@@ -43,7 +43,7 @@
         },
         {
           "name": "Chives",
-          "quantity": "0.5 bunch",
+          "quantity": "1 bunch",
           "note": "optional",
           "recipes": [
             "chicken-caesar-sweet-potato"
@@ -79,20 +79,21 @@
         },
         {
           "name": "Green peppers",
+          "quantity": "1",
           "recipes": [
             "breakfast-quesadillas"
           ]
         },
         {
           "name": "Lemons",
-          "quantity": "1.5",
+          "quantity": "1.25",
           "recipes": [
             "chicken-caesar-sweet-potato",
             "chicken-tzatziki-salad"
           ],
           "amounts": {
             "chicken-caesar-sweet-potato": 0.5,
-            "chicken-tzatziki-salad": 1
+            "chicken-tzatziki-salad": 0.75
           }
         },
         {
@@ -152,6 +153,7 @@
       "items": [
         {
           "name": "Bacon",
+          "quantity": "80g",
           "recipes": [
             "breakfast-quesadillas"
           ]
@@ -184,6 +186,7 @@
       "items": [
         {
           "name": "Cheese",
+          "quantity": "75g",
           "recipes": [
             "breakfast-quesadillas"
           ]
@@ -202,6 +205,7 @@
         },
         {
           "name": "Eggs",
+          "quantity": "4",
           "recipes": [
             "breakfast-quesadillas"
           ]
@@ -231,14 +235,14 @@
         },
         {
           "name": "Milk",
-          "quantity": "58ml",
+          "quantity": "108ml",
           "recipes": [
             "big-batch-raspberry-ripple-bircher",
             "breakfast-quesadillas"
           ],
           "amounts": {
             "big-batch-raspberry-ripple-bircher": 58,
-            "breakfast-quesadillas": null
+            "breakfast-quesadillas": 50
           }
         },
         {
@@ -262,14 +266,14 @@
         },
         {
           "name": "Tortillas",
-          "quantity": "6",
+          "quantity": "10",
           "recipes": [
             "blackened-fish-tacos-with-mango-salsa",
             "breakfast-quesadillas"
           ],
           "amounts": {
             "blackened-fish-tacos-with-mango-salsa": 6,
-            "breakfast-quesadillas": null
+            "breakfast-quesadillas": 4
           }
         }
       ]
