@@ -86,7 +86,7 @@ reports `balance` (recipes, dinners, average kcal, total minutes of next week af
 **The list in the tray** is the server's: whenever the tray changes next week a List card is added and rebuilt with every tray write
 (`withList` / `checkItems` / `listState` in `lib/tray.ts`), so it is never out of date. Planned servings can be staged at any time.
 
-**Finalise list** (`POST /chat { action: "finalise" }`) is a review: the promote question only if next week on the site has recipes;
+**Finalise list** (`POST /chat { action: "finalise" }`) is a review: the promote question only if next week on the site has recipes and the tray adds more to it (`plansNextWeek`; a fix to a planned recipe goes straight to the review);
 the model only when the server flags something (`reviewFlags`), answering with ONE `stage_shopping_list_edits` (patches, stored on the
 List card and re-applied by item id; `remember: true` on a merge / move / rename stages an `update_catalogue` change on one Catalogue
 card); then the **optional items card** (`lib/optional-review.ts`, `POST /chat { action: "review_optional", answers: { item: "keep" | "drop" } }`,

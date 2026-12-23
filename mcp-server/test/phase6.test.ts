@@ -363,6 +363,8 @@ test("chips: a plain 'Save to site' becomes the real button when the tray allows
   // a tray that needs its list built offers Finalise instead
   await tools.dispatch("stage_set_week_recipes", { slugs: [slugs()[1]], add: true }, editor(), { chat: { emit() {} } });
   assert.deepEqual(await ask(["Save to site", "Finalise list"]), [{ label: "Finalise list", action: "finalise_plan" }]);
+  // made as a link to a page, it still becomes the button (it used to only open the shopping page)
+  assert.deepEqual(await ask([{ label: "Finalise list", action: { navigate: "shopping" } }, "Not yet"]), [{ label: "Finalise list", action: "finalise_plan" }, "Not yet"]);
   // an empty tray: the chips go
   supabase.tables.trays.length = 0;
   assert.deepEqual(await ask(["Save to site", "Finalise list", "Something else"]), ["Something else"]);

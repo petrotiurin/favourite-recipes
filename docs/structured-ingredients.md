@@ -317,7 +317,7 @@ The bot no longer says "tap Finalise list to build the shopping list" after ever
 The tray button keeps its name, **Finalise list**: it now means finishing the list rather than building it. While
 collecting, the button is Finalise list; after the review it is **Save to site (n)**. Finalise list runs, in order:
 
-1. **The promote question** (`docs/chatbot-design.md` 7.1, step 1), only if next week already has recipes, followed by
+1. **The promote question** (`docs/chatbot-design.md` 7.1, step 1), only if next week already has recipes and the tray adds more to it, followed by
    the drafts review card. Unchanged.
 2. **The model's review** of the built list, only when the server flags something: fractional counts ("2.5 limes"),
    close names on different items ("cherry tomatoes" / "tomatoes"), very large totals, recipes with no ingredients.

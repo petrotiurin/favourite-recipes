@@ -487,6 +487,29 @@ test("Finalise asks 'Is it ready to become this week?' when next week has recipe
   assert.equal(github.commitLog.length, 0);
 });
 
+test("Finalise after a fix to a recipe already in next week never asks about the switch: it goes through the review to Save, and Save commits", async () => {
+  const slug = anySlug(4);
+  setFlag(slug, "next: true");
+  const caller = { role: "editor", userId: OWNER, email: "owner@example.com" };
+  await tray.stageOp({ op: { action: "update_recipe", slug, ingredients: [{ name: "Eggs", amount: 4 }], instructions: ["Boil the **eggs**."] } }, caller);
+  assert.deepEqual((await plan()).items.map((i: any) => [i.kind, i.error ?? null]), [["edit", null], ["list", null]]);
+  const fin = await say("x", { action: "finalise" });
+  assert.equal(fin.evs.find((e) => e.name === "question"), undefined, "no switch question");
+  assert.equal(tray.trayAction(await plan()), "apply_plan", "Save is offered");
+  const saved = await call("POST", "/chat/plan/apply", { token: "owner-token", body: { version: (await plan()).version } });
+  assert.equal(saved.status, 200);
+  assert.equal(github.commitLog.length, 1);
+});
+
+test("plansNextWeek: only recipes put into next week count", () => {
+  const p = (kind: string, op: any) => tray.plansNextWeek([{ kind, op }]);
+  assert.ok(p("new", { week: "next" }));
+  assert.ok(p("next", { add: true }));
+  assert.ok(!p("new", {}));
+  assert.ok(!p("next", { add: false }));
+  assert.ok(!p("edit", { ingredients: [] }));
+});
+
 test("Finalise > Start next week: the server shows the week switch card and stages NOTHING (no model call); Start the week stages the switch with the answers, the model builds the list; Save applies it in one commit", async () => {
   const nextOne = anySlug(4);
   const draft = anySlug(5);

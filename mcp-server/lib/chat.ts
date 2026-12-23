@@ -643,7 +643,9 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
   const PLAN_WORDS = /^(save to site|save|save it|finalise list|finalize list|finalise|finalize|finalise the list)(\s*\(\d+\))?$/i;
   const fixReplies = async (replies: Suggestion[]): Promise<Suggestion[]> => {
     const out: Suggestion[] = [];
-    for (const r of replies) {
+    for (const given of replies) {
+      // "Finalise list" made as a link to a page looks like the button but does nothing: it is read as the plain words
+      const r = typeof given !== "string" && caller.role === "editor" && "url" in given && PLAN_WORDS.test(given.label.trim()) ? given.label : given;
       if (typeof r !== "string") {
         out.push(r);
         continue;
