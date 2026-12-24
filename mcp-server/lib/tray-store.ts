@@ -9,7 +9,7 @@ import { config } from "./config.ts";
 import { errorMessage } from "./errors.ts";
 import { rows, rest, q, clock, StoreError } from "./chat-store.ts";
 import { cached, forget } from "./cache.ts";
-import type { TrayItem, TrayKind, TrayRow, TrayStatus } from "./types/tray.ts";
+import type { SavedTrayView, TrayItem, TrayKind, TrayRow, TrayStatus } from "./types/tray.ts";
 
 export const TRAY_DAYS = 7;
 export const TRAY_TTL_MS = TRAY_DAYS * 24 * 60 * 60 * 1000;
@@ -117,6 +117,20 @@ export async function patchTray(id: string, version: number, patch: TrayPatch, u
     return patched[0] || null;
   } finally {
     forgetSize(); // after the write: a read that started before it would otherwise keep the old size
+  }
+}
+
+let viewWarned = false;
+/**
+ * Keeps the worked-out tray next to its items, if the row is still at `version`. It doesn't bump the version (nothing in the tray changed).
+ * Best effort: without it (or without the column) the tray is worked out again on the next open.
+ */
+export async function saveTrayView(id: string, version: number, view: SavedTrayView): Promise<void> {
+  try {
+    await rest("trays", { method: "PATCH", query: q({ id: `eq.${id}`, version: `eq.${version}` }), body: { view } });
+  } catch (err) {
+    if (!viewWarned) console.warn("Keeping the worked-out tray failed (is the trays.view migration applied?):", errorMessage(err));
+    viewWarned = true;
   }
 }
 

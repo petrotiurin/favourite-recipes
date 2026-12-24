@@ -36,6 +36,7 @@ beforeEach(() => {
   globalThis.fetch = async (url: any, init: any = {}) => {
     calls.push(`${init.method || "GET"} ${url}`);
     const path = decodeURI(new URL(url).pathname.replace("/repos/petrotiurin/favourite-recipes", ""));
+    if (path === "/git/ref/heads/main") return Response.json({ object: { sha: "c0" } });
     if (path === "/contents/recipes") return Response.json(Object.keys(FILES).map((k) => ({ type: "file", name: k.split("/").pop() })));
     const p = path.replace("/contents/", "");
     return FILES[p] ? new Response(FILES[p]) : Response.json({}, { status: 404 });

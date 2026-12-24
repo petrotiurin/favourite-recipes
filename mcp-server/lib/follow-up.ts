@@ -11,7 +11,7 @@ import { makeCaller } from "./tools.ts";
 import { runChat } from "./chat.ts";
 import { startTrace } from "./langfuse.ts";
 import { userEmail } from "./auth.ts";
-import { loadTray, trayNote } from "./tray.ts";
+import { keepTrayView, loadTray, trayNote } from "./tray.ts";
 import { getEvent, conversationById, takeTurnLock, releaseTurnLock, claimEvents, unhandledEvents, getMessages, appendMessages, historyForModel, withPhotoNotes, photoList, newId } from "./chat-store.ts";
 import { readsOf, progressNote, startFollowUp } from "./photo-queue.ts";
 import { cardForNotes } from "./photo-groups.ts";
@@ -94,6 +94,7 @@ export async function runFollowUp(eventId: string, { origin }: { origin?: string
       await appendMessages(convo.id, [{ role: "assistant", content: "", ui: { error: "I read your photos but couldn't finish adding them. Ask me to carry on." } }], { turnId, traceId: trace.traceId }).catch(() => {});
     } finally {
       trace.finish(output);
+      keepTrayView(caller);
     }
     return { status: "done" };
   } catch (err) {

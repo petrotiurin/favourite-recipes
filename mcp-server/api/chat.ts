@@ -7,7 +7,7 @@ import { runChat, sanitizeMessages, ChatError, MAX_USER_CHARS } from "../lib/cha
 import { UserError } from "../lib/recipes.ts";
 import { PROMPT_VERSION } from "../lib/chat-prompt.ts";
 import { startTrace, setScore, deleteScore } from "../lib/langfuse.ts";
-import { loadTray, trayView, trayAction, trayNote, dropItem, regeneratePhoto, startFinalise, settleFinalise, trayEvent, stageOp, finaliseState, markReviewed, plansNextWeek } from "../lib/tray.ts";
+import { loadTray, keepTrayView, trayView, trayAction, trayNote, dropItem, regeneratePhoto, startFinalise, settleFinalise, trayEvent, stageOp, finaliseState, markReviewed, plansNextWeek } from "../lib/tray.ts";
 import { optionalCard, parseOptionalAnswers, optionalAnswersText, optionalOpen, optionalLine } from "../lib/optional-review.ts";
 import { recipeSummaries } from "../lib/recipes.ts";
 import { thisWeeksDrafts, switchCard, parseAnswers, answersText, stageReview, reviewOpen, isPromoteIt } from "../lib/draft-review.ts";
@@ -1034,6 +1034,7 @@ export async function POST(request: Request) {
             trayEvent("tray-finalise", { trace, userId: caller.userId });
           }
           trace.finish(output, { ...(shown ? { shown } : {}), timing: { firstTextMs: firstTextMs ?? null, turnMs: Date.now() - turnStarted } });
+          if (isEditor) keepTrayView(caller);
           if (isEditor && lockToken) await afterTurn(conversation().id, lockToken, { origin: originOf(request) }); // a note that came in meanwhile gets its follow-up
           closed = true;
           try {

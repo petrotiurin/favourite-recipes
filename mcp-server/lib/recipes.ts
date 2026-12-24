@@ -1,6 +1,6 @@
 import { config, COURSES, CARD_ASPECT, SHOPPING_LIST_PATH } from "./config.ts";
 import { cached } from "./cache.ts";
-import { ChangeSet, isAllowedPath, assertCanCommit } from "./github.ts";
+import { ChangeSet, isAllowedPath, assertCanCommit, warmReads } from "./github.ts";
 import type { FileChange } from "./github.ts";
 import { errorMessage } from "./errors.ts";
 import { normalizeImage, downloadImage, decodeBase64Image } from "./images.ts";
@@ -109,10 +109,11 @@ export async function listRecipes(cs?: ChangeSet): Promise<ListRow[]> {
 
 // --- search and catalogue (read-only, shared by the search_recipes tool and the chat prompt) ---------------
 
-// Everything search needs about each recipe, read from GitHub like listRecipes does and cached for a minute
-// (cleared on our own commits), so the bot knows a recipe minutes before the site redeploys.
-async function loadRecipeIndex(): Promise<IndexEntry[]> {
-  const cs = new ChangeSet();
+// Everything search needs about each recipe, from the branch snapshot the dry runs use (lib/github.ts) and cached for a minute
+// (cleared on our own commits), so the bot knows a recipe minutes before the site redeploys. When the minute is up and nothing was
+// committed, loading it again is one small request.
+async function loadRecipeIndex(from?: ChangeSet): Promise<IndexEntry[]> {
+  const cs = from ?? new ChangeSet(await warmReads());
   const files = (await cs.list("recipes")).filter((f) => f.endsWith(".md"));
   const rows = await Promise.all(
     files.map(async (f): Promise<IndexEntry> => {
@@ -141,7 +142,7 @@ async function loadRecipeIndex(): Promise<IndexEntry[]> {
   return rows.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
-const recipeIndex = () => cached(`recipe-index:${config.repo}@${config.branch}`, loadRecipeIndex);
+const recipeIndex = () => cached(`recipe-index:${config.repo}@${config.branch}`, () => loadRecipeIndex());
 
 const norm = (x: unknown): string => String(x).trim().toLowerCase();
 
@@ -176,8 +177,9 @@ export async function recipeIngredients(): Promise<IngredientRow[]> {
   return (await recipeIndex()).map((r) => ({ ...listRow(r.data), ingredients: r.ingredients.map((n) => n.trim()), items: r.items }));
 }
 
-export async function recipeSummaries(): Promise<RecipeSummary[]> {
-  return (await recipeIndex()).map(({ ingredients, items, text, data, markdown, ...row }) => row);
+/** The book in short. With a ChangeSet, as that set sees it (the tray's view: the exact commit it is worked out from), else the cached index. */
+export async function recipeSummaries(cs?: ChangeSet): Promise<RecipeSummary[]> {
+  return (await (cs ? loadRecipeIndex(cs) : recipeIndex())).map(({ ingredients, items, text, data, markdown, ...row }) => row);
 }
 
 /**

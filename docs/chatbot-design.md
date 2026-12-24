@@ -386,6 +386,19 @@ editor, the editor's chat and the tray load. A failed tray load is retried the s
 database), "who am I" also says how many changes wait in the tray (`tray: { count }`, `trayCount()` in `lib/tray-store.ts`, read fresh), so until
 the tray itself has loaded the strip shows that number, placeholder cards and a disabled button; an empty tray shows nothing.
 
+#### The saved tray
+
+Working the tray out (the balance, the list, problems, what Save now may take) is a dry run over the whole book. So `trayView`
+(`lib/tray.ts`) keeps its result on the tray's row (`trays.view`: `{ label, view }`), labelled with what it was worked out from: the
+tray's version and status, the head commit of `main` and the backend release. While the label matches, opening the tray reads no recipes: one
+request for the head commit, plus fresh links for staged photos (links are never kept). Anything else works it out again once and keeps
+it. Turns, follow-ups and finished photos do that in the background (`keepTrayView`), so the next open finds it. A view that changes with
+time (a photo being made, a running Finalise) is never kept, and **Save never uses it**: it reads and checks everything fresh.
+Without the column (the migration not applied) the tray is worked out on every open, as before.
+
+When the book must be read, the branch snapshot (`branchSnapshot()` in `lib/github.ts`) takes every recipe, the list, the catalogue and
+the use-by dates in one GraphQL request per head commit; if that fails, file by file. The cached recipe index is built from the same snapshot.
+
 #### Photos are generated when a recipe is staged (decided)
 
 Generating is cheap, and the cards are the point of the tray, so a new recipe gets its photo as
