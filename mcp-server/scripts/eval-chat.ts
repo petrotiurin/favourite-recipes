@@ -3,7 +3,7 @@
 // (scripts/eval/checks.ts). Every turn runs through the real /chat handler on a fixed copy of the repo with GitHub and Supabase faked
 // (scripts/eval/harness.ts): only the model call is real, nothing is written anywhere.
 //
-//   npm run eval -- --model qwen/qwen3.5-397b-a17b --runs 3     baseline: 3 runs of the current editor model, recorded in Langfuse
+//   npm run eval -- --runs 3                                     baseline: 3 runs of the default model (production's editor model), recorded in Langfuse
 //   npm run eval -- --model <candidate> --runs 3                a candidate, then compare the runs in Langfuse (Datasets > chat-editor-turns > Runs)
 //   npm run eval -- --upload                                     create / update the dataset in Langfuse from the JSON (do this after editing it)
 //   npm run eval -- --only edit-course-by-name,switch-asks-first  just these items
@@ -38,7 +38,11 @@ const items = dataset.items.filter((i) => !only || only.has(i.id));
 if (only && items.length !== only.size) throw new Error(`Unknown item(s): ${[...only].filter((id) => !dataset.items.some((i) => i.id === id)).join(", ")}`);
 const itemId = (id: string) => `${dataset.dataset}--${id}`; // Langfuse dataset item ids are project-wide
 
-const model = opts.mock ? "test/mock-model" : opts.model || process.env.CHAT_EDITOR_MODEL || "qwen/qwen3.5-397b-a17b";
+// The default is what production runs (CHAT_EDITOR_MODEL on Vercel), with its provider routing: keep the two in step. It is also the cheap one:
+// about a sixth of the previous model's cost.
+const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash";
+const model = opts.mock ? "test/mock-model" : opts.model || process.env.CHAT_EDITOR_MODEL || DEFAULT_MODEL;
+if (model === DEFAULT_MODEL) process.env.CHAT_EDITOR_PROVIDER ||= '{"preferred_max_latency":{"p90":2},"preferred_min_throughput":{"p50":80}}';
 setEvalEnv({ model, mock: opts.mock });
 const { config } = await import("../lib/config.ts");
 const { PROMPT_VERSION } = await import("../lib/chat-prompt.ts");
