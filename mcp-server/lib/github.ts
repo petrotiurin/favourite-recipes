@@ -1,6 +1,6 @@
 import { config } from "./config.ts";
 import { clearCache, registerClear } from "./cache.ts";
-import { errorStatus } from "./errors.ts";
+import { errorMessage, errorStatus } from "./errors.ts";
 import type { Caller } from "./types/common.ts";
 
 // The ONLY paths this server is ever allowed to write or delete. Everything
@@ -131,12 +131,78 @@ export async function listDir(path: string, ref: string = config.branch): Promis
 // A snapshot of the branch for dry runs (the plan tray's staging and view): ONE ref read per call, and everything read from the branch is
 // kept per head SHA (and pinned to that SHA), so however many replays and polls happen, GitHub is read once per branch state, not once
 // per recipe per replay. Cleared on our own commits. Save, clash detection and the commit never use it: they read fresh.
-let snapshot: BranchSnapshot | null = null;
-export async function branchSnapshot(): Promise<BranchSnapshot> {
+// The first use of a new head fetches the whole book in one request (fetchBook), so it costs two requests, not one per recipe.
+let snapshot: (BranchSnapshot & { ready: Promise<void> }) | null = null;
+
+/** The branch's head commit: one small request. */
+export async function headSha(): Promise<string> {
   const ref = (await (await gh("GET", `/git/ref/heads/${config.branch}`)).json()) as GitRef;
-  const sha = ref.object.sha;
-  if (!snapshot || snapshot.sha !== sha) snapshot = { sha, reads: new Map() };
-  return snapshot;
+  return ref.object.sha;
+}
+
+/** `sha`: the head, when the caller has just asked for it (headSha). */
+export async function branchSnapshot(sha?: string): Promise<BranchSnapshot> {
+  const head = sha ?? (await headSha());
+  if (!snapshot || snapshot.sha !== head) {
+    const reads: ReadCache = new Map();
+    // If it fails, nothing is lost: what isn't in `reads` is read file by file.
+    const ready = fetchBook(head, reads).catch((err) => console.warn("Reading the book in one request failed, reading it file by file:", errorMessage(err)));
+    snapshot = { sha: head, reads, ready };
+  }
+  const current = snapshot;
+  await current.ready;
+  return current;
+}
+
+/** Reads for a ChangeSet from the branch snapshot: one ref read, everything else shared per head SHA. */
+export async function warmReads(sha?: string): Promise<{ reads: ReadCache; ref: string }> {
+  const { sha: ref, reads } = await branchSnapshot(sha);
+  return { reads, ref };
+}
+
+/** The files next to recipes/ that the dry runs read. */
+const BOOK_FILES = { list: "shopping-list.json", catalogue: "data/ingredients.json", useBy: "use-by.json" } as const;
+const BOOK_TIMEOUT_MS = 8000;
+interface BlobText {
+  text?: string | null;
+  isBinary?: boolean | null;
+  isTruncated?: boolean;
+}
+interface BookAnswer {
+  data?: { repository?: ({ recipes?: { entries?: { name: string; type: string; object?: BlobText | null }[] | null } | null } & Partial<Record<keyof typeof BOOK_FILES, BlobText | null>>) | null } | null;
+  errors?: { message?: string }[];
+}
+
+/** Every recipe and BOOK_FILES at commit `sha`, in one GraphQL request, put into `reads`. A file GitHub cuts short is left out (it is then read on its own). */
+async function fetchBook(sha: string, reads: ReadCache): Promise<void> {
+  const [owner, name] = config.repo.split("/");
+  const blob = "... on Blob { text isBinary isTruncated }";
+  const files = Object.entries(BOOK_FILES) as [keyof typeof BOOK_FILES, string][];
+  const query = `query($owner: String!, $name: String!, $recipes: String!, ${files.map(([k]) => `$${k}: String!`).join(", ")}) {
+    repository(owner: $owner, name: $name) {
+      recipes: object(expression: $recipes) { ... on Tree { entries { name type object { ${blob} } } } }
+      ${files.map(([k]) => `${k}: object(expression: $${k}) { ${blob} }`).join("\n      ")}
+    }
+  }`;
+  const variables = { owner, name, recipes: `${sha}:recipes`, ...Object.fromEntries(files.map(([k, path]) => [k, `${sha}:${path}`])) };
+  const res = await fetch(`${API}/graphql`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.githubToken}`, "Content-Type": "application/json", "User-Agent": "favourite-recipes-mcp" },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(BOOK_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new GitHubError(`GitHub GraphQL failed: ${res.status} ${(await res.text()).slice(0, 300)}`, res.status);
+  const answer = (await res.json()) as BookAnswer;
+  const repo = answer.data?.repository;
+  const entries = repo?.recipes?.entries;
+  if (answer.errors?.length || !repo || !entries) throw new Error(answer.errors?.[0]?.message || "GitHub GraphQL sent no recipes");
+  const keep = (path: string, b: BlobText | null | undefined) => {
+    if (b && typeof b.text === "string" && !b.isBinary && !b.isTruncated) reads.set(path, Promise.resolve(Buffer.from(b.text, "utf8")));
+  };
+  const blobs = entries.filter((e) => e.type === "blob");
+  reads.set("dir:recipes", Promise.resolve(blobs.map((e) => e.name)));
+  for (const e of blobs) keep(`recipes/${e.name}`, e.object);
+  for (const [k, path] of files) keep(path, repo[k]);
 }
 export const clearSnapshot = () => {
   snapshot = null;
@@ -233,7 +299,13 @@ export class ChangeSet {
   }
 
   async read(path: string): Promise<Buffer | null> {
-    return this.staged.has(path) ? (this.staged.get(path) ?? null) : this.#fromBranch(path, () => readFile(path, this.ref));
+    if (this.staged.has(path)) return this.staged.get(path) ?? null;
+    return this.#fromBranch(path, async () => {
+      // a recipe the snapshot's listing doesn't have isn't there (a new recipe's slug): no request to find that out
+      const listed = path.startsWith("recipes/") ? await this.reads?.get("dir:recipes") : undefined;
+      if (Array.isArray(listed) && !listed.includes(path.slice("recipes/".length))) return null;
+      return readFile(path, this.ref);
+    });
   }
 
   async list(dir: string): Promise<string[]> {

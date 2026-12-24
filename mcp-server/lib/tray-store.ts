@@ -9,7 +9,7 @@ import { config } from "./config.ts";
 import { errorMessage } from "./errors.ts";
 import { rows, rest, q, clock, StoreError } from "./chat-store.ts";
 import { cached, forget } from "./cache.ts";
-import type { TrayItem, TrayKind, TrayRow, TrayStatus } from "./types/tray.ts";
+import type { SavedTrayView, TrayItem, TrayKind, TrayRow, TrayStatus } from "./types/tray.ts";
 
 export const TRAY_DAYS = 7;
 export const TRAY_TTL_MS = TRAY_DAYS * 24 * 60 * 60 * 1000;
@@ -27,6 +27,7 @@ export async function readTray(): Promise<TrayRow | null> {
 /** How long a read of the tray's size is reused: an agent checking for an unsaved tray (to remind the family) can ask as often as it likes. */
 export const TRAY_SIZE_TTL_MS = 5 * 60 * 1000;
 const TRAY_SIZE_KEY = "tray-size";
+const SIZE_COLUMNS = "items,status,created_at,updated_at,expires_at";
 
 /** The tray in numbers, without its contents: what an agent needs to tell whether changes are waiting to be saved. */
 export interface TraySize {
@@ -64,11 +65,17 @@ export function traySize(): Promise<TraySize> {
   return cached(
     TRAY_SIZE_KEY,
     async () => {
-      const found = await rows<Pick<TrayRow, "items" | "status" | "created_at" | "updated_at" | "expires_at">>("trays", { query: q({ select: "items,status,created_at,updated_at,expires_at", limit: "1" }) });
+      const found = await rows<Pick<TrayRow, "items" | "status" | "created_at" | "updated_at" | "expires_at">>("trays", { query: q({ select: SIZE_COLUMNS, limit: "1" }) });
       return sizeOf(found[0] || null, clock.now());
     },
     { ttl: TRAY_SIZE_TTL_MS, now: () => clock.now() }
   );
+}
+
+/** How many changes wait in the tray right now, read fresh (get_tray_size's cache can be minutes behind another instance): what GET /chat/me tells an editor's panel. */
+export async function trayCount(): Promise<number> {
+  const found = await rows<Pick<TrayRow, "items" | "status" | "created_at" | "updated_at" | "expires_at">>("trays", { query: q({ select: SIZE_COLUMNS, limit: "1" }) });
+  return sizeOf(found[0] || null, clock.now()).count;
 }
 
 const forgetSize = () => forget(TRAY_SIZE_KEY);
@@ -110,6 +117,20 @@ export async function patchTray(id: string, version: number, patch: TrayPatch, u
     return patched[0] || null;
   } finally {
     forgetSize(); // after the write: a read that started before it would otherwise keep the old size
+  }
+}
+
+let viewWarned = false;
+/**
+ * Keeps the worked-out tray next to its items, if the row is still at `version`. It doesn't bump the version (nothing in the tray changed).
+ * Best effort: without it (or without the column) the tray is worked out again on the next open.
+ */
+export async function saveTrayView(id: string, version: number, view: SavedTrayView): Promise<void> {
+  try {
+    await rest("trays", { method: "PATCH", query: q({ id: `eq.${id}`, version: `eq.${version}` }), body: { view } });
+  } catch (err) {
+    if (!viewWarned) console.warn("Keeping the worked-out tray failed (is the trays.view migration applied?):", errorMessage(err));
+    viewWarned = true;
   }
 }
 

@@ -37,6 +37,7 @@ export function createFakeGitHub({ repo = "petrotiurin/favourite-recipes", clean
   let head = "c0";
   let n = 0;
   const commitLog: any[] = [];
+  const requests: string[] = []; // "METHOD /path", in order
 
   async function fetch(url: any, init: any = {}) {
     const u = new URL(url);
@@ -44,6 +45,16 @@ export function createFakeGitHub({ repo = "petrotiurin/favourite-recipes", clean
     const method = init.method || "GET";
     const body = init.body ? JSON.parse(init.body) : null;
     const json = (o: any, status = 200) => new Response(JSON.stringify(o), { status });
+    requests.push(`${method} ${path}`);
+    if (method === "POST" && path === "/graphql") {
+      // the whole book in one request (fetchBook): each variable but owner and name is "<sha>:<path>"
+      const at = (k: string) => body.variables[k].slice(body.variables[k].indexOf(":") + 1);
+      const blob = (p: string) => (files.has(p) ? { text: files.get(p).toString("utf8"), isBinary: false, isTruncated: false } : null);
+      const dir = `${at("recipes")}/`;
+      const entries = [...files.keys()].filter((k) => k.startsWith(dir)).map((k) => ({ name: k.slice(dir.length), type: "blob", object: blob(k) }));
+      const rest = Object.keys(body.variables).filter((k) => !["owner", "name", "recipes"].includes(k));
+      return json({ data: { repository: { recipes: { entries }, ...Object.fromEntries(rest.map((k) => [k, blob(at(k))])) } } });
+    }
     if (method === "GET" && path.startsWith("/contents/")) {
       const p = path.slice("/contents/".length);
       if (files.has(p)) return new Response(files.get(p));
@@ -64,7 +75,7 @@ export function createFakeGitHub({ repo = "petrotiurin/favourite-recipes", clean
     }
     throw new Error(`fake GitHub: unexpected call ${method} ${path}`);
   }
-  return { fetch, files, commitLog };
+  return { fetch, files, commitLog, requests };
 }
 
 // --- OpenRouter chat -----------------------------------------------------------------------------------------------
@@ -615,7 +626,7 @@ export function createFakeSupabase({ url = "http://supabase.fake", anonKey = "de
     conversations: () => ({ id: UUID_V4(), title: null, created_at: new Date(now()).toISOString(), updated_at: new Date(now()).toISOString(), archived: false, turn_lock_until: null, turn_lock_id: null, last_reply_at: null }),
     messages: () => ({ id: UUID_V4(), seq: ++seq, turn_id: null, trace_id: null, feedback: null, created_at: new Date(now()).toISOString(), handled_at: null }),
     photo_reads: () => ({ id: UUID_V4(), name: null, status: "queued", attempts: 0, lease_until: null, result: null, group_id: null, recipe: null, same: null, joined_to: null, split_from: [], split_from_prev: false, tray_item_id: null, error: null, created_at: new Date(now()).toISOString(), read_at: null, report_lease_until: null, reported_at: null }),
-    trays: () => ({ id: UUID_V4(), status: "collecting", items: [] as any[], list_hash: null, version: 0, created_at: new Date(now()).toISOString(), expires_at: new Date(now() + 7 * 24 * HOUR * 1000).toISOString(), updated_at: new Date(now()).toISOString(), updated_by: null }),
+    trays: () => ({ id: UUID_V4(), status: "collecting", items: [] as any[], list_hash: null, version: 0, created_at: new Date(now()).toISOString(), expires_at: new Date(now() + 7 * 24 * HOUR * 1000).toISOString(), updated_at: new Date(now()).toISOString(), updated_by: null, view: null }),
   };
   function matches(row: any, params: any) {
     for (const [k, v] of params) {

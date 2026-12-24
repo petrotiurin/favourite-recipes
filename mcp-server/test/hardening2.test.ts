@@ -50,7 +50,7 @@ test("the tray's dry runs and the panel's reads cost a small constant number of 
   assert.ok(all.length >= 40);
   await stage(all[0], 31); // cold: reads the book once
   const cold = ghCalls;
-  assert.ok(cold > 20, "the first read loads the book");
+  assert.ok(cold <= 4, `the first read loads the whole book in one request: ${cold} GitHub calls`);
   ghCalls = 0;
   await stage(all[1], 32);
   assert.ok(ghCalls <= 2, `a warm stage costs ${ghCalls} GitHub calls`);
@@ -77,9 +77,9 @@ test("a commit drops the snapshot: the next dry run sees the new branch", async 
   await stage(all[0], 31);
   const { commitChanges } = await import("../lib/github.ts");
   await commitChanges([{ path: `recipes/${all[2]}.md`, content: github.files.get(`recipes/${all[2]}.md`) }], "touch", editor());
-  ghCalls = 0;
+  const from = github.requests.length;
   await stage(all[1], 33);
-  assert.ok(ghCalls > 20, "re-read after our own commit");
+  assert.ok(github.requests.slice(from).includes("POST /graphql"), "re-read after our own commit");
 });
 
 test("the panel's plan and status requests are rate limited per editor", async () => {

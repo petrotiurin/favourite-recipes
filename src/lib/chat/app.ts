@@ -77,6 +77,8 @@ export interface TrayView {
   goDisabled: boolean;
   /** Bumped by each draw, so the cards' own state (a failed thumbnail) starts again with it. */
   gen: number;
+  /** The tray is still loading and /chat/me said it holds this many changes: placeholder cards stand in for them (0: not loading). */
+  loading: number;
 }
 
 export interface ShelfView {
@@ -185,6 +187,8 @@ export class ChatApp {
   autoFold = false;
   autoFoldSuppressed = false;
   trayLoading: Promise<void> | null = null;
+  /** How many changes /chat/me said the tray holds, until the tray itself has loaded: the strip's loading state. */
+  trayExpected = 0;
   /** Failed tray loads in a row: the next try waits longer. */
   trayFailures = 0;
   trayHighlight = false;

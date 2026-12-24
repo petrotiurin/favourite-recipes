@@ -1168,3 +1168,113 @@ test("scale_recipe for a planned recipe points an editor to its planned servings
   assert.match(await text(ed), /planned for next week.*stage_set_shopping_servings/);
   assert.doesNotMatch(await text(tools.makeCaller({ role: "public" })), /planned for next week/);
 });
+
+// --- GET /chat/me: the tray's count ----------------------------------------------------------------------------------------
+
+test("GET /chat/me tells an editor how many changes wait in the tray, read fresh; visitors and other accounts get none and cause no database read", async () => {
+  const me = async (token?: string) => (await call("GET", "/chat/me", { token })).json();
+  assert.deepEqual((await me("owner-token")).tray, { count: 0 });
+  await say("add a new recipe: test pasta");
+  assert.deepEqual((await me("partner-token")).tray, { count: 2 }, "the household's tray, whoever staged it");
+  trayRow().items = trayRow().items.slice(0, 1); // another instance changed it
+  assert.deepEqual((await me("owner-token")).tray, { count: 1 }, "never a cached count");
+
+  const fetchBefore = supabase.fetch;
+  let dbReads = 0;
+  supabase.fetch = (url: any, init: any) => {
+    if (String(url).includes("/rest/v1/")) dbReads++;
+    return fetchBefore(url, init);
+  };
+  assert.equal("tray" in (await me()), false);
+  assert.equal("tray" in (await me("stranger-token")), false);
+  assert.equal(dbReads, 0, "only an editor's check reads the database");
+
+  // the tray can't be read: who they are is still answered, without a count
+  supabase.fetch = (url: any, init: any) => (String(url).includes("/rest/v1/trays") ? Promise.reject(new Error("down")) : fetchBefore(url, init));
+  const partial = await me("owner-token");
+  assert.equal(partial.role, "editor");
+  assert.equal("tray" in partial, false);
+  supabase.fetch = fetchBefore;
+});
+
+// --- the saved tray (trays.view) and the book in one request ----------------------------------------------------------------
+
+const countReads = async (fn: () => Promise<any>) => {
+  const from = github.requests.length;
+  const out = await fn();
+  await background.backgroundIdle();
+  return { out, requests: github.requests.slice(from) as string[] };
+};
+const REF = "GET /git/ref/heads/main";
+
+test("an unchanged tray is drawn from its saved view: GitHub is asked only for the head commit, whatever instance answers", async () => {
+  await say("add a new recipe: test pasta");
+  assert.ok(trayRow().view, "worked out once the staged recipe's photo was ready");
+  const version = trayRow().version;
+  clearCache(); // another instance: nothing in memory
+  const first = await countReads(() => plan());
+  assert.deepEqual(first.requests, [REF]);
+  assert.match(first.out.items[0].photo.url, /tray-photos.+token=/, "with a fresh photo link");
+  assert.doesNotMatch(JSON.stringify(trayRow().view), /token=/, "links are never kept");
+  assert.equal(trayRow().version, version, "keeping the view is not a change to the tray");
+
+  // the saved view and one worked out from nothing are the same (but for the photo's link)
+  const saved = structuredClone(first.out);
+  trayRow().view = null;
+  clearCache();
+  const fresh = await plan();
+  for (const v of [saved, fresh]) delete v.items[0].photo.url;
+  assert.deepEqual(saved, fresh);
+});
+
+test("a commit, or a change to the tray, makes the saved view out of date: worked out again once, the book in one request", async () => {
+  const slug = anySlug();
+  await say("add a new recipe: test pasta");
+  const agent = tools.makeCaller({ role: "agent" });
+  await tools.dispatch("set_week_recipes", { week: "next", slugs: [slug], add: true }, agent);
+  const after = await countReads(() => plan());
+  assert.equal(after.out.balance.recipes, 2, "the recipe added to next week behind the tray counts");
+  assert.deepEqual(after.requests, [REF, "POST /graphql"]);
+  clearCache();
+  assert.deepEqual((await countReads(() => plan())).requests, [REF], "kept again");
+
+  const card = (await plan()).items.find((i: any) => i.kind === "new");
+  await call("DELETE", `/chat/plan/items/${card.id}`, { token: "owner-token" });
+  assert.equal(await plan(), null, "never the old cards");
+});
+
+test("a view that changes with time is never kept: a photo being made, a running Finalise", async () => {
+  await say("add a new recipe: test pasta");
+  for (const change of [(r: any) => (r.items[0].photo.status = "pending"), (r: any) => (r.status = "finalising")]) {
+    const before = structuredClone(trayRow());
+    change(trayRow());
+    trayRow().version++;
+    trayRow().view = null;
+    await plan();
+    await background.backgroundIdle();
+    assert.equal(trayRow().view, null);
+    Object.assign(trayRow(), before);
+  }
+});
+
+test("a database without the view column, or a GraphQL that fails, only makes the tray slower", async () => {
+  const quiet = console.warn;
+  const warnings: string[] = [];
+  console.warn = (...a: any[]) => void warnings.push(a.join(" "));
+  const gh = github.fetch;
+  const sb = supabase.fetch;
+  try {
+    github.fetch = (url: any, init: any) => (String(url).endsWith("/graphql") ? Promise.resolve(new Response("no", { status: 403 })) : gh(url, init));
+    supabase.fetch = (url: any, init: any) => (init?.method === "PATCH" && /"view"/.test(String(init.body)) ? Promise.resolve(new Response('{"code":"PGRST204"}', { status: 400 })) : sb(url, init));
+    await say("add a new recipe: test pasta");
+    assert.equal(trayRow().view ?? null, null);
+    const t = await plan();
+    assert.deepEqual(t.items.map((i: any) => i.kind), ["new", "list"]);
+    assert.ok(warnings.some((w) => /file by file/.test(w)));
+    assert.ok(warnings.some((w) => /trays\.view migration/.test(w)));
+  } finally {
+    console.warn = quiet;
+    github.fetch = gh;
+    supabase.fetch = sb;
+  }
+});

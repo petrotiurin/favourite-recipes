@@ -138,6 +138,14 @@ export interface TrayRow {
   expires_at: string;
   updated_at: string;
   updated_by: string | null;
+  /** The tray as it was last worked out (lib/tray.ts trayView); absent on a database without the column. */
+  view?: SavedTrayView | null;
+}
+
+/** A worked-out tray, without its photo links (they expire), and what it was worked out from. */
+export interface SavedTrayView {
+  label: string;
+  view: TrayView;
 }
 
 /** Where the list card stands (lib/tray.ts listState). */

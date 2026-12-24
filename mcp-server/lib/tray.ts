@@ -8,7 +8,7 @@
 // item's card straight away.
 import { createHash, randomBytes } from "node:crypto";
 import { config } from "./config.ts";
-import { ChangeSet, assertAllowedPath, branchSnapshot } from "./github.ts";
+import { ChangeSet, assertAllowedPath, headSha, warmReads } from "./github.ts";
 import type { ReadCache } from "./github.ts";
 import { errorMessage } from "./errors.ts";
 import { slugify, tidyTitle, parseRecipe, ingredientsOf } from "./recipe-format.ts";
@@ -17,7 +17,7 @@ import { DEFAULT_SERVINGS } from "../../shared/servings.ts";
 import { listRecipes, isNextWeek, isDraft, recipeSummaries, removeDraft, startNextWeek, UserError } from "./recipes.ts";
 import { ShoppingListError, sameEdit, editLabel } from "./shopping-list.ts";
 import { runOperation } from "./operations.ts";
-import { readTray, createTray, patchTray, deleteTrayRow, removeTrayPhotos, removePhotos, uploadPhoto, signedPhotoUrl, TRAY_TTL_MS } from "./tray-store.ts";
+import { readTray, createTray, patchTray, deleteTrayRow, removeTrayPhotos, removePhotos, uploadPhoto, saveTrayView, signedPhotoUrl, TRAY_TTL_MS } from "./tray-store.ts";
 import type { TrayPatch } from "./tray-store.ts";
 import { makePhoto } from "./tray-photos.ts";
 import { background } from "./background.ts";
@@ -121,12 +121,6 @@ export async function repoSnapshot(slug: string, { warm = false }: { warm?: bool
   const text = raw.toString("utf8");
   const { data } = parseRecipe(text);
   return { hash: hashOf(text), data: Object.fromEntries(PICK.filter((k) => k in data).map((k) => [k, data[k]])) as Partial<RecipeFrontmatter> };
-}
-
-/** Reads for a throwaway ChangeSet from the branch snapshot (lib/github.ts): one ref read, everything else shared per head SHA. */
-export async function warmReads(): Promise<{ reads: ReadCache; ref: string }> {
-  const { sha, reads } = await branchSnapshot();
-  return { reads, ref: sha };
 }
 
 // --- the dry run -----------------------------------------------------------------------------------------------------------
@@ -551,7 +545,7 @@ export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext
     return { items: checked, status: statusFor(tray, state), result: null };
   });
   const done = outcome!; // mutate ran the callback at least once
-  if (done.item && wantsPhoto && tray) startPhotoJob(tray.id, done.item.id, { link: ctx.trace?.enabled ? ctx.trace.link : { userId: caller.userId } });
+  if (done.item && wantsPhoto && tray) startPhotoJob(tray.id, done.item.id, caller, { link: ctx.trace?.enabled ? ctx.trace.link : { userId: caller.userId } });
   trayEvent(`tray-staged`, { kind: done.item?.kind || kindOf(op), action: op.action, error: !!done.item?.error, trace: ctx.trace });
   return { ...done, error: done.item?.error || null, tray };
 }
@@ -684,7 +678,7 @@ async function updateItem(trayId: string, itemId: string, change: (item: TrayIte
 }
 
 /** Makes (or remakes) a staged item's photo in the background: "Making the photo…" on the card until it's ready or has failed. */
-export function startPhotoJob(trayId: string, itemId: string, { regenerate = false, link }: { regenerate?: boolean; link?: TraceLink } = {}) {
+export function startPhotoJob(trayId: string, itemId: string, caller: Caller, { regenerate = false, link }: { regenerate?: boolean; link?: TraceLink } = {}) {
   return background(async () => {
     const tray = await readTray();
     const item = tray?.items.find((i) => i.id === itemId);
@@ -700,6 +694,7 @@ export function startPhotoJob(trayId: string, itemId: string, { regenerate = fal
       console.error(`Photo for a staged item failed: ${errorMessage(err)}`);
       await updateItem(trayId, itemId, (i) => ({ ...i, photo: { ...i.photo!, status: "failed", error: oneLine(errorMessage(err), 160) } }));
     }
+    keepTrayView(caller); // the tray wasn't kept while the photo was being made
   });
 }
 
@@ -714,7 +709,7 @@ export async function regeneratePhoto(id: string, caller: Caller): Promise<TrayI
     return { items, status: tray!.status, result: null };
   });
   const regenerating = found as TrayItem | null; // set by the callback above
-  if (regenerating) startPhotoJob(tray!.id, id, { regenerate: true, link: { userId: caller.userId } });
+  if (regenerating) startPhotoJob(tray!.id, id, caller, { regenerate: true, link: { userId: caller.userId } });
   return regenerating;
 }
 
@@ -760,12 +755,50 @@ export function weekBalance(rows: Pick<ListRow, "course" | "calories" | "total_m
   };
 }
 
-/** Everything the panel needs to draw the tray, computed fresh. null when there's no tray. */
+/** The backend release: a saved view from another one may be in an old format, or worked out by old rules. */
+const RELEASE = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || "local";
+
+/**
+ * Everything the panel needs to draw the tray. null when there's no tray. Working it out is a dry run over the whole book, so the result is
+ * kept on the tray's row with a label of what it was worked out from (the tray's version, the head commit, the release) and used again while
+ * all three still match: opening an unchanged tray asks GitHub only for the head commit. Save never uses it (lib/plan-apply.ts).
+ */
 export async function trayView(tray: TrayRow | null, caller: Caller): Promise<TrayView | null> {
   if (!tray) return null;
+  assertCanStage(caller);
+  const sha = await headSha();
+  const label = `${RELEASE}:${tray.version}:${tray.status}:${sha}`;
+  if (tray.view?.label === label) return withPhotoUrls(tray.view.view, tray.items);
+  const view = await buildView(tray, caller, await warmReads(sha));
+  // A photo being made and a running Finalise turn into something else as time passes, without a write: those views are never kept.
+  const settles = tray.status === "finalising" || tray.items.some((i) => i.photo?.status === "pending");
+  if (!settles) background(saveTrayView(tray.id, tray.version, { label, view }));
+  return withPhotoUrls(view, tray.items);
+}
+
+/** After a turn that may have changed the tray: works its view out now, in the background, so the next open finds it. */
+export function keepTrayView(caller: Caller) {
+  return background(async () => void (await trayView(await loadTray(), caller)));
+}
+
+/** The view with a fresh link to each staged photo (they expire, so they are never kept). */
+async function withPhotoUrls(view: TrayView, items: TrayItem[]): Promise<TrayView> {
+  const paths = new Map(items.map((i) => [i.id, i.photo?.status === "ready" ? i.photo.path : undefined]));
+  const cards = await Promise.all(
+    view.items.map(async (card) => {
+      const path = paths.get(card.id);
+      return path && card.photo ? { ...card, photo: { ...card.photo, url: await signedPhotoUrl(path) } } : card;
+    })
+  );
+  return { ...view, items: cards };
+}
+
+/** Works the tray out: a dry run of every item against the book as it is at `reads`' commit. */
+async function buildView(tray: TrayRow, caller: Caller, reads: { reads: ReadCache; ref: string }): Promise<TrayView> {
   const items = tray.items || [];
-  const book = new Map((await recipeSummaries().catch((): RecipeSummary[] => [])).map((r) => [r.slug, r]));
-  const { results, cs: afterSave } = await replay(items, caller, await warmReads());
+  const summaries = await recipeSummaries(new ChangeSet(reads));
+  const book = new Map(summaries.map((r) => [r.slug, r]));
+  const { results, cs: afterSave } = await replay(items, caller, reads);
   const after = await listRecipes(afterSave);
   const balance = weekBalance(after.filter(isNextWeek));
   const serves = new Map(after.map((r) => [r.slug, r.serves]));
@@ -776,7 +809,7 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
   const itemName = (item: string) => catalogue[Object.hasOwn(catalogue, item) ? item : (resolveItem(item, catalogue) ?? "")]?.name ?? item;
   const needs = list.needs;
   const current = list.reviewed;
-  const inNext = new Set([...(await listRecipes().then((rs) => rs.filter(isNextWeek).map((r) => r.slug)).catch((): string[] => [])), ...items.filter((i) => i.kind === "next" && i.op.add).map((i) => slugOf(i)!)]);
+  const inNext = new Set([...summaries.filter((r) => r.next).map((r) => r.slug), ...items.filter((i) => i.kind === "next" && i.op.add).map((i) => slugOf(i)!)]);
   // "Save now" eligibility comes from the one full replay above (plus the quick-fix rule): no replay per item. Save re-checks the item on its own.
   const saveNow = new Map(items.map((item) => [item.id, !item.error && !item.clash && saveNowRule(item, inNext) && (!item.photo || item.photo.status === "ready") && !errorOf(results.get(item.id))]));
   const photoState = (item: TrayItem) => {
@@ -800,7 +833,6 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
       save_now: !!saveNow.get(item.id),
       photo: photoState(item),
     };
-    if (item.photo?.status === "ready" && item.photo.path) card.photo = { ...card.photo!, url: await signedPhotoUrl(item.photo.path) };
     switch (item.kind) {
       case "switch":
         card.title = "Next week becomes this week";
@@ -1004,4 +1036,4 @@ export function trayEvent(name: string, { trace, userId, sessionId, level = "DEF
   }
 }
 
-export { assertAllowedPath };
+export { assertAllowedPath, warmReads };

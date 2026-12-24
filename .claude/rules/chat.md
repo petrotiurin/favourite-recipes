@@ -48,7 +48,7 @@ moves to the newest reply the panel has heard of (`noteReply`) whenever the pane
 - `turn.ts`: a message and its streamed answer, a dropped editor turn picked up from the server (`resumeTurn`), the page sent with it; `stream.ts` reads
   the event stream, typed by `shared/chat-events.ts` (`import type` only: a browser module must not import zod).
 - `session.ts`: requests with the token, `/chat/me` (only its answer makes it an editor's chat; when it can't be reached the chat is the visitor's
-  with a line saying so, and it is asked again until it answers; the tray loads only after it says editor), the editor's chats and the chats list, thumbs up / down, sign-in from the chat (the sheet's wording).
+  with a line saying so, and it is asked again until it answers; the tray loads only after it says editor, and its `tray: { count }`, read for editors only, is the strip's loading state until then), the editor's chats and the chats list, thumbs up / down, sign-in from the chat (the sheet's wording).
 - `tray.ts` (and `tray-data.ts`, the tray's values and words): the plan tray (a failed load is tried again), Finalise list, Save, Save now, clashes, "Publishing…".
 - `photos.ts` (and `photo-files.ts`): photos picked, uploaded and sent, the reading of sent photos, a photo enlarged.
 - `photo-groups.ts`: the photo groups card's answers and preview, and its enlarged view (the group viewer, the "Belongs to" sheet).
@@ -78,7 +78,8 @@ committing write tools unchanged), `get_tray`, `drop_tray_item`, `resolve_clash`
 into chat. Staging validates by a dry run of the real write logic (`lib/operations.ts` `runOperation`, shared with `batch_changes`)
 over a throwaway `ChangeSet` of the repo plus the tray's earlier items (`lib/tray.ts` `replay`), so problems show on the card at
 once; it never commits. Dry runs (staging, the tray view, `get_tray`) read the branch through a head-SHA snapshot (`branchSnapshot()`
-in `lib/github.ts`); Save reads fresh. The tray is ONE row in Supabase `trays` (items jsonb, 7-day expiry, optimistic `version`) with
+in `lib/github.ts`: the whole book in one GraphQL request per head commit, else file by file); Save reads fresh. The worked-out tray is kept on its row
+(`trays.view`) and used while the tray's version, the head commit and the release match (`trayView` in `lib/tray.ts`; design 7.1 "The saved tray"). The tray is ONE row in Supabase `trays` (items jsonb, 7-day expiry, optimistic `version`) with
 staged photos in the private `tray-photos` bucket (`lib/tray-store.ts`), RLS on with no policies. A new recipe's photo is made in the
 background (`lib/tray-photos.ts`: the source page's og:image / JSON-LD image, fetched with an SSRF guard, else generated). The tray
 reports `balance` (recipes, dinners, average kcal, total minutes of next week after Save, `weekBalance`).

@@ -3696,6 +3696,39 @@ button.chat-attachment-state {
   scroll-snap-align: start;
 }
 
+/* The tray is loading: placeholder cards, as many as the server said there are (at most four). */
+.tray-card.is-loading {
+  min-height: 16rem; /* a usual card row, so little moves when the cards arrive */
+  animation: tray-loading 1.4s ease-in-out infinite;
+}
+
+.tray-card.is-loading .tray-card-main {
+  gap: 0.5rem;
+  cursor: default;
+}
+
+.tray-bar {
+  height: 0.8rem;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.tray-bar.is-short {
+  width: 60%;
+}
+
+@keyframes tray-loading {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray-card.is-loading {
+    animation: none;
+  }
+}
+
 .tray-card.is-new {
   border-color: var(--accent);
   background: var(--current-soft);

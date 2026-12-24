@@ -65,6 +65,11 @@ function num(v: unknown): number {
   return typeof v === "number" && isFinite(v) && v >= 0 && v < 1e6 ? Math.round(v) : 0;
 }
 
+/** How many changes GET /chat/me says wait in the tray (`tray: { count }`); 0 when it doesn't say. */
+export function cleanCount(raw: unknown): number {
+  return isObj(raw) ? Math.min(999, num(raw.count)) : 0;
+}
+
 /**
  * The plan tray as GET /chat/plan returns it, reduced to plain values: strings cut, links only on this site's origin, staged photos only from
  * the Supabase signed-URL path (photoBase). null when there is no tray.
