@@ -2,7 +2,7 @@
 title: Chicken Caesar Sweet Potato
 slug: chicken-caesar-sweet-potato
 image: /images/recipes/chicken-caesar-sweet-potato.jpg
-course: [Lunch]
+course: [Dinner]
 tags: [chicken, caesar, sweet potato, high protein, quick]
 total_mins: 30
 serves: 1
