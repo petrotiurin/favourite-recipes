@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import matter from "gray-matter";
-import { buildShoppingList, validateSections, neededAmount } from "../lib/shopping-list.ts";
+import { assembleShoppingList, buildShoppingList, unmeasuredLine, validateSections, neededAmount } from "../lib/shopping-list.ts";
 import { parseCatalogue } from "../lib/catalogue.ts";
 
 const ROOT = new URL("../../", import.meta.url);
@@ -132,4 +132,37 @@ test("the real book: next week's list builds for every recipe, valid by construc
   sharesAddUp(b.sections);
   const covered = new Set(b.sections.flatMap((s: any) => s.items.flatMap((i: any) => i.recipes)));
   assert.deepEqual(book.filter((r: any) => r.ingredients.length && !covered.has(r.slug)).map((r: any) => r.slug), [], "every recipe with ingredients is on the list");
+});
+
+test("an item one recipe gives no amount for: its share is null in the saved list, never NaN", () => {
+  const taco = { ...R("taco", 2, [{ name: "milk", note: "to serve", item: "milk" }]) };
+  const list = assembleShoppingList(buildShoppingList([curry, taco], CAT).sections, ["curry", "taco"]);
+  const milk = list.sections.flatMap((s) => s.items).find((i) => i.name === "Milk")!;
+  assert.equal(milk.amounts!.taco, null);
+  assert.equal(neededAmount(milk, { curry: 4, taco: 4 }), 2 * milk.amounts!.curry!);
+});
+
+test("main ingredients with no amount are named per recipe; staples, pantry items, optional and 'to serve' lines aren't", () => {
+  const q = { ...R("quesadillas", 2, [
+    { name: "Milk", note: "to taste", item: "milk" },
+    { name: "Tomatoes", note: "to serve", item: "tomatoes" },
+    { name: "Garlic", optional: true, item: "garlic" },
+    { name: "Rice", note: "to taste", item: "rice" },
+    { name: "Salt", note: "to taste", item: "salt" },
+  ]), title: "Quesadillas" };
+  const b = buildShoppingList([curry, q], CAT);
+  assert.deepEqual(b.unmeasured, [{ slug: "quesadillas", title: "Quesadillas", names: ["Milk"] }]);
+  assert.match(unmeasuredLine(b.unmeasured), /^Quesadillas has no amounts for milk, so the list /);
+  assert.equal(unmeasuredLine([]), "");
+});
+
+test("optional answers: a drop leaves the item off, a keep is remembered, and neither touches an item a recipe really needs", () => {
+  const dropped = buildShoppingList([curry], CAT, [], {}, { sesame: "drop" });
+  assert.ok(!items(dropped)["Sesame seeds"]);
+  assert.deepEqual(dropped.droppedOptional.map((o) => o.item), ["sesame"]);
+  assert.deepEqual(dropped.answers, { sesame: "drop" });
+  assert.deepEqual(buildShoppingList([curry], CAT, [], {}, { sesame: "keep" }).answers, { sesame: "keep" });
+  const needed = buildShoppingList([curry, bowl], CAT, [], {}, { sesame: "drop" });
+  assert.ok(items(needed)["Sesame seeds"], "bowl needs it");
+  assert.deepEqual(needed.answers, {});
 });

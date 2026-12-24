@@ -7,7 +7,7 @@ import { z } from "zod";
 import { config, COURSES } from "./config.ts";
 import { TOOLS, accessOf, toolDefinitions, dispatch } from "./tools.ts";
 import { catalogue, catalogueText, getRecipe, isDraft, isThisWeek, isNextWeek } from "./recipes.ts";
-import { systemPrompt, SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL, PROMPT_VERSION } from "./chat-prompt.ts";
+import { systemPrompt, SUGGEST_REPLIES_TOOL, EDITOR_SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL, PROMPT_VERSION } from "./chat-prompt.ts";
 import { correctionCard } from "./photo-groups.ts";
 import { optionalCard } from "./optional-review.ts";
 import { switchCard } from "./draft-review.ts";
@@ -562,7 +562,7 @@ const STAGE_TOOLS = new Set<string>(TOOLS.filter((t) => accessOf(t) === "stage")
  */
 export function offeredTools(role: Role): ToolDefinition[] {
   const base = toolDefinitions(role).filter((t) => READ_TOOLS.has(t.function.name) && t.function.name !== "get_workflow_guide" && t.function.name !== "preview_next_week" && (role === "editor" || t.function.name !== "fetch_url"));
-  const ui = [SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL];
+  const ui = [role === "editor" ? EDITOR_SUGGEST_REPLIES_TOOL : SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL];
   if (role !== "editor") return [...base, ...ui];
   return [...base, ...toolDefinitions(role).filter((t) => STAGE_TOOLS.has(t.function.name)), ...ui, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL];
 }
@@ -973,7 +973,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
       try {
         const out = await streamCompletion({
           messages: nudgeMessages,
-          tools: [SUGGEST_REPLIES_TOOL],
+          tools: [caller.role === "editor" ? EDITOR_SUGGEST_REPLIES_TOOL : SUGGEST_REPLIES_TOOL],
           toolChoice: attempt.toolChoice,
           model,
           apiKey,

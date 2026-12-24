@@ -87,3 +87,13 @@ test("show_recipes is scored by the cards shown: slugs the server corrected coun
   assert.deepEqual(shownSlugs(args, result), { slugs: ["a", "smoked-salmon-cream-cheese-flatbreads"], sent_slugs: args.slugs });
   assert.equal(shownSlugs(args, JSON.stringify({ shown: true, count: 2 })), args, "nothing corrected: unchanged");
 });
+
+test("right_chips and right_tray: what the user saw offered, and what the tray holds after the turn", () => {
+  const out = { reply: "ok", toolCalls: [], chips: ["Not yet", { label: "Finalise list", action: "finalise_plan" }], tray: [{ kind: "new", op: { title: "Soup", course: ["Dinner"] } }] };
+  const value = (expected: any, name: string) => runChecks({ tools: [], ...expected }, out).find((r) => r.name === name)?.value;
+  assert.equal(value({ chipActions: ["finalise_plan"] }, "right_chips"), 1);
+  assert.equal(value({ chipActions: ["apply_plan"] }, "passed"), 0);
+  assert.equal(value({ tray: [{ kind: "new", op: { course: ["Dinner"] } }] }, "right_tray"), 1);
+  assert.equal(value({ tray: [{ kind: "new", op: { course: ["Lunch"] } }] }, "right_tray"), 0);
+  assert.equal(value({}, "right_tray"), undefined, "only reported when the item asks");
+});

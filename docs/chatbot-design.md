@@ -424,7 +424,13 @@ button with no model in it. Finalise list is a short **review** of the built lis
   call and Save is offered at once. "Reviewing the list…" (`finalising`) lasts only while the model runs.
 - **Ready:** the button becomes **Save to site (n)**. A later change keeps Save unless it brings a flag or an optional
   item the user hasn't seen; then Finalise list comes back for just that.
-- **Planned servings** can be staged at any time (`stage_set_shopping_servings`): they apply on top of the list (always
+  The optional-item answers are also saved with the list (`optional` in `shopping-list.json`, item id -> keep / drop): a later
+  change to the same week applies them and asks only about an item a new recipe needs. The week switch clears them. An item left
+  off that way is named on the List card, and `review_optional` brings it back.
+- **No amounts:** main ingredients without an amount ("Eggs, to taste") can't be scaled, so the site names them at the end of
+  Finalise and when servings are set for that recipe (`unmeasuredMains`; not staples, pantry items, optional or "to serve").
+- **Planned servings** default to 4 whatever the recipe serves. When they differ, the bot's line and the recipe's card say so
+  ("recipe serves 1, scaled to 4"). They can be staged at any time (`stage_set_shopping_servings`): they apply on top of the list (always
   written for 2 servings), so they never need a review. What's at home (the stocktake card) is checked against the
   rebuilt list by item name.
 - **Asking to save in chat** ("ok save it") while collecting: the agent explains the shopping list

@@ -22,6 +22,7 @@ import type { Conversation, Feedback, MessageUi, ModelMessage, PhotoNumber, Phot
 import type { Attachment, ChatEvent, ChatEventDataMap, ChatEventName, HistoryMessage, PageState, Refusal, Reply, RequestBody, Suggestion, TurnMessage } from "../lib/types/chat.ts";
 import { isNotYet, isJustAdd, promoteQuestionOpen, NOT_YET_REPLY, JUST_ADD_REPLY } from "../lib/shortcuts.ts";
 import { applyPlan, pagesLive, PlanError } from "../lib/plan-apply.ts";
+import { unmeasuredLine } from "../lib/shopping-list.ts";
 import { sanitizeUploads, storeUploads, signedUploadUrl, removeConversationUploads, sweepOrphans, isUploadPath, UploadError, MAX_IMAGES } from "../lib/chat-uploads.ts";
 import { background } from "../lib/background.ts";
 import { readsOf, statusOf, progressNote, enqueuePhotos, readingEntries, kick, drain, internalSecretOk } from "../lib/photo-queue.ts";
@@ -822,13 +823,14 @@ export async function POST(request: Request) {
           const st = await finaliseState(caller);
           if (!st?.needs) return finish(await saveOffer(line));
           if (st.error) return finish({ text: `${line ? `${line} ` : ""}The shopping list can't be built: ${st.error}` });
-          if (!st.flagsOpen.length) return finish(await optionalStep(line));
+          const gaps = unmeasuredLine(st.built?.unmeasured || []); // said by the site at the end of the review, whatever the model says
+          if (!st.flagsOpen.length) return finish(await optionalStep([line, gaps].filter(Boolean).join(" ")));
           // the model reviews what the site flagged, with patches; its own chips and end are held back so the steps after it can follow
           listTurn = true;
           await startFinalise(caller);
           if (line) emit({ type: "text", delta: `${line}\n\n` });
           const flags = st.flagsOpen.map((f) => `- [${f.key}] ${f.text}`).join("\n");
-          const note = `${await trayNote(await loadTray(), caller)}\nFinalise step (2): the site has built next week's shopping list from the recipes (call get_tray to see it, with item ids). Review ONLY what the site flags:\n${flags}\nFix what needs it with ONE stage_shopping_list_edits call (patches by item id: round_up a fraction of something bought whole, merge two names that are the same thing, a note where it helps; leave what is fine), then say in one short line what you changed, or that it looks right. Don't recite the list, don't ask about optional items (the site asks about them next), don't offer Save or Finalise.`;
+          const note = `${await trayNote(await loadTray(), caller)}\nFinalise step (2): the site has built next week's shopping list from the recipes (call get_tray to see it, with item ids). Review ONLY what the site flags:\n${flags}\nFix what needs it with ONE stage_shopping_list_edits call (patches by item id: round_up a fraction of something bought whole, merge two names that are the same thing, a note where it helps; leave what is fine), then say in one short line what you changed, or that it looks right. Don't recite the list, don't mention ingredients without amounts (the site says so itself), don't ask about optional items (the site asks about them next), don't offer Save or Finalise.`;
           const held = (event: ChatEvent) => (event.type === "done" || event.type === "suggestions" ? undefined : emit(event));
           const result = await runChat({ caller, messages, page, emit: held, trace, model, apiKey: config.chatEditorKey, origin: originOf(request), extraNote: note, userText: storedUser.content, conversation: { id: conversation().id, title: conversation().title || title } });
           await markReviewed(caller, { flags: st.flagsOpen.map((f) => f.key) });
@@ -842,7 +844,7 @@ export async function POST(request: Request) {
             else target.content = target.content ? `${line}\n\n${target.content}` : line;
           }
           await store(produced);
-          await finish(await optionalStep(""), { prefix: result.reply ? "\n\n" : "" });
+          await finish(await optionalStep(gaps), { prefix: result.reply ? "\n\n" : "" });
         };
         try {
           if (isEditor) {

@@ -38,7 +38,7 @@ export async function optionalCard(optional: readonly OptionalItem[], edits: rea
     const url = i.photo?.status === "ready" && i.photo.path ? await signedPhotoUrl(i.photo.path).catch(() => "") : "";
     staged.set(slugify(i.op.title), { title: i.op.title, image: url || "" });
   }
-  const droppedIds = new Set(edits.filter((e) => e.drop).map((e) => e.drop));
+  const droppedIds = new Set([...edits.flatMap((e) => e.drop ?? []), ...dropped.map((o) => o.item)]);
   return {
     items: all.map((o) => ({
       item: o.item,

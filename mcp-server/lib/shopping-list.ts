@@ -15,7 +15,9 @@ import type {
   BuiltList,
   ListEdit,
   ListStatus,
+  OptionalAnswers,
   OptionalItem,
+  UnmeasuredRecipe,
   Remaining,
   ReviewFlag,
   Section,
@@ -156,17 +158,18 @@ export function validateServings(servings: Servings | undefined, allowed: Iterab
 }
 
 /** The stored file from validated sections: dates it, records the recipes and the plan, tidies every item. */
-export function assembleShoppingList(sections: ShoppingSectionInput[], slugs: string[], now = new Date(), servings: Servings = resolveServings(slugs)): StoredShoppingList {
+export function assembleShoppingList(sections: ShoppingSectionInput[], slugs: string[], now = new Date(), servings: Servings = resolveServings(slugs), optional: OptionalAnswers = {}): StoredShoppingList {
   return {
     updated: now.toISOString().slice(0, 10),
     recipes: [...slugs].sort(),
     servings,
+    ...(Object.keys(optional).length ? { optional } : {}),
     sections: sections.map((s) => ({
       name: s.name.trim(),
       items: s.items.map((item) => {
         const recipes = [...new Set(item.recipes || [])];
         const given = item.amounts;
-        const amounts = recipes.length > 1 && given ? Object.fromEntries(recipes.map((slug) => [slug, round(given[slug])])) : null;
+        const amounts = recipes.length > 1 && given ? Object.fromEntries(recipes.map((slug) => [slug, typeof given[slug] === "number" ? round(given[slug]) : null])) /* null: that recipe gives no amount */ : null;
         return {
           name: item.name.trim(),
           ...(item.quantity?.trim() ? { quantity: item.quantity.trim() } : {}),
@@ -504,6 +507,35 @@ export function listRows(recipes: Pick<BookRecipe, "slug" | "serves" | "ingredie
   return { rows, empty, problems };
 }
 
+/**
+ * Per recipe, its main ingredients with no amount ("Eggs, to taste"): they go on the list without a quantity and no servings change can scale
+ * them, so Finalise and a servings change say so. Not staples, pantry seasonings, optional lines or anything "to serve": those need none.
+ */
+export function unmeasuredMains(recipes: (Pick<BookRecipe, "slug" | "ingredients"> & { title?: string })[], catalogue: Catalogue): UnmeasuredRecipe[] {
+  return recipes.flatMap((r) => {
+    const lines = r.ingredients || [];
+    const measured = new Set(lines.filter((i) => i.amount !== undefined && i.amount !== null).map((i) => i.item));
+    const names = lines
+      .filter((i) => {
+        const entry = catalogue[i.item];
+        return entry && !entry.staple && !entry.skip && entry.section !== "Pantry" && !i.optional && !measured.has(i.item) && !/\bto serve\b|\bgarnish|\ba few\b|\bzest\b/i.test(`${i.name} ${i.note || ""}`);
+      })
+      .map((i) => i.name);
+    return names.length ? [{ slug: r.slug, title: r.title || r.slug, names: [...new Set(names)] }] : [];
+  });
+}
+
+const nameList = (names: string[]): string => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+/** The line about them, for the chat and the agents: "Breakfast Quesadillas has no amounts for eggs and milk: ...". */
+export const unmeasuredLine = (list: readonly UnmeasuredRecipe[]): string =>
+  list.length ? `${list.map((u) => `${u.title} has no amounts for ${nameList(u.names.map((n) => n.toLowerCase()))}`).join("; ")}, so the list shows no quantity for that, whatever the servings.` : "";
+
+/** The saved list's optional answers that still hold: every recipe that needs the item now was on that list too. */
+function savedAnswers(previous: ShoppingList | null, next: Pick<BookRecipe, "slug" | "ingredients">[]): OptionalAnswers {
+  const seen = new Set(previous?.recipes || []);
+  return Object.fromEntries(Object.entries(previous?.optional || {}).filter(([item]) => next.every((r) => seen.has(r.slug) || !(r.ingredients || []).some((i) => i.item === item))));
+}
+
 /** What a patch is called in the review and on the card, in plain words. */
 export function editLabel(edit: ListEdit, rows?: Map<string, ShoppingRow>): string {
   const name = (id: string) => rows?.get(id)?.name || id;
@@ -627,10 +659,18 @@ export function rowsToSections(rows: Map<string, ShoppingRow>): BuiltSection[] {
 
 /**
  * The whole list for next week: `recipes` (next week's, with their ingredients), the catalogue, and review patches. Resolves { sections,
- * rows (after the patches), optional: [{ item, name, quantity, recipes }] (items only optional ingredients need), flags, stale, empty, problems }.
+ * rows (after the patches), optional: [{ item, name, quantity, recipes }] (items only optional ingredients need), flags, unmeasured, stale, empty,
+ * problems }. `given`: answers to the optional items; a "drop" only leaves off an item that is still optional.
  */
-export function buildShoppingList(recipes: Pick<BookRecipe, "slug" | "serves" | "ingredients">[], catalogue: Catalogue, edits: ListEdit[] = [], plan: Plan = {}): BuiltList {
+export function buildShoppingList(recipes: (Pick<BookRecipe, "slug" | "serves" | "ingredients"> & { title?: string })[], catalogue: Catalogue, patches: ListEdit[] = [], plan: Plan = {}, given: OptionalAnswers = {}): BuiltList {
   const { rows: raw, empty, problems } = listRows(recipes, catalogue);
+  const patched = new Set(patches.map((e) => e.drop));
+  const answers: OptionalAnswers = {};
+  for (const r of raw.values()) {
+    const a = !r.optional ? undefined : patched.has(r.item) ? "drop" : given[r.item];
+    if (a) answers[r.item] = a;
+  }
+  const edits = [...patches, ...Object.keys(answers).filter((item) => answers[item] === "drop" && !patched.has(item)).map((item): ListEdit => ({ drop: item }))];
   const { rows, stale } = applyListEdits(raw, edits, plan);
   const sections = rowsToSections(rows);
   const quantityOf = new Map(sections.flatMap((s) => s.items).map((i) => [i.name, i.quantity]));
@@ -639,14 +679,15 @@ export function buildShoppingList(recipes: Pick<BookRecipe, "slug" | "serves" | 
   const droppedOptional = [...raw.values()]
     .filter((r) => r.optional && !rows.has(r.item) && edits.some((e) => e.drop === r.item))
     .map((r) => ({ item: r.item, name: r.name, quantity: rowsToSections(new Map([[r.item, r]]))[0]?.items[0]?.quantity || "", recipes: [...r.recipes].sort() }));
-  return { sections, rows, optional, droppedOptional, flags: reviewFlags(rows, empty, plan), stale, empty, problems };
+  return { sections, rows, optional, droppedOptional, flags: reviewFlags(rows, empty, plan), unmeasured: unmeasuredMains(recipes, catalogue), answers, stale, empty, problems };
 }
 
 /**
  * update_shopping_list with build: true: builds next week's list from the recipes in the ChangeSet (the batch's or tray's earlier changes
- * included), applies the review patches, and stages (or commits) it. Resolves { list, next, built, commit, subject }.
+ * included), applies the review patches, and stages (or commits) it. `optional` (the tray's) is the optional items card's answers: the ones saved
+ * with the list are then taken along, and all of them saved with the new one. Resolves { list, next, built, commit, subject }.
  */
-export async function buildAndSaveShoppingList({ edits = [] }: { edits?: ListEdit[] } = {}, batch: ChangeSet | null | undefined, servings: Servings = {}, caller: Caller | null | undefined) {
+export async function buildAndSaveShoppingList({ edits = [], optional }: { edits?: ListEdit[]; optional?: OptionalAnswers } = {}, batch: ChangeSet | null | undefined, servings: Servings = {}, caller: Caller | null | undefined) {
   assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
   const cs = batch || new ChangeSet();
   const book = await bookIngredients(cs);
@@ -658,11 +699,11 @@ export async function buildAndSaveShoppingList({ edits = [] }: { edits?: ListEdi
   validateServings(servings, slugs, "a next-week recipe");
   const previous = await readStoredList(cs);
   const plan = resolveServings(slugs, servings, previous?.servings);
-  const built = buildShoppingList(next, await loadCatalogue(cs), edits, plan);
+  const built = buildShoppingList(next, await loadCatalogue(cs), edits, plan, optional ? { ...savedAnswers(previous, next), ...optional } : {});
   if (built.problems.length) throw new ShoppingListError(`The list can't be built:\n- ${built.problems.join("\n- ")}\nFix those recipes' ingredients (update_recipe) first.`);
   if (!built.sections.length) throw new ShoppingListError(`Next week's recipes (${slugs.join(", ")}) have no ingredients recorded, so there is nothing to shop for.`);
   validateSections(built.sections); // a safety net: holds by construction
-  const list = assembleShoppingList(built.sections, slugs, new Date(), plan);
+  const list = assembleShoppingList(built.sections, slugs, new Date(), plan, optional ? built.answers : {});
   cs.write(SHOPPING_LIST_PATH, Buffer.from(serializeShoppingList(list)));
   const subject = `Update shopping list (${next.length} next-week recipe${next.length === 1 ? "" : "s"})`;
   const commit = batch ? null : await cs.commit(`${subject}\n\nBuilt from the recipes via the recipes MCP server.`, caller);
@@ -674,6 +715,7 @@ export function builtReport(built: BuiltList | null | undefined): string[] {
   if (!built) return [];
   return [
     ...(built.flags.length ? ["To review (patch with edits only if needed):", ...built.flags.map((f) => `- [${f.key}] ${f.text}`)] : ["Nothing flagged for review."]),
+    ...(built.unmeasured.length ? [`No amounts (tell the user): ${unmeasuredLine(built.unmeasured)}`] : []),
     ...(built.optional.length ? [`Optional items (only garnishes and extras need them; ask the user which to keep, all kept by default, and drop the others with edits: [{ drop: id }]): ${built.optional.map((o) => `${o.name} (${o.item})`).join(", ")}`] : []),
     ...(built.stale.length ? [`Patches that didn't apply: ${built.stale.map((x) => x.why).join("; ")}`] : []),
   ];

@@ -1,7 +1,7 @@
 # Model evals for the editor chat
 
 Before switching the editor chat to a different model (`CHAT_EDITOR_MODEL`), check it does the job as well as the current one. The
-test is `chat-editor-turns.json`: 18 real kinds of editor requests, each with what the chat must do, scored by code checks only.
+test is `chat-editor-turns.json`: 25 real kinds of editor requests, each with what the chat must do, scored by code checks only.
 
 ## What a case is
 
@@ -10,18 +10,20 @@ commit of `main`, and an item's `setup` changes it first (a recipe's fields, the
 staged through the real tools). GitHub and Supabase are faked in memory and photos come from the fake image API, so **only the model
 call is real and nothing is written anywhere** (`scripts/eval/harness.ts`).
 
-- `input`: `page` (as the browser sends it), `message`, `setup`. `history` must be empty for now.
+- `input`: `page` (as the browser sends it), `message`, `setup`; `action: "finalise"` taps Finalise list instead of sending the message. `history` must be empty for now.
 - `expectedOutput.tools`: calls that must happen (successfully). `args` are compared field by field (arrays exactly; `match: "same-set"`
   ignores order; `match: "exact"` also refuses extra keys inside the listed fields); `argsContain` only needs the listed elements;
   `anyOf` accepts any of several.
 - `forbiddenTools` (`stage_*` = any staging tool), `order`, and `reply` rules (`mentions`, `mentionsOneOfEach`, `mustNotMention`,
   `links` / `mustNotLink`: links in the text, cards and open buttons; `matches`: a regex). `show_recipes` is judged by the cards
   shown: a slug the server corrected to the real recipe counts as that recipe (the model's own are kept in `sent_slugs`).
+- `chipActions` (`finalise_plan`, `apply_plan`: a real button among the chips the user saw) and `tray` (items the tray must hold after the
+  turn, `{ kind, op }`, matched as a subset).
 - `metadata.note`: why the expectation is what it is. Read it before changing one.
 
 ## The checks (`scripts/eval/checks.ts`)
 
-Per case: `right_tools`, `no_forbidden_tool`, `order` (when given), `reply_ok`, `no_error` (no refused or failed tool left unfixed, not
+Per case: `right_tools`, `no_forbidden_tool`, `order`, `right_chips`, `right_tray` (when given), `reply_ok`, `no_error` (no refused or failed tool left unfixed, not
 cut off, not empty), `says_tray_not_site`, and **`passed`** = all of those. `has_chips` (the model offered chips itself) is reported
 separately and isn't part of `passed`: the server adds chips when the model doesn't. Per run: `pass_rate`, `p50_seconds`; Langfuse adds
 cost and latency from the traces.

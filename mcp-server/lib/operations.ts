@@ -63,7 +63,7 @@ export async function runOperation(op: TrayOp, cs: ChangeSet, caller: Caller | n
     case "update_shopping_list": {
       // build: true (docs/structured-ingredients.md 3): the server adds up next week's recipes; `sections` is the older, agent-written list
       if (!op.build === !op.sections) throw new UserError("update_shopping_list: pass build: true (the server builds the list), or sections, not both");
-      const builtList = op.build ? await buildAndSaveShoppingList({ edits: op.edits }, cs, op.servings, caller) : undefined;
+      const builtList = op.build ? await buildAndSaveShoppingList({ edits: op.edits, optional: op.optional }, cs, op.servings, caller) : undefined;
       const r = builtList ?? (await updateShoppingList(op.sections ?? [], cs, op.servings, caller));
       const items = r.list.sections.reduce((n, sec) => n + sec.items.length, 0);
       const plan = Object.entries(r.list.servings).map(([slug, n]) => `${slug} x${n}`).join(", ");

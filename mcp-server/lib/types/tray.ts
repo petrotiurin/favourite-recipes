@@ -1,4 +1,4 @@
-import type { BuiltList, ListEdit, OptionalItem, ReviewFlag, Servings, ShoppingList, ShoppingSectionInput, StockUpdate } from "./shopping.ts";
+import type { BuiltList, ListEdit, OptionalAnswers, OptionalItem, ReviewFlag, Servings, ShoppingList, ShoppingSectionInput, StockUpdate } from "./shopping.ts";
 import type { CatalogueChange } from "./catalogue.ts";
 import type { Week } from "./common.ts";
 import type { CreateRecipeInput, RecipeFrontmatter, UpdateRecipeInput } from "./recipe.ts";
@@ -38,6 +38,8 @@ export interface ShoppingListOp {
   edits?: ListEdit[];
   sections?: ShoppingSectionInput[];
   servings?: Servings;
+  /** The optional items card's answers (tray only). Set, even empty: the answers saved with the list apply too, and these are saved with it. */
+  optional?: OptionalAnswers;
 }
 export interface CatalogueOp {
   action: "update_catalogue";

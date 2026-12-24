@@ -1,4 +1,4 @@
-import { config, COURSES, CARD_ASPECT } from "./config.ts";
+import { config, COURSES, CARD_ASPECT, SHOPPING_LIST_PATH } from "./config.ts";
 import { cached } from "./cache.ts";
 import { ChangeSet, isAllowedPath, assertCanCommit } from "./github.ts";
 import type { FileChange } from "./github.ts";
@@ -19,6 +19,7 @@ import {
 } from "./recipe-format.ts";
 import { loadCatalogue, writeCatalogue, checkIngredients, applyCatalogueChanges, CatalogueError } from "./catalogue.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
+import { loadShoppingList } from "../../shared/shopping-list.ts";
 import type { CatalogueChange, CatalogueChangesResult } from "./types/catalogue.ts";
 import type { Caller, Week } from "./types/common.ts";
 import type {
@@ -584,6 +585,12 @@ export async function startNextWeek(options: StartNextWeekOptions | string[] = {
   const thisWeek = [...report.started, ...report.stayed, ...report.carried];
   const subject = `Start next week (${thisWeek.length} recipe${thisWeek.length === 1 ? "" : "s"} this week)`;
   if (!writes) return { ...report, thisWeek, commit: null, subject: null };
+  // the optional items' answers saved with the list were for the week that just moved up: next week's list asks afresh
+  const list = loadShoppingList((await cs.read(SHOPPING_LIST_PATH))?.toString("utf8"));
+  if (list?.optional) {
+    const { optional: _answers, ...rest } = list;
+    cs.write(SHOPPING_LIST_PATH, Buffer.from(`${JSON.stringify(rest, null, 2)}\n`));
+  }
   const commit = batch ? null : await cs.commit(subject + via("Switched"), caller);
   return { ...report, thisWeek, commit, subject };
 }

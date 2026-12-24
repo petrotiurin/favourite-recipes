@@ -99,12 +99,24 @@ export interface BuiltSection {
 }
 
 /** What buildShoppingList resolves. */
+export interface UnmeasuredRecipe {
+  slug: string;
+  title: string;
+  /** The ingredients' names. */
+  names: string[];
+}
+/** Catalogue id -> kept or left off (the optional items card). */
+export type OptionalAnswers = Record<string, "keep" | "drop">;
 export interface BuiltList {
   sections: BuiltSection[];
   rows: Map<string, ShoppingRow>;
   optional: OptionalItem[];
   droppedOptional: OptionalItem[];
   flags: ReviewFlag[];
+  /** Per recipe, the main ingredients with no amount: on the list without a quantity, whatever the servings. */
+  unmeasured: UnmeasuredRecipe[];
+  /** The answers known for the week's optional items (this review's and those saved with the list), by item id. */
+  answers: OptionalAnswers;
   stale: StaleEdit[];
   /** Slugs of recipes with no ingredients recorded. */
   empty: string[];
