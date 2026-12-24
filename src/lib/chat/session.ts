@@ -3,7 +3,8 @@
 import type { AuthInfo, Session } from "../auth.ts";
 import type { ChatApp, Locked } from "./app.ts";
 import { cleanPhotos, cleanServerMessages, type Feedback, type Message } from "./clean.ts";
-import { clearTray, loadTray } from "./tray.ts";
+import { clearTray, loadTray, renderTray } from "./tray.ts";
+import { cleanCount } from "./tray-data.ts";
 import { paintShelf, schedulePhotoPoll } from "./photos.ts";
 import { EDITOR_KEY, PENDING_KEY, SIGNIN_PENDING_MS, loadUi, publicKnown, readJson, rememberPublic, writeJson } from "./storage.ts";
 import { resumePending } from "./turn.ts";
@@ -100,7 +101,8 @@ export function goPublic(app: ChatApp, opts?: { keepEmail?: string }): void {
   app.renderAll();
 }
 
-export function enterEditor(app: ChatApp): void {
+/** trayCount: how many changes the server said wait in the tray, for the strip's loading state while the tray itself loads. */
+export function enterEditor(app: ChatApp, trayCount = 0): void {
   if (app.mode === "editor" && app.chat.server) {
     app.paintHeader();
     return;
@@ -126,6 +128,8 @@ export function enterEditor(app: ChatApp): void {
   app.chat = { server: true, id: null, title: "", messages: [] };
   app.paintHeader();
   app.renderAll();
+  app.trayExpected = trayCount;
+  renderTray(app);
   void loadTray(app);
   if (wantId) void loadConversation(app, wantId).then(() => resumePending(app));
 }
@@ -212,7 +216,7 @@ export function refreshMe(app: ChatApp): Promise<void> {
       return res.json();
     })
     .then(
-      (j: { signedIn?: boolean; email?: unknown; role?: string; public_enabled?: boolean; last_reply?: { at?: unknown; conversation_id?: unknown } }) => {
+      (j: { signedIn?: boolean; email?: unknown; role?: string; public_enabled?: boolean; last_reply?: { at?: unknown; conversation_id?: unknown }; tray?: unknown }) => {
         if (seq !== app.meSeq) return; // a newer check (a sign-in, a retry) answers instead
         stopMeRetry(app);
         app.me = { signedIn: !!j.signedIn, email: String(j.email || "") };
@@ -232,7 +236,7 @@ export function refreshMe(app: ChatApp): Promise<void> {
         }
         if (j.role === "editor") {
           app.locked = app.locked === "off" ? null : app.locked;
-          enterEditor(app);
+          enterEditor(app, cleanCount(j.tray));
         } else if (j.public_enabled === false) {
           app.lock(j.signedIn ? "account" : "signin"); // editors only: this account (or no account) can't use it
         } else {

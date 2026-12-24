@@ -382,7 +382,9 @@ can't be reached (a phone offline for a moment, a server error) the chat is the 
 under the header says the sign-in couldn't be checked, and it is asked again quietly on a timer,
 on opening the panel, on coming back to the page and on coming back online; once the server says
 editor, the editor's chat and the tray load. A failed tray load is retried the same way (`src/lib/chat/session.ts`
-`refreshMe`, `src/lib/chat/tray.ts` `loadTray`).
+`refreshMe`, `src/lib/chat/tray.ts` `loadTray`). For an editor, and only an editor (a visitor's check never reads the
+database), "who am I" also says how many changes wait in the tray (`tray: { count }`, `trayCount()` in `lib/tray-store.ts`, read fresh), so until
+the tray itself has loaded the strip shows that number, placeholder cards and a disabled button; an empty tray shows nothing.
 
 #### Photos are generated when a recipe is staged (decided)
 

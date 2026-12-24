@@ -105,7 +105,7 @@ const textOf = (evs: any) => evs.filter((e: any) => e.name === "text").map((e: a
 
 test("/chat/me: no token is a visitor, an editor's email in EDITORS is an editor, a stranger is a signed-in visitor, a bad token is 401", async () => {
   assert.deepEqual(await (await call("GET", "/chat/me")).json(), { role: "public", signedIn: false, public_enabled: true });
-  assert.deepEqual(await (await call("GET", "/chat/me", { token: "owner-token" })).json(), { role: "editor", signedIn: true, public_enabled: true, email: "owner@example.com" });
+  assert.deepEqual(await (await call("GET", "/chat/me", { token: "owner-token" })).json(), { role: "editor", signedIn: true, public_enabled: true, email: "owner@example.com", tray: { count: 0 } });
   assert.deepEqual(await (await call("GET", "/chat/me", { token: "stranger-token" })).json(), { role: "public", signedIn: true, public_enabled: true, email: "stranger@example.com" });
   assert.equal((await call("GET", "/chat/me", { token: "nope" })).status, 401);
 });

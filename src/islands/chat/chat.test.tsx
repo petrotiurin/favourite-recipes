@@ -754,6 +754,48 @@ describe("the plan tray", () => {
     expect($$(".tray-card").length).toBe(2);
   });
 
+  it("while the tray loads: the number /chat/me gave, placeholder cards and a button that waits; then the cards", async () => {
+    let answer: (r: Response) => void = () => {};
+    route("GET", `${API}/me`, json({ signedIn: true, email: "owner@example.com", role: "editor", tray: { count: 6 } }));
+    route("GET", `${API}/plan`, () => new Promise<Response>((r) => (answer = r)));
+    await mount();
+    await click($(".chat-bubble"));
+    expect($(".chat-tray")!.hidden).toBe(false);
+    expect($(".chat-tray")!.getAttribute("aria-busy")).toBe("true");
+    expect(text(".tray-head-label")).toBe("Tray · 6 changes");
+    expect($$(".tray-card.is-loading").length).toBe(4);
+    expect(text(".tray-go")).toBe("Loading the tray…");
+    expect($<HTMLButtonElement>(".tray-go")!.disabled).toBe(true);
+    await click($(".tray-head"));
+    expect($(".chat-tray")!.className, "it folds like the loaded one").toBe("chat-tray is-folded");
+    await click($(".tray-head"));
+    answer(json(trayOf([newItem, listItem])));
+    await settle();
+    expect($$(".tray-card.is-loading").length).toBe(0);
+    expect($$(".tray-card").length).toBe(2);
+    expect($(".chat-tray")!.hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("the tray was emptied meanwhile, or is refused: the loading state goes", async () => {
+    route("GET", `${API}/me`, json({ signedIn: true, email: "owner@example.com", role: "editor", tray: { count: 2 } }));
+    route("GET", `${API}/plan`, json({ tray: null, reading: [] }));
+    await mount();
+    await click($(".chat-bubble"));
+    expect($(".chat-tray")!.hidden).toBe(true);
+    route("GET", `${API}/plan`, json({ error: "no" }, 403));
+    await reload();
+    expect($(".chat-tray")!.hidden).toBe(true);
+  });
+
+  it("the tray can't be loaded: the loading state says it is trying again", async () => {
+    route("GET", `${API}/me`, json({ signedIn: true, email: "owner@example.com", role: "editor", tray: { count: 1 } }));
+    route("GET", `${API}/plan`, json({ error: "Upstream timeout" }, 504));
+    await mount();
+    await click($(".chat-bubble"));
+    expect(text(".tray-head-label")).toBe("Tray · 1 change");
+    expect(text(".tray-go")).toBe("Couldn't load the tray. Trying again…");
+  });
+
   it("a tray load that fails is tried again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     route("GET", `${API}/plan`, json({ error: "Upstream timeout" }, 504));

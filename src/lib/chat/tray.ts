@@ -25,14 +25,14 @@ function setManualFold(app: ChatApp, on: boolean): void {
 export function setAutoFold(app: ChatApp, on: boolean): void {
   if (app.autoFold === on) return;
   app.autoFold = on;
-  if (app.trayData) renderTray(app);
+  if (app.trayData || app.trayExpected) renderTray(app);
 }
 export function trayFolded(app: ChatApp): boolean {
   return app.trayManualFold || (app.keyboardOpen && !app.keyboardForcedOpen) || ((app.autoFold || app.reviewLive()) && !app.autoFoldSuppressed && narrowScreen(app));
 }
 export function keyboardUnfold(app: ChatApp): void {
   if (app.keyboardOpen) app.keyboardForcedOpen = true; // a fold the reader chose themselves stays
-  if (app.trayData) renderTray(app);
+  if (app.trayData || app.trayExpected) renderTray(app);
 }
 
 /** A tap on the strip's head: folds or unfolds it. */
@@ -58,10 +58,18 @@ export function renderTray(app: ChatApp, opts?: { highlight?: boolean; seen?: Re
   app.trayPressed.clear();
   const gen = ++app.trayGen;
   const data = app.trayData;
-  const base = { reading: app.trayReading, gen, folded: false, label: "", changedDot: false, balance: "", notice: "", button: { kind: "blocked" as const, label: "" }, items: [], detail: null, msg: "", blocked: "", waitNote: "", goDisabled: true };
+  const base = { reading: app.trayReading, gen, folded: false, label: "", changedDot: false, balance: "", notice: "", button: { kind: "blocked" as const, label: "" }, items: [], detail: null, msg: "", blocked: "", waitNote: "", goDisabled: true, loading: 0 };
   if (app.mode === "editor" && app.trayReading.length && (!data || !data.count)) {
     // nothing staged yet, but photos are being read (someone's): the strip says so, nothing to save
     app.tray = { ...base, hidden: false, readingOnly: true };
+    app.redraw();
+    return;
+  }
+  if (app.mode === "editor" && !data && app.trayExpected) {
+    // the server said there are changes and they are still on their way: their number, placeholder cards and a button that waits
+    const label = trayLine({ count: app.trayExpected, expires_day: "" }, true);
+    const waiting = app.trayFailures ? "Couldn't load the tray. Trying again…" : "Loading the tray…";
+    app.tray = { ...base, hidden: false, readingOnly: false, folded: trayFolded(app), label, button: { kind: "blocked", label: waiting }, loading: app.trayExpected };
     app.redraw();
     return;
   }
@@ -146,6 +154,7 @@ function applyTray(app: ChatApp, j: TrayAnswer, opts?: { highlight?: boolean }):
   if (next) next.items.forEach((i) => (seen[i.id] = true));
   if (!wasSeen && o && o.highlight === undefined) o = {};
   app.trayData = next;
+  app.trayExpected = 0;
   const landed = !!wasSeen && !!next && next.items.some((i) => !wasSeen[i.id]);
   const gone = !!wasSeen && Object.keys(wasSeen).some((id) => !seen[id]);
   if (landed) app.autoFold = false; // something new landed: show it (unless the reader folded it: then the dot says so)
@@ -174,6 +183,8 @@ export function loadTray(app: ChatApp, opts?: { highlight?: boolean }): Promise<
     if (seq !== app.traySeq) return;
     if ("retry" in j) {
       if (j.retry) retryTray(app);
+      else app.trayExpected = 0; // refused: nothing is coming
+      if (!app.trayData) renderTray(app);
       return;
     }
     app.trayFailures = 0;
@@ -222,6 +233,7 @@ export function clearTray(app: ChatApp): void {
   app.trayReading = [];
   app.traySeen = null;
   app.trayFailures = 0;
+  app.trayExpected = 0;
   app.trayMsg = "";
   app.trayDetail = null;
   clearTimeout(app.trayTimer);

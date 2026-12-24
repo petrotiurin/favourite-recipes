@@ -27,6 +27,7 @@ export async function readTray(): Promise<TrayRow | null> {
 /** How long a read of the tray's size is reused: an agent checking for an unsaved tray (to remind the family) can ask as often as it likes. */
 export const TRAY_SIZE_TTL_MS = 5 * 60 * 1000;
 const TRAY_SIZE_KEY = "tray-size";
+const SIZE_COLUMNS = "items,status,created_at,updated_at,expires_at";
 
 /** The tray in numbers, without its contents: what an agent needs to tell whether changes are waiting to be saved. */
 export interface TraySize {
@@ -64,11 +65,17 @@ export function traySize(): Promise<TraySize> {
   return cached(
     TRAY_SIZE_KEY,
     async () => {
-      const found = await rows<Pick<TrayRow, "items" | "status" | "created_at" | "updated_at" | "expires_at">>("trays", { query: q({ select: "items,status,created_at,updated_at,expires_at", limit: "1" }) });
+      const found = await rows<Pick<TrayRow, "items" | "status" | "created_at" | "updated_at" | "expires_at">>("trays", { query: q({ select: SIZE_COLUMNS, limit: "1" }) });
       return sizeOf(found[0] || null, clock.now());
     },
     { ttl: TRAY_SIZE_TTL_MS, now: () => clock.now() }
   );
+}
+
+/** How many changes wait in the tray right now, read fresh (get_tray_size's cache can be minutes behind another instance): what GET /chat/me tells an editor's panel. */
+export async function trayCount(): Promise<number> {
+  const found = await rows<Pick<TrayRow, "items" | "status" | "created_at" | "updated_at" | "expires_at">>("trays", { query: q({ select: SIZE_COLUMNS, limit: "1" }) });
+  return sizeOf(found[0] || null, clock.now()).count;
 }
 
 const forgetSize = () => forget(TRAY_SIZE_KEY);

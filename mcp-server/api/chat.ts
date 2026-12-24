@@ -24,6 +24,7 @@ import { isNotYet, isJustAdd, promoteQuestionOpen, NOT_YET_REPLY, JUST_ADD_REPLY
 import { applyPlan, pagesLive, PlanError } from "../lib/plan-apply.ts";
 import { unmeasuredLine } from "../lib/shopping-list.ts";
 import { sanitizeUploads, storeUploads, signedUploadUrl, removeConversationUploads, sweepOrphans, isUploadPath, UploadError, MAX_IMAGES } from "../lib/chat-uploads.ts";
+import { trayCount } from "../lib/tray-store.ts";
 import { background } from "../lib/background.ts";
 import { readsOf, statusOf, progressNote, enqueuePhotos, readingEntries, kick, drain, internalSecretOk } from "../lib/photo-queue.ts";
 import { runFollowUp, afterTurn, TURN_LOCK_MS } from "../lib/follow-up.ts";
@@ -58,7 +59,7 @@ import {
 // The site's chat widget (templates/chat.js) talks to this function. Routes (all under /chat, see vercel.json):
 //   POST   /chat                      one chat turn, streamed as Server-Sent Events (below). An editor may add `images` (up to 4 data URLs, re-encoded
 //                                     and stored server-side); anyone else sending images gets a 403
-//   GET    /chat/me                   who the server thinks the caller is: { role: "public" | "editor", signedIn, email? }
+//   GET    /chat/me                   who the server thinks the caller is: { role: "public" | "editor", signedIn, email?, last_reply?, tray?: { count } } (the last two for editors)
 //   GET    /chat/conversations        an editor's own chats (title, last updated, when each expires)
 //   GET    /chat/conversations/:id    one of them, as the panel shows it
 //   DELETE /chat/conversations/:id    delete one
@@ -192,8 +193,15 @@ export async function GET(request: Request) {
     if (who.refusal) return reply({ error: who.refusal.error }, who.refusal.status);
     const user = who.user;
     let last: Awaited<ReturnType<typeof lastReply>> = null;
-    if (user?.isEditor && storeConfigured()) last = await lastReply(user.userId).catch(() => null); // the bubble's dot on a new page
-    return reply({ role: user?.isEditor ? "editor" : "public", signedIn: !!user, public_enabled: publicChatEnabled(), ...(user ? { email: user.email } : {}), ...(last ? { last_reply: last } : {}) });
+    let count: number | null = null;
+    // Editors only: a visitor, or an account that can't edit, never makes us read the database here.
+    if (user?.isEditor && storeConfigured()) {
+      [last, count] = await Promise.all([
+        lastReply(user.userId).catch(() => null), // the bubble's dot on a new page
+        trayCount().catch(() => null), // the tray strip's loading state, while GET /chat/plan is on its way
+      ]);
+    }
+    return reply({ role: user?.isEditor ? "editor" : "public", signedIn: !!user, public_enabled: publicChatEnabled(), ...(user ? { email: user.email } : {}), ...(last ? { last_reply: last } : {}), ...(count === null ? {} : { tray: { count } }) });
   }
   if (route === "conversations" || route.startsWith("conversations/")) {
     const editor = await requireEditor(request, reply);

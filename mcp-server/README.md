@@ -156,6 +156,7 @@ Sign-in (the stocktake and the chat): a Supabase project with email sign-in, sig
 Deploys are configured as follows:
 
 - The Vercel project's Root Directory is `mcp-server`.
+- The functions run in Paris (`regions: ["cdg1"]` in `vercel.json`), next to the Supabase project (eu-west-3): a request makes several database calls one after the other, and from Vercel's default region in the US each took about 0.3 s. If the Supabase project moves, move this too.
 - `vercel.json`'s `ignoreCommand` skips any deploy whose commit doesn't touch this folder, so recipe commits made by the MCP don't redeploy it.
 - Only `main` deploys (`vercel.json`'s `git.deploymentEnabled`): pushes to other branches make no preview deployment. Every deployment Vercel keeps counts towards the Hobby plan's 10 GB of Function Storage (about 65 MB each, with `sharp`), and the previews from feature branches had filled 75% of it. Test a branch with `npm run dev` instead; to get one preview, deploy it by hand (`vercel deploy` from `mcp-server/`).
 - The Pages workflow ignores `mcp-server/**`.

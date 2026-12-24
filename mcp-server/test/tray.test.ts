@@ -1168,3 +1168,31 @@ test("scale_recipe for a planned recipe points an editor to its planned servings
   assert.match(await text(ed), /planned for next week.*stage_set_shopping_servings/);
   assert.doesNotMatch(await text(tools.makeCaller({ role: "public" })), /planned for next week/);
 });
+
+// --- GET /chat/me: the tray's count ----------------------------------------------------------------------------------------
+
+test("GET /chat/me tells an editor how many changes wait in the tray, read fresh; visitors and other accounts get none and cause no database read", async () => {
+  const me = async (token?: string) => (await call("GET", "/chat/me", { token })).json();
+  assert.deepEqual((await me("owner-token")).tray, { count: 0 });
+  await say("add a new recipe: test pasta");
+  assert.deepEqual((await me("partner-token")).tray, { count: 2 }, "the household's tray, whoever staged it");
+  trayRow().items = trayRow().items.slice(0, 1); // another instance changed it
+  assert.deepEqual((await me("owner-token")).tray, { count: 1 }, "never a cached count");
+
+  const fetchBefore = supabase.fetch;
+  let dbReads = 0;
+  supabase.fetch = (url: any, init: any) => {
+    if (String(url).includes("/rest/v1/")) dbReads++;
+    return fetchBefore(url, init);
+  };
+  assert.equal("tray" in (await me()), false);
+  assert.equal("tray" in (await me("stranger-token")), false);
+  assert.equal(dbReads, 0, "only an editor's check reads the database");
+
+  // the tray can't be read: who they are is still answered, without a count
+  supabase.fetch = (url: any, init: any) => (String(url).includes("/rest/v1/trays") ? Promise.reject(new Error("down")) : fetchBefore(url, init));
+  const partial = await me("owner-token");
+  assert.equal(partial.role, "editor");
+  assert.equal("tray" in partial, false);
+  supabase.fetch = fetchBefore;
+});

@@ -133,11 +133,29 @@ function Detail({ app, item }: { app: ChatApp; item: TrayItem }) {
   );
 }
 
+/** Stands in for the cards while the tray loads (about as tall as a usual row, so little moves when they arrive). */
+function LoadingCards({ count }: { count: number }) {
+  return (
+    <div class="tray-cards" aria-hidden="true">
+      {Array.from({ length: Math.min(count, 4) }, (_, i) => (
+        <div key={i} class="tray-card is-loading">
+          <div class="tray-card-main">
+            <div class="tray-thumb" />
+            <span class="tray-bar" />
+            <span class="tray-bar" />
+            <span class="tray-bar is-short" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Tray({ app }: { app: ChatApp }) {
   const t = app.tray;
   const hidden = !t || t.hidden;
   return (
-    <section class={`chat-tray${t && t.folded ? " is-folded" : ""}`} aria-label="Plan tray" hidden={hidden} ref={(el) => { app.els.tray = el; }}>
+    <section class={`chat-tray${t && t.folded ? " is-folded" : ""}`} aria-label="Plan tray" aria-busy={t && t.loading ? "true" : undefined} hidden={hidden} ref={(el) => { app.els.tray = el; }}>
       {t && !t.hidden && t.readingOnly && <ReadingLines reading={t.reading} />}
       {t && !t.hidden && !t.readingOnly && (
         <>
@@ -169,9 +187,13 @@ export function Tray({ app }: { app: ChatApp }) {
                     )}
                   </div>
                 )}
-                <div class="tray-cards" role="list" aria-label="Changes in the tray">
-                  {t.items.map(({ item, isNew }) => <Card key={`${t.gen}:${item.id}`} app={app} item={item} isNew={isNew} />)}
-                </div>
+                {t.loading > 0 ? (
+                  <LoadingCards count={t.loading} />
+                ) : (
+                  <div class="tray-cards" role="list" aria-label="Changes in the tray">
+                    {t.items.map(({ item, isNew }) => <Card key={`${t.gen}:${item.id}`} app={app} item={item} isNew={isNew} />)}
+                  </div>
+                )}
                 {t.detail && <Detail key={`${t.gen}:d`} app={app} item={t.detail} />}
                 {t.msg ? <p class="tray-msg" role="status">{t.msg}</p> : t.blocked ? <p class="tray-msg">{t.blocked}</p> : null}
                 {t.waitNote && <p class="tray-msg tray-wait">{t.waitNote}</p>}
