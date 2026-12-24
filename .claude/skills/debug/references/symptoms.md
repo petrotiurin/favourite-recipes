@@ -49,6 +49,10 @@ exact text when a line isn't here; these are the ones that come up.
 
 - `status = 'finalising'` that never ends: a Finalise turn was killed (function timeout). It counts as collecting again after 6
   minutes (`FINALISE_STALE_MS` in `lib/tray.ts`).
+- "Why has X no quantity?": the recipe gives no amount for it ("to taste"), so no servings change can scale it. The bot says so when
+  servings are set and at Finalise (`unmeasuredMains`); the fix is amounts in the recipe.
+- "Why wasn't I asked about the optional items?" / an item is missing: answered earlier this week, kept in `optional` in
+  `shopping-list.json`; the List card names what was left off.
 - Save answers 409: the tray changed since the panel loaded (optimistic `version`), the shopping list changed since a stocktake
   was staged, or a clash with the repo (Langfuse `tray-clash` event). `lib/plan-apply.ts`.
 - `expires_at` passed: the tray is 7 days old and is treated as empty.

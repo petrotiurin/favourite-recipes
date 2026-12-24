@@ -84,7 +84,8 @@ background (`lib/tray-photos.ts`: the source page's og:image / JSON-LD image, fe
 reports `balance` (recipes, dinners, average kcal, total minutes of next week after Save, `weekBalance`).
 
 **The list in the tray** is the server's: whenever the tray changes next week a List card is added and rebuilt with every tray write
-(`withList` / `checkItems` / `listState` in `lib/tray.ts`), so it is never out of date. Planned servings can be staged at any time.
+(`withList` / `checkItems` / `listState` in `lib/tray.ts`), so it is never out of date. Planned servings can be staged at any time. A recipe put in next week whose
+`serves` differs from its plan says so on its card and in the bot's line ("recipe serves 1, scaled to 4"; `servingsWords` in `lib/tray.ts`).
 
 **Finalise list** (`POST /chat { action: "finalise" }`) is a review: the promote question only if next week on the site has recipes and the tray adds more to it (`plansNextWeek`; a fix to a planned recipe goes straight to the review);
 the model only when the server flags something (`reviewFlags`), answering with ONE `stage_shopping_list_edits` (patches, stored on the
@@ -92,7 +93,8 @@ List card and re-applied by item id; `remember: true` on a merge / move / rename
 card); then the **optional items card** (`lib/optional-review.ts`, `POST /chat { action: "review_optional", answers: { item: "keep" | "drop" } }`,
 once only, no model call; the model's UI tool `review_optional` shows it again; drops are this week's patches only; the panel draws it
 in `src/islands/chat/Review.tsx`, `OptionalView`, `.chat-optional`); then Save. A later change keeps Save unless it brings a new
-flag or optional item. "No, just add these" to the promote question (next week keeps its recipes, the tray's join it, on to the review) and a typed
+flag or optional item. The optional answers are saved with the list (`optional` in `shopping-list.json`), so another change to the same week asks only about
+items a new recipe needs; the week switch clears them. Main ingredients without amounts are named by the site at the end of the review (`unmeasuredMains`), no model call. "No, just add these" to the promote question (next week keeps its recipes, the tray's join it, on to the review) and a typed
 "not yet" (nothing changes, Finalise stops) are answered by the server without a model call (`lib/shortcuts.ts`, which also fixes the question's two options), and so
 is "Start next week" (or "Promote it") as the answer to that question: the server shows the **week switch card** (`lib/draft-review.ts`,
 `.chat-switch` in `src/islands/chat/Review.tsx`) and stages NOTHING yet. Asking to start next week any other way ("promote next week",
@@ -112,7 +114,7 @@ shows the same card; drafts are never asked about one by one. The picks made so 
 (`lib/plan-apply.ts`) with the photos, then the tray is emptied and a summary is posted into the chat (written by `chatLine` in
 `lib/plan-apply.ts`: titles, plain words; `/mcp`'s batch_changes text is separate; new recipes "Publishing…" until `GET /chat/status`
 sees their page). "Save now" (`{ item_id }`) is for quick fixes only (`saveNowRule`). Action chips that commit have fixed labels;
-plain "Save to site" / "Finalise list" reply chips become the real action chips when the tray allows them (`trayAction`), and answers
+plain "Save to site" / "Finalise list" reply chips, and links with those labels, become the real action chips when the tray allows them (`trayAction`), and answers
 of earlier questions are never suggestions. Other routes: `GET /chat/plan`, `DELETE /chat/plan/items/:id`,
 `POST /chat/plan/items/:id/photo`.
 

@@ -13,6 +13,7 @@ import type { ReadCache } from "./github.ts";
 import { errorMessage } from "./errors.ts";
 import { slugify, tidyTitle, parseRecipe, ingredientsOf } from "./recipe-format.ts";
 import { ingredientText } from "../../shared/ingredient-line.ts";
+import { DEFAULT_SERVINGS } from "../../shared/servings.ts";
 import { listRecipes, isNextWeek, isDraft, recipeSummaries, removeDraft, startNextWeek, UserError } from "./recipes.ts";
 import { ShoppingListError, sameEdit, editLabel } from "./shopping-list.ts";
 import { runOperation } from "./operations.ts";
@@ -219,7 +220,7 @@ export const LIST_REASON = "built from next week's recipes";
 export function withList(items: TrayItem[], nextSlugs: string[], caller: Caller): TrayItem[] {
   const list = items.find((i) => i.kind === "list");
   const needs = needsList(items, nextSlugs);
-  if (needs && !list) return [...items, makeItem({ action: "update_shopping_list", build: true, edits: [] }, { caller, reason: LIST_REASON, extra: { reviewed: null } })];
+  if (needs && !list) return [...items, makeItem({ action: "update_shopping_list", build: true, edits: [], optional: {} }, { caller, reason: LIST_REASON, extra: { reviewed: null } })];
   if (!needs && list) return items.filter((i) => i !== list);
   return items;
 }
@@ -236,10 +237,22 @@ export function listState(items: TrayItem[], results: Map<string, ReplayResult> 
   const built = r?.result?.built || null;
   const rev = list.reviewed || null;
   const flagsOpen = built ? built.flags.filter((f) => !rev?.flags?.includes(f.key)) : [];
-  const optionalOpen = built ? built.optional.filter((o) => !rev?.optional?.includes(o.item)) : [];
+  const optionalOpen = built ? built.optional.filter((o) => !rev?.optional?.includes(o.item) && !built.answers[o.item]) : []; // answered here, or when this week's list was saved
   const error = r?.error || null;
   return { needs: true, list, built, error, reviewed: !!rev && !error && !flagsOpen.length && !optionalOpen.length, flagsOpen, optionalOpen };
 }
+
+/** slug -> the servings next week's recipes are planned for after Save: the tray's list, with a staged servings card on top. Empty without a list in the tray. */
+export function plannedServings(items: TrayItem[], results: Map<string, ReplayResult> | undefined): Record<string, number> {
+  const list = items.find((i) => i.kind === "list");
+  const stored = list && results?.get(list.id)?.result?.list;
+  if (!stored) return {};
+  const staged = items.find((i): i is TrayItemOf<"servings"> => i.kind === "servings")?.op.servings || {};
+  return Object.fromEntries((stored.recipes || []).map((slug) => [slug, staged[slug] ?? stored.servings?.[slug] ?? DEFAULT_SERVINGS]));
+}
+
+/** "recipe serves 1, scaled to 4", or "" when it's planned for what the recipe serves (or not planned). */
+export const servingsWords = (serves: number | undefined, planned: number | undefined): string => (serves && planned && serves !== planned ? `recipe serves ${serves}, scaled to ${planned}` : "");
 
 // A Finalise turn sets "finalising" and settles it when it ends. One that never ended (its function was killed) must not leave the tray without
 // its button for good: past any turn's lifetime (Vercel's maxDuration is 300s) the flag no longer counts.
@@ -413,7 +426,7 @@ function planChange(items: TrayItem[], op: TrayOp, { caller, reason, base, photo
         const merged = { ...old, op: { ...old.op, edits: [...kept, ...edits] }, error: null };
         return { items: items.map((i) => (i === old ? merged : i)), item: merged, message: edits.length ? `Staged ${edits.length} change${edits.length === 1 ? "" : "s"} to the shopping list` : "The shopping list is in the tray" };
       }
-      const item = make({ action: "update_shopping_list", build: true, edits }, { reviewed: null });
+      const item = make({ action: "update_shopping_list", build: true, edits, optional: {} }, { reviewed: null });
       return { items: [...items, item], item, message: "Staged the shopping list" };
     }
     case "update_catalogue": {
@@ -526,7 +539,7 @@ export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext
   };
   const wantsPhoto = op.action === "create_recipe" || spec.imageUrl || spec.newPhoto || spec.uploadPath ? photoSpec : null;
   const reads = await warmReads();
-  let outcome = null as { item: TrayItem | null; message: string; warnings: string[]; needs: boolean; state: ListState } | null;
+  let outcome = null as { item: TrayItem | null; message: string; warnings: string[]; needs: boolean; state: ListState; plan: Record<string, number> } | null;
   const { tray } = await mutate(caller, async (tray) => {
     const items = tray?.items || [];
     if (items.length >= MAX_ITEMS && !(op.action === "update_recipe" || op.action === "create_recipe")) throw new UserError(`The tray is full (${MAX_ITEMS} changes). Save or drop some first.`);
@@ -534,7 +547,7 @@ export async function stageOp(spec: StageSpec, caller: Caller, ctx: StageContext
     if (planned.items.length > MAX_ITEMS) throw new UserError(`The tray is full (${MAX_ITEMS} changes). Save or drop some first.`);
     const { items: checked, results, state } = await checkItems(planned.items, caller, reads);
     const item = planned.item ? checked.find((i) => i.id === planned.item!.id) || null : null;
-    outcome = { item, message: planned.message, warnings: item ? okWarnings(results.get(item.id)) : [], needs: state.needs, state };
+    outcome = { item, message: planned.message, warnings: item ? okWarnings(results.get(item.id)) : [], needs: state.needs, state, plan: plannedServings(checked, results) };
     return { items: checked, status: statusFor(tray, state), result: null };
   });
   const done = outcome!; // mutate ran the callback at least once
@@ -753,7 +766,10 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
   const items = tray.items || [];
   const book = new Map((await recipeSummaries().catch((): RecipeSummary[] => [])).map((r) => [r.slug, r]));
   const { results, cs: afterSave } = await replay(items, caller, await warmReads());
-  const balance = weekBalance((await listRecipes(afterSave)).filter(isNextWeek));
+  const after = await listRecipes(afterSave);
+  const balance = weekBalance(after.filter(isNextWeek));
+  const serves = new Map(after.map((r) => [r.slug, r.serves]));
+  const planned = plannedServings(items, results);
   const list = listState(items, results);
   // A Use by card names its items as the catalogue does (staged by id or by name)
   const catalogue = items.some((i) => i.kind === "useby") ? await loadCatalogue(afterSave).catch((): Catalogue => ({})) : {};
@@ -792,7 +808,7 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
         break;
       case "new":
         card.title = item.op.title;
-        card.sub = [item.op.draft === false ? "Regular recipe" : "Draft", item.op.week === "next" ? "next week" : "", `${item.op.total_mins} min`, `${item.op.calories} kcal`].filter(Boolean).join(" · ");
+        card.sub = [item.op.draft === false ? "Regular recipe" : "Draft", (item.op.course || []).join("/"), item.op.week === "next" ? "next week" : "", servingsWords(item.op.serves, planned[slug]), `${item.op.total_mins} min`, `${item.op.calories} kcal`].filter(Boolean).join(" · ");
         card.draft = item.op.draft !== false;
         card.next = item.op.week === "next";
         card.detail = recipeDetail(item.op);
@@ -807,7 +823,7 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
         break;
       case "next":
         card.title = recipe?.title || slug;
-        card.sub = item.op.add ? "Goes into next week" : "Comes out of next week";
+        card.sub = item.op.add ? ["Goes into next week", servingsWords(serves.get(slug), planned[slug])].filter(Boolean).join(" · ") : "Comes out of next week";
         card.add = item.op.add;
         break;
       case "edit":
@@ -829,7 +845,8 @@ export async function trayView(tray: TrayRow | null, caller: Caller): Promise<Tr
         const edits = item.op.edits || [];
         const stale = list.built?.stale || [];
         card.edits = edits.filter((e) => !stale.some((x) => x.edit === e || JSON.stringify(x.edit) === JSON.stringify(e))).map((e) => editLabel(e));
-        card.notes = stale.length ? [`${stale.length} edit${stale.length === 1 ? "" : "s"} no longer appl${stale.length === 1 ? "ies" : "y"}: ${stale.map((x) => x.why.replace(/ no longer applies: .*$/, "")).join("; ")}`] : [];
+        const off = (list.built?.droppedOptional || []).filter((o) => !item.op.optional?.[o.item] && !edits.some((e) => e.drop === o.item)); // left off by the answers saved with the list
+        card.notes = [...(off.length ? [`Left off, as you chose before: ${off.map((o) => o.name.toLowerCase()).join(", ")}`] : []), ...(stale.length ? [`${stale.length} edit${stale.length === 1 ? "" : "s"} no longer appl${stale.length === 1 ? "ies" : "y"}: ${stale.map((x) => x.why.replace(/ no longer applies: .*$/, "")).join("; ")}`] : [])];
         card.preview = sections.map((s) => ({ name: s.name, items: s.items.map((i) => (i.quantity ? `${i.name} (${i.quantity})` : i.name) + (i.note ? `, ${i.note}` : "")) }));
         card.optional = (list.built?.optional || []).length;
         break;
@@ -964,7 +981,7 @@ export async function markReviewed(caller: Caller, { flags = [], optional = {} }
     const drops = Object.entries(optional).filter(([, a]) => a === "drop").map(([item]) => ({ drop: item }));
     const keeps = new Set(Object.entries(optional).filter(([, a]) => a === "keep").map(([item]) => item));
     const edits: ListEdit[] = [...(list.op.edits || []).filter((e) => !(e.drop && (keeps.has(e.drop) || drops.some((d) => d.drop === e.drop)))), ...drops];
-    const next: TrayItem = { ...list, op: { ...list.op, edits }, reviewed: { flags: [...new Set([...rev.flags, ...flags])], optional: [...new Set([...rev.optional, ...Object.keys(optional)])] } };
+    const next: TrayItem = { ...list, op: { ...list.op, edits, optional: { ...list.op.optional, ...optional } }, reviewed: { flags: [...new Set([...rev.flags, ...flags])], optional: [...new Set([...rev.optional, ...Object.keys(optional)])] } };
     const items = tray!.items.map((i) => (i === list ? next : i));
     const { items: checked, state } = await checkItems(items, caller, reads);
     out = state;

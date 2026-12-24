@@ -55,6 +55,8 @@ export interface EvalInput {
   page: Record<string, unknown>;
   history: { role: string; content: string }[];
   message: string;
+  /** A button instead of a message: "finalise" is Finalise list. */
+  action?: "finalise";
   setup?: {
     recipes?: Record<string, Record<string, unknown>>;
     shoppingList?: { servings?: Record<string, number> };
@@ -139,7 +141,7 @@ export async function createHarness({ fixture, mock }: { fixture: URL; mock: boo
     const res = await chat.POST(new Request("https://eval.local/chat", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}`, "x-forwarded-for": "203.0.113.77" },
-      body: JSON.stringify({ message: input.message, page: input.page }),
+      body: JSON.stringify({ message: input.message, page: input.page, ...(input.action ? { action: input.action } : {}) }),
     }));
     const body = await res.text();
     const ms = Date.now() - started;
@@ -147,10 +149,12 @@ export async function createHarness({ fixture, mock }: { fixture: URL; mock: boo
 
     let reply = "";
     let error: string | undefined;
+    let chips: unknown[] = [];
     for (const block of body.split("\n\n").filter(Boolean)) {
       const name = block.match(/^event: (.*)$/m)?.[1];
       const data = JSON.parse(block.match(/^data: (.*)$/m)?.[1] || "null");
       if (name === "text") reply += data.delta;
+      if (name === "suggestions") chips = data.replies || [];
       if (name === "error") error = data.message || JSON.stringify(data);
     }
     // The stored turn: the model's tool calls and their results, in order (an editor's turn is stored before the stream ends).
@@ -169,7 +173,8 @@ export async function createHarness({ fixture, mock }: { fixture: URL; mock: boo
     const traceId = rows.find((m: any) => m.trace_id)?.trace_id;
     const cut = /stopped before it finished|taking longer than expected/i.test(reply);
     await langfuse.idle();
-    return { reply, toolCalls, error, cut, traceId, ms };
+    const tray = (supabase.tables.trays[0]?.items || []).map((i: any) => ({ kind: i.kind, op: i.op }));
+    return { reply, toolCalls, chips, tray, error, cut, traceId, ms };
   }
 
   /**

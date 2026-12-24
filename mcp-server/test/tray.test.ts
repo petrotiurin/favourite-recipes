@@ -1076,3 +1076,95 @@ test("get_tray_size is the MCP agent's only: on /mcp, never offered in the chat,
     console.warn = quiet;
   }
 });
+
+// --- servings said out loud, amounts missing, answers kept (Dec 2026 trace review) -----------------------------------------------------
+
+const edCtx = () => [tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {} } }];
+const pasta = { next_week: true, course: ["Dinner"], total_mins: 10, serves: 1, calories: 300, title: "Solo Pasta", ingredients: [{ amount: 100, unit: "g", name: "pasta" }, { name: "chilli flakes", note: "to serve", optional: true }], instructions: ["Cook the **pasta** with the **chilli flakes**."] };
+
+test("a recipe put in next week says what it serves and what it is scaled to, in the tool's answer and on its card; no line when they match", async () => {
+  const [ed, ctx] = edCtx();
+  const out = await tools.dispatch("stage_create_recipe", pasta, ed, ctx);
+  assert.match(out.content[0].text, /SERVINGS .*solo-pasta: recipe serves 1, scaled to 4/);
+  await background.backgroundIdle();
+  assert.match((await plan()).items[0].sub, /^Draft · Dinner · next week · recipe serves 1, scaled to 4 · 10 min/);
+  const same = await tools.dispatch("stage_create_recipe", { ...pasta, title: "Family Pasta", serves: 4 }, ed, ctx);
+  assert.doesNotMatch(same.content[0].text, /SERVINGS/);
+  const [slug] = [...github.files.keys()].filter((p) => p.startsWith("recipes/")).filter((p) => /^serves: [12]$/m.test(github.files.get(p).toString())).map((p) => p.slice(8, -3));
+  const week = await tools.dispatch("stage_set_week_recipes", { slugs: [slug], add: true }, ed, ctx);
+  assert.match(week.content[0].text, new RegExp(`${slug}: recipe serves [12], scaled to 4`));
+  await tools.dispatch("stage_set_shopping_servings", { servings: { "solo-pasta": 1 } }, ed, ctx);
+  await background.backgroundIdle();
+  assert.doesNotMatch((await plan()).items.find((i: any) => i.title === "Solo Pasta").sub, /scaled/, "planned for what it serves");
+  const read = await tools.dispatch("get_tray", {}, ed, ctx);
+  assert.match(read.content[0].text, new RegExp(`${slug} 4 \\(recipe serves [12]\\)`));
+  assert.doesNotMatch(read.content[0].text, /NaN/);
+});
+
+test("servings for a recipe with no amounts say so, and so does Finalise, without a model call", async () => {
+  const [ed, ctx] = edCtx();
+  await tools.dispatch("stage_create_recipe", { ...pasta, title: "Eggy Pasta", ingredients: [{ amount: 100, unit: "g", name: "pasta" }, { name: "eggs", note: "to taste" }], instructions: ["Cook the **pasta** and the **eggs**."] }, ed, ctx);
+  await background.backgroundIdle();
+  const out = await tools.dispatch("stage_set_shopping_servings", { servings: { "eggy-pasta": 2 } }, ed, ctx);
+  assert.match(out.content[0].text, /NO AMOUNTS .*Eggy Pasta has no amounts for eggs/);
+  const calls = openrouter.requests.length;
+  const fin = await say("x", { action: "finalise" });
+  assert.equal(openrouter.requests.length, calls);
+  assert.match(fin.evs.filter((e) => e.name === "text").map((e) => e.data.delta).join(""), /Eggy Pasta has no amounts for eggs, .*tap Save to site/);
+});
+
+test("optional items answered once aren't asked about again after Save; a recipe that newly needs one is, and the switch forgets the answers", async () => {
+  const [ed, ctx] = edCtx();
+  await tools.dispatch("stage_create_recipe", pasta, ed, ctx);
+  await background.backgroundIdle();
+  const first = await say("x", { action: "finalise" });
+  assert.ok(first.evs.find((e) => e.name === "optional"));
+  await say("x", { conversation_id: first.conversation_id, action: "review_optional", answers: { "chilli-flakes": "drop" } });
+  assert.equal((await call("POST", "/chat/plan/apply", { token: "owner-token", body: {} })).status, 200);
+  const saved = () => JSON.parse(github.files.get("shopping-list.json"));
+  const names = () => saved().sections.flatMap((s: any) => s.items).map((i: any) => i.name);
+  assert.deepEqual(saved().optional, { "chilli-flakes": "drop" });
+  clearCache();
+
+  // a fix to the planned recipe: no card, still left off, said on the List card
+  await tools.dispatch("stage_update_recipe", { slug: "solo-pasta", serves: 2 }, ed, ctx);
+  assert.deepEqual((await plan()).items.find((i: any) => i.kind === "list").notes, ["Left off, as you chose before: chilli flakes"]);
+  const second = await say("x", { action: "finalise" });
+  assert.equal(second.evs.find((e) => e.name === "optional"), undefined, "not asked again");
+  assert.equal(tray.trayAction(await plan()), "apply_plan");
+  // the user can still have it back
+  await tray.markReviewed(ed, { optional: { "chilli-flakes": "keep" } });
+  assert.equal((await call("POST", "/chat/plan/apply", { token: "owner-token", body: {} })).status, 200);
+  assert.ok(names().includes("Chilli flakes"));
+  assert.deepEqual(saved().optional, { "chilli-flakes": "keep" });
+  clearCache();
+
+  // another recipe needs it too: asked again
+  await tools.dispatch("stage_create_recipe", { ...pasta, title: "Second Pasta" }, ed, ctx);
+  await background.backgroundIdle();
+  assert.deepEqual((await plan()).review.optional, 1);
+
+  const { startNextWeek, listRecipes } = await import("../lib/recipes.ts");
+  const drafts = Object.fromEntries((await listRecipes()).filter((r: any) => r.current && r.draft).map((r: any) => [r.slug, "keep" as const]));
+  await startNextWeek({ drafts }, undefined, tools.makeCaller({ role: "agent" }));
+  assert.equal(saved().optional, undefined);
+  assert.ok(names().length, "the list itself stays");
+});
+
+test("a dropped new recipe's course is told to the model, for when it is staged again", async () => {
+  const [ed, ctx] = edCtx();
+  await tools.dispatch("stage_create_recipe", pasta, ed, ctx);
+  await background.backgroundIdle();
+  const out = await tools.dispatch("drop_tray_item", { id: (await plan()).items[0].id }, ed, ctx);
+  assert.match(out.content[0].text, /staged as Dinner/);
+});
+
+test("scale_recipe for a planned recipe points an editor to its planned servings; a visitor and an unplanned recipe get none", async () => {
+  const [ed, ctx] = edCtx();
+  const slug = anySlug(3);
+  const text = async (caller: any) => (await tools.dispatch("scale_recipe", { slug, servings: 2 }, caller, ctx)).content[0].text;
+  assert.doesNotMatch(await text(ed), /planned for next week/);
+  await tools.dispatch("stage_set_week_recipes", { slugs: [slug], add: true }, ed, ctx);
+  assert.match(await text(ed), /planned for next week.*stage_set_shopping_servings/);
+  assert.doesNotMatch(await text(tools.makeCaller({ role: "public" })), /planned for next week/);
+});

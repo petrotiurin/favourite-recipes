@@ -339,6 +339,7 @@ collecting, the button is Finalise list; after the review it is **Save to site (
 Then **Save to site**.
 
 **A change after the review usually keeps Save.** The list rebuilds and the patches and answers are re-applied.
+The optional answers are saved with the list (`optional` in `shopping-list.json`) and hold for later changes to the same week, until the week switch.
 Finalise list comes back only if the change brings something the user hasn't seen: a new optional item, or a new
 item the server flags for review. Removing a recipe or editing an amount just updates the List card.
 

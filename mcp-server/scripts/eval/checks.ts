@@ -13,6 +13,10 @@ export interface TurnOutput {
   toolCalls: ToolCallRecord[];
   /** An `error` event on the stream, or a turn that threw. */
   error?: string;
+  /** The chips the user saw (the last `suggestions` event), after the server's own fixes. */
+  chips?: unknown[];
+  /** The tray after the turn: each item's kind and operation. */
+  tray?: { kind: string; op: Record<string, unknown> }[];
   /** The turn ended with the "stopped before it finished" / "taking longer than expected" line. */
   cut?: boolean;
 }
@@ -42,6 +46,10 @@ export interface Expected {
   forbiddenTools?: string[];
   order?: string[];
   reply?: ReplyExpectation;
+  /** Tray buttons that must be among the chips the user saw: "finalise_plan", "apply_plan". */
+  chipActions?: string[];
+  /** Items the tray must hold after the turn, each { kind, op } matched as a subset. */
+  tray?: Record<string, unknown>[];
 }
 
 export interface CheckResult {
@@ -120,6 +128,16 @@ export function runChecks(expected: Expected, out: TurnOutput): CheckResult[] {
     const firsts = expected.order.map((name) => calls.findIndex((c) => c.name === name && !isErrorResult(c.result)));
     const ok = firsts.every((i) => i >= 0) && firsts.every((i, n) => n === 0 || i > firsts[n - 1]);
     results.push({ name: "order", value: ok ? 1 : 0, comment: ok ? expected.order.join(" before ") : `wanted ${expected.order.join(" → ")}, got ${calls.map((c) => c.name).join(" → ")}` });
+  }
+
+  if (expected.chipActions?.length) {
+    const seen = (out.chips || []).flatMap((c) => (isObj(c) && typeof c.action === "string" ? [c.action] : []));
+    const lacking = expected.chipActions.filter((a) => !seen.includes(a));
+    results.push({ name: "right_chips", value: lacking.length ? 0 : 1, comment: lacking.length ? `no ${lacking.join(", ")} button. Chips: ${JSON.stringify(out.chips || [])}` : "offered" });
+  }
+  if (expected.tray?.length) {
+    const lacking = expected.tray.filter((e) => !(out.tray || []).some((i) => matches(e, i)));
+    results.push({ name: "right_tray", value: lacking.length ? 0 : 1, comment: lacking.length ? `the tray lacks ${JSON.stringify(lacking)}. It has: ${JSON.stringify(out.tray || []).slice(0, 400)}` : "ok" });
   }
 
   const r = expected.reply || {};

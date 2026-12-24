@@ -7,6 +7,7 @@ import { createUploadToken } from "./auth.ts";
 import { WORKFLOWS, WORKFLOW_NAMES } from "./workflows.ts";
 import { ChangeSet } from "./github.ts";
 import { slugify } from "./recipe-format.ts";
+import { loadCatalogue } from "./catalogue.ts";
 import { readPage, formatPage } from "./page-reader.ts";
 import { scaledMarkdown, ingredientMarkdown, ingredientGroups } from "../../shared/ingredient-line.ts";
 import { ingredientObject } from "../../shared/recipe.ts";
@@ -29,7 +30,7 @@ import type { ChatToolContext, DispatchContext, FunctionTool, ToolAccess, ToolCo
 /** A stored line as the line formatters take it (a file may say `optional: false`, which reads like leaving it out). */
 const asLine = (i: StoredIngredient): Partial<Ingredient> => i as Partial<Ingredient>;
 import type { StageSpec } from "./tray.ts";
-import { stageOp, dropItem, resolveClash, loadTray, replay, trayNote, assertCanStage, warmReads, finaliseState } from "./tray.ts";
+import { stageOp, dropItem, resolveClash, loadTray, replay, trayNote, assertCanStage, warmReads, finaliseState, plannedServings, servingsWords } from "./tray.ts";
 import { getMessages, storeConfigured, clock } from "./chat-store.ts";
 import { traySize, TRAY_SIZE_TTL_MS } from "./tray-store.ts";
 import { readsOf, enqueuePhotos, applyCorrections, readerConfigured } from "./photo-queue.ts";
@@ -37,6 +38,7 @@ import { parsePhotoId, photoLabel, fieldsFromRead, findDuplicate } from "./photo
 import { checkRateLimit } from "./rate-limit.ts";
 import {
   listRecipes,
+  bookIngredients,
   recipeSummaries,
   searchRecipes,
   getRecipe,
@@ -72,6 +74,8 @@ import {
   planFor,
   scaledQuantity,
   servingsLines,
+  unmeasuredMains,
+  unmeasuredLine,
   ShoppingListError,
   DEFAULT_SERVINGS,
   MAX_SERVINGS,
@@ -444,6 +448,20 @@ export async function stagedLabel(item: TrayItem | null | undefined): Promise<st
 /** What stageOp resolves. */
 type Staged = Awaited<ReturnType<typeof stageOp>>;
 
+/** Is the recipe in next week, on the site or through the tray? Then "for 2" most likely means how many it is planned for. */
+const isPlanned = async (slug: string, next: boolean): Promise<boolean> => next || !!(await loadTray())?.items.some((i) => i.kind === "next" && i.op.add && i.op.slugs.includes(slug));
+const PLANNED_NOTE = (slug: string, servings: number): string =>
+  `This recipe is planned for next week. Unless the user is on its page or asked to see the amounts, "for ${servings}" means its planned servings: call stage_set_shopping_servings({ servings: { "${slug}": ${servings} } }) now and don't recite this list.`;
+
+/** The line about a recipe just put in next week whose planned servings aren't what it serves: "SERVINGS (tell the user): ...". */
+async function scaledNote({ item, plan }: Staged): Promise<string> {
+  const slug = item?.kind === "new" ? slugify(item.op.title) : item?.kind === "next" && item.op.add ? item.op.slugs[0] : undefined;
+  if (!item || !slug) return "";
+  const serves = item.kind === "new" ? item.op.serves : (await listRecipes()).find((r) => r.slug === slug)?.serves;
+  const words = servingsWords(serves, plan[slug]);
+  return words ? `SERVINGS (say this in your line): ${slug}: ${words} on the shopping list.` : "";
+}
+
 /** Runs one staging call and says what happened, for the model: the text of the result. */
 async function stagedText(spec: StageSpec & { notes?: string[] }, ctx: ToolContext, onStaged?: (out: Staged) => Promise<void>): Promise<string> {
   needChat(ctx);
@@ -455,6 +473,8 @@ async function stagedText(spec: StageSpec & { notes?: string[] }, ctx: ToolConte
   if (out.item?.photo) lines.push("Its photo is being made in the background; the card shows it when ready.");
   if (out.error) lines.push(`PROBLEM on the card: ${out.error}`, "Stage it again with the problem fixed (the same title or slug replaces it), or drop it with drop_tray_item.");
   for (const w of out.warnings || []) lines.push(`warning: ${w}`);
+  const scaled = await scaledNote(out).catch(() => "");
+  if (scaled) lines.push(scaled);
   for (const note of spec.notes || []) lines.push(`note: ${note}`);
   if (out.needs) lines.push("This tray changes next week, so the site rebuilds next week's shopping list in the tray with every change (no work for you); Finalise list reviews it before Save.");
   return lines.join("\n");
@@ -647,6 +667,8 @@ const STAGE_TOOLS: ToolDef[] = [
       // a re-read group replaces the card staged from its photos before, whatever its title
       for (const id of replaces) {
         const old = tray?.items.find((i) => i.id === id);
+        // the meal it was staged as stays (the user may have asked for it) unless this call names another
+        if (old?.kind === "new" && given.course === undefined) fields.course = old.op.course;
         if (old && !(old.kind === "new" && slugify(old.op.title) === slugify(fields.title))) await dropItem(id, ctx.caller, { trace: ctx.chat.trace });
       }
       const op: TrayOp = { action: "create_recipe", ...fields, ...(next_week ? { week: "next" as const } : {}) };
@@ -694,7 +716,7 @@ const STAGE_TOOLS: ToolDef[] = [
       const seen: string[] = [];
       for (const slug of [...new Set(slugs)]) {
         const text = await stagedText({ op: { action: "set_week_recipes", week: "next", slugs: [slug], add }, reason }, ctx);
-        seen.push(text.split("\n")[0]);
+        seen.push(...text.split("\n").filter((l, n) => n === 0 || l.startsWith("SERVINGS")));
       }
       return ok(seen.join("\n"));
     }),
@@ -748,7 +770,13 @@ const STAGE_TOOLS: ToolDef[] = [
     description: "Stage how many people individual recipes are planned for on the shopping list (\"breakfasts for 2, the rest for 4\"): the list in the tray when the tray changes next week, else the list on the site. Any time; it never needs the list rebuilt. Staging again merges into the same card.",
     inputSchema: { servings: servingsSchema, reason: reasonSchema },
     access: "stage",
-    handler: safe(async ({ servings, reason }, ctx) => staged({ op: { action: "set_shopping_servings", servings }, reason }, ctx)),
+    handler: safe(async ({ servings, reason }, ctx) => {
+      const text = await stagedText({ op: { action: "set_shopping_servings", servings }, reason }, ctx);
+      // a recipe whose main ingredients have no amounts can't be scaled: say so now, not when they wonder why the list has none
+      const { cs } = await replay((await loadTray())?.items || [], ctx.caller, await warmReads());
+      const gaps = unmeasuredMains((await bookIngredients(cs)).filter((r) => r.slug in servings), await loadCatalogue(cs));
+      return ok(gaps.length ? `${text}\nNO AMOUNTS (tell the user, and offer to add them if they give you the amounts): ${unmeasuredLine(gaps)}` : text);
+    }),
   }),
   defineTool({
     name: "stage_stocktake",
@@ -812,6 +840,7 @@ const STAGE_TOOLS: ToolDef[] = [
       needChat(ctx);
       const dropped = await dropItem(id, ctx.caller, { trace: ctx.chat.trace });
       ctx.chat.emit?.({ type: "tray" });
+      if (dropped?.kind === "new") return ok(`Dropped the new recipe "${dropped.op.title}" from the tray. It was staged as ${(dropped.op.course || []).join("/")}: if it is staged again, pass that course unless the user says otherwise.`);
       return ok(dropped ? `Dropped the ${dropped.kind} item from the tray.` : "That item isn't in the tray.");
     }),
   }),
@@ -839,10 +868,9 @@ const STAGE_TOOLS: ToolDef[] = [
       const r = listItem ? results.get(listItem.id) : undefined;
       if (listItem && r?.result?.built && r.result.list) {
         const { built, list } = r.result;
-        // Amounts at the servings planned for after Save: the list's plan with any staged servings card on top.
-        const staged = tray?.items?.find((i): i is TrayItemOf<"servings"> => i.kind === "servings")?.op.servings || {};
-        const plan = { ...planOf(list), ...Object.fromEntries(Object.entries(staged).filter(([slug]) => (list.recipes || []).includes(slug))) };
-        lines.push("", `Servings per recipe after Save: ${Object.entries(plan).map(([slug, n]) => `${slug} ${n}`).join(", ")}`);
+        const plan = plannedServings(tray!.items, results); // amounts at the servings planned for after Save
+        const serves = new Map((await listRecipes(cs)).map((r) => [r.slug, r.serves]));
+        lines.push("", `Servings per recipe after Save: ${Object.entries(plan).map(([slug, n]) => `${slug} ${n}${servingsWords(serves.get(slug), n) ? ` (recipe serves ${serves.get(slug)})` : ""}`).join(", ")}`);
         lines.push("Shopping list built by the site, amounts already at those servings (item id | name | needed | note | recipes):");
         for (const sec of list.sections) {
           const byName = new Map<string, string>([...built.rows.values()].map((row) => [row.name, row.item]));
@@ -969,15 +997,16 @@ export const TOOLS: ToolDef[] = [
     inputSchema: { slug: z.string().describe("Recipe slug"), servings: z.number().int().min(1).max(50).describe("How many people to scale to") },
     access: "read",
     chatOnly: true, // the chat's helper; /mcp keeps its tools as they were
-    handler: safe(async ({ slug, servings }) => {
+    handler: safe(async ({ slug, servings }, ctx) => {
       const { data } = await getRecipe(slug);
       const base = Number(data.serves) || 1;
+      const planned = ctx.caller.role === "editor" && (await isPlanned(slug, data.next === true).catch(() => false)) ? ["", PLANNED_NOTE(slug, servings)] : [];
       const ingredients = ingredientsOf(data);
       if (data.scalable === false) {
         return ok([`${data.title} (serves ${base}) can't be rescaled by multiplying: its ingredient list already gives amounts per person or per portion. As written:`, ...grouped(ingredients, ingredientMarkdown)].join("\n"));
       }
       const factor = servings / base;
-      return ok([`${data.title}: serves ${base} as written, scaled to ${servings} (x${Math.round(factor * 100) / 100}):`, ...grouped(ingredients, (i) => scaledMarkdown(i, factor)), "", "Amounts only; check cooking times and pan sizes yourself."].join("\n"));
+      return ok([`${data.title}: serves ${base} as written, scaled to ${servings} (x${Math.round(factor * 100) / 100}):`, ...grouped(ingredients, (i) => scaledMarkdown(i, factor)), "", "Amounts only; check cooking times and pan sizes yourself.", ...planned].join("\n"));
     }),
   }),
   defineTool({

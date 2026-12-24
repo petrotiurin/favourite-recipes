@@ -23,6 +23,8 @@ export const shoppingListSchema = z.object({
   /** The plan: slug -> how many people each recipe is cooked for. */
   servings: z.record(z.string(), z.number()).optional(),
   stocktake: z.string().optional(),
+  /** Catalogue id -> the answer on Finalise's optional items card, so a later change to the same week doesn't ask again (cleared by the week switch). */
+  optional: z.record(z.string(), z.enum(["keep", "drop"])).optional(),
   sections: z.array(shoppingSectionSchema),
 });
 export type ShoppingItem = z.infer<typeof shoppingItemSchema>;

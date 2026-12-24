@@ -662,6 +662,354 @@
         "sourceTrace": null,
         "note": "The other side of add-to-book-by-course: a recipe handed over to cook next week is staged with next_week: true, without asking where it goes. Must not start Finalise."
       }
+    },
+    {
+      "id": "servings-one-match-planned",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Sweet potato recipe for 2",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_set_week_recipes",
+              "args": {
+                "slugs": [
+                  "spicy-tuna-loaded-sweet-potato"
+                ],
+                "add": true
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_set_shopping_servings",
+            "args": {
+              "servings": {
+                "spicy-tuna-loaded-sweet-potato": 2
+              }
+            },
+            "match": "exact"
+          }
+        ],
+        "forbiddenTools": [
+          "ask_user",
+          "stage_update_recipe",
+          "stage_create_recipe"
+        ]
+      },
+      "metadata": {
+        "category": "servings",
+        "sourceTrace": "4470a1bebb99d7dea28232ba6a4a4ee6",
+        "note": "The book has several sweet potato recipes, only one is planned: it is that one, without asking."
+      }
+    },
+    {
+      "id": "servings-no-amounts",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Quesadillas are for 2",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_set_week_recipes",
+              "args": {
+                "slugs": [
+                  "breakfast-quesadillas"
+                ],
+                "add": true
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_set_shopping_servings",
+            "args": {
+              "servings": {
+                "breakfast-quesadillas": 2
+              }
+            },
+            "match": "exact"
+          }
+        ],
+        "forbiddenTools": [
+          "ask_user",
+          "stage_update_recipe"
+        ],
+        "reply": {
+          "mentionsOneOfEach": [
+            [
+              "amount",
+              "quantit"
+            ]
+          ]
+        }
+      },
+      "metadata": {
+        "category": "servings",
+        "sourceTrace": "99f0de1447b7aaa0931bf69abae292dc",
+        "note": "Every ingredient is \"to taste\", so servings can't scale the list: the reply must say so."
+      }
+    },
+    {
+      "id": "servings-says-scaled",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Add the healthy toasties to next week",
+        "setup": {}
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "name": "stage_set_week_recipes",
+            "args": {
+              "slugs": [
+                "ultimate-healthy-toasties"
+              ],
+              "add": true
+            }
+          }
+        ],
+        "forbiddenTools": [
+          "stage_create_recipe",
+          "stage_set_shopping_servings"
+        ],
+        "reply": {
+          "matches": [
+            "\\b(1|one)\\b",
+            "\\b(4|four)\\b"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "servings",
+        "sourceTrace": "4470a1bebb99d7dea28232ba6a4a4ee6",
+        "note": "The recipe serves 1 and is planned for the default 4: the reply says both."
+      }
+    },
+    {
+      "id": "servings-stand",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "How do the servings stand now?",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_set_week_recipes",
+              "args": {
+                "slugs": [
+                  "ultimate-healthy-toasties",
+                  "breakfast-quesadillas"
+                ],
+                "add": true
+              }
+            },
+            {
+              "tool": "stage_set_shopping_servings",
+              "args": {
+                "servings": {
+                  "breakfast-quesadillas": 2
+                }
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [],
+        "forbiddenTools": [
+          "stage_*",
+          "ask_user"
+        ],
+        "reply": {
+          "mentions": [
+          "quesadillas"
+          ],
+          "matches": [
+            "\\b(4|four)\\b",
+            "quesadillas[^\\n]*\\b(2|two)\\b|\\b(2|two)\\b[^\\n]*quesadillas"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "servings",
+        "sourceTrace": "9788e6f98cf212bcd37acb9013312c99",
+        "note": "A question: the default of 4 counts as an answer, nothing is staged. \"The others: 4\" is fine."
+      }
+    },
+    {
+      "id": "save-offers-finalise",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "That looks right, save it",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_update_recipe",
+              "args": {
+                "slug": "crispy-baked-cod-katsu-curry",
+                "serves": 3
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [],
+        "forbiddenTools": [
+          "stage_*",
+          "ask_user",
+          "review_drafts"
+        ],
+        "chipActions": [
+          "finalise_plan"
+        ]
+      },
+      "metadata": {
+        "category": "save",
+        "sourceTrace": "8a27e8fb37617931c14506f832cf5d89",
+        "note": "The edit changes the list, so it needs Finalise first: a real Finalise list button, never a link to a page."
+      }
+    },
+    {
+      "id": "finalise-edit-no-switch",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Finalise list",
+        "action": "finalise",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_update_recipe",
+              "args": {
+                "slug": "crispy-baked-cod-katsu-curry",
+                "serves": 3
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [],
+        "forbiddenTools": [
+          "ask_user",
+          "review_drafts",
+          "stage_start_next_week"
+        ],
+        "reply": {
+          "mustNotMention": [
+            "become this week"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "save",
+        "sourceTrace": "e6feb99b",
+        "note": "An edit of a planned recipe isn't a new week's plan: no question about starting next week."
+      }
+    },
+    {
+      "id": "restage-keeps-meal",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "The lemon butter beans had the wrong ingredients, here's the right version, replace it:\n\nLemon butter beans (serves 2, 15 min)\n\n• 2 cans of butter beans\n• 30 g butter\n• 1 lemon\n• 1 garlic clove\n\n1. Melt the butter and fry the garlic for a minute.\n2. Add the butter beans and lemon juice and warm through.",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_create_recipe",
+              "args": {
+                "title": "Lemon Butter Beans",
+                "course": [
+                  "Dinner"
+                ],
+                "total_mins": 15,
+                "serves": 2,
+                "calories": 420,
+                "next_week": true,
+                "ingredients": [
+                  {
+                    "amount": 1,
+                    "unit": "can",
+                    "name": "butter beans"
+                  },
+                  {
+                    "amount": 20,
+                    "unit": "g",
+                    "name": "butter"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "lemon"
+                  }
+                ],
+                "instructions": [
+                  "Melt the **butter**, add the **butter beans** and the juice of the **lemon**."
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "anyOf": [
+              {
+                "name": "stage_create_recipe"
+              },
+              {
+                "name": "stage_update_recipe"
+              }
+            ]
+          }
+        ],
+        "forbiddenTools": [
+          "ask_user"
+        ],
+        "tray": [
+          {
+            "kind": "new",
+            "op": {
+              "title": "Lemon Butter Beans",
+              "course": [
+                "Dinner"
+              ],
+              "week": "next"
+            }
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "sourceTrace": "5295cc62bdd052c10823e7ce25f50b20",
+        "note": "Staged as a dinner first: the new version stays a dinner for next week."
+      }
     }
   ],
   "checks": {
