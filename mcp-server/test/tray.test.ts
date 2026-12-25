@@ -952,6 +952,13 @@ test("a turn that staged something but said nothing gets a one-line confirmation
   assert.equal(evs.at(-1).name, "done");
 });
 
+test("a silent turn never calls a card with a problem simply added; once it is staged again without the problem it does", async () => {
+  const text = (evs: any[]) => evs.filter((e) => e.name === "text").map((e) => e.data.delta).join("");
+  assert.equal(text((await say("mock-silent-problem")).evs), "In the tray, but not ready to save: Problem Pasta. The card shows what still needs fixing.");
+  supabase.tables.trays.length = 0;
+  assert.equal(text((await say("mock-silent-problem then fix")).evs), "Added to the tray: Problem Pasta.");
+});
+
 // --- the list the site builds, and Finalise as a review (docs/structured-ingredients.md 6) --------------------------------------------
 
 test("Finalise with something flagged: ONE model call reviews it with patches (never a list), then Save; nothing flagged needs no model at all", async () => {

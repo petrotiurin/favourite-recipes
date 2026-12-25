@@ -238,6 +238,13 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
     if (!lastCall) return tray("stage_update_recipe", { slug: pageSlug, total_mins: 33 }, "");
     return scriptedStream({ ...opts });
   }
+  // the same with a new recipe whose card has a problem (no such catalogue item); "then fix" stages it again without the problem
+  if (user.includes("mock-silent-problem")) {
+    const stage = (name: string) => tray("stage_create_recipe", { title: "Problem Pasta", course: ["Dinner"], total_mins: 20, serves: 2, calories: 400, next_week: true, ingredients: [{ amount: 1, name }], instructions: [`Cook the **${name}**.`] }, "");
+    if (!lastCall) return stage("zorblax");
+    if (user.includes("then fix") && /PROBLEM/.test(String(lastResult?.content))) return stage("onion");
+    return scriptedStream({ ...opts });
+  }
   // a new recipe
   const created = user.match(/add a new recipe( with a garnish)?:\s*(.+)$/);
   if (created) {

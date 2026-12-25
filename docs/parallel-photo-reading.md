@@ -524,6 +524,10 @@ Details decided while building:
 - **After the second user-flow check:** a join or split takes the cards staged from those photos out of the tray at once (whatever the re-read
   finds, so the tray never holds both the halves and the whole); the panel's status line names what was already added ("Photos read: 4
   recipes · Prawn Pad Thai already added"); a skip doesn't promise a re-read.
+- **After a two-photo recipe got stuck** (December 2026): the reader put sectionless ingredients after a section, which blocks Save, and the
+  main model couldn't reorder a list it never sees. `inSectionOrder` now sorts every read list; `get_tray` gives the ingredients of a card with a
+  problem; the status line says "1 needs a fix" for a recipe that was read but fails the dry run ("unreadable" is only for photos that
+  weren't read); and a turn that stages a card with a problem and says nothing no longer ends with a plain "Added to the tray".
 - **After running against real Qwen models** (`REAL_MODELS=1` in the dev harness: real OpenRouter, everything else faked):
   - The reader asks for no thinking by default (`CHAT_VISION_REASONING=off`). Thinking models (Qwen 3.7 Plus) otherwise spent the whole token
     budget thinking on a full page and never answered.

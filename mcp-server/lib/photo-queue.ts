@@ -388,7 +388,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
   const lines: string[] = [];
   const meta: ReportMeta = { pairs, duplicates: [], groups: [] };
   const counts = { ok: 0, check: 0 };
-  const why = { duplicate: 0, unsure: 0, unreadable: 0, incomplete: 0, mixed: 0 };
+  const why = { duplicate: 0, unsure: 0, unreadable: 0, incomplete: 0, mixed: 0, problem: 0 };
   const dupTitles: string[] = [];
   const newNs = lot.map((r) => r.n).sort((a, b) => a - b);
   lines.push(`new since last time: ${newNs.length === 1 ? `photo-${newNs[0]}` : `photo-${newNs[0]} to photo-${newNs[newNs.length - 1]}`}${newNs.length > 1 && newNs[newNs.length - 1] - newNs[0] + 1 !== newNs.length ? ` (${newNs.map((n) => `photo-${n}`).join(", ")})` : ""}`);
@@ -440,7 +440,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
       }
       else if (status.startsWith("incomplete")) why.incomplete++;
       else if (status.startsWith("may mix")) why.mixed++;
-      else why.unreadable++;
+      else why.problem++; // read fine, but the dry run found something to fix
     }
     seenThisLot.push({ label, title: fields.title, ingredients: ingNames(fields) });
     meta.groups.push({ photos: label, status, estimated });
@@ -474,6 +474,7 @@ export async function report(conversationId: string, lot: PhotoReadRow[], { orig
     why.unsure && plural(why.unsure, "pair that may be one recipe", "pairs that may be one recipe"),
     why.incomplete && plural(why.incomplete, "incomplete", "incomplete"),
     why.mixed && plural(why.mixed, "may mix two recipes", "may mix two recipes"),
+    why.problem && plural(why.problem, "needs a fix", "need a fix"),
     why.unreadable && plural(why.unreadable, "unreadable", "unreadable"),
   ].filter(Boolean);
   const summary = `Photos read: ${plural(recipes, "recipe", "recipes")}${checks.length ? ` · ${checks.join(" · ")}` : ""}`;
