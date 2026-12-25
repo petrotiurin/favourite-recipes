@@ -799,6 +799,41 @@ test("the status line says what is left to check, in words", async () => {
   assert.equal(notes(conversation_id)[0].content.summary, "Photos read: 1 recipe · 1 unreadable");
 });
 
+test("a read whose sections are out of order is put in order and staged clean", async () => {
+  const line = (name: string, over: any = {}) => ({ amount: 1, amount_max: null, unit: null, name, note: "", optional: false, ...over });
+  reads[await colourKey(RED)] = fakeRead("Miso Aubergine", {
+    recipe: {
+      ingredients: [line("honey", { unit: "tbsp", section: "Dressing" }), line("aubergine", { amount: 400, unit: "g" }), line("onion", { section: "Garnish" }), line("olive oil", { unit: "tbsp", section: "dressing" }), line("lemon")],
+      instructions: ["Roast the **aubergine**.", "Mix the **honey**, **olive oil** and **lemon**.", "Top with the **onion**."],
+    },
+  });
+  const { conversation_id } = await say("add this", { images: [asUrl(await solid(RED))] });
+  assert.equal(notes(conversation_id)[0].content.summary, "Photos read: 1 recipe");
+  const [item] = trayItems();
+  assert.equal(item.error, null);
+  assert.deepEqual(item.op.ingredients.map((i: any) => [i.name, i.section]), [["aubergine", undefined], ["lemon", undefined], ["honey", "Dressing"], ["olive oil", "Dressing"], ["onion", "Garnish"]]);
+});
+
+test("a recipe that was read but fails the dry run 'needs a fix', it isn't unreadable; get_tray gives its ingredients and stage_update_recipe corrects the card", async () => {
+  const ingredients = [{ amount: 400, amount_max: null, unit: "g", name: "aubergine", note: "", optional: false }, { amount: 1, amount_max: null, unit: null, name: "zorblax", note: "", optional: false }];
+  reads[await colourKey(RED)] = fakeRead("Miso Aubergine", { recipe: { ingredients, instructions: ["Cook the **aubergine** with the **zorblax**."] } });
+  const { conversation_id } = await say("add this", { images: [asUrl(await solid(RED))] });
+  assert.equal(notes(conversation_id)[0].content.summary, "Photos read: 1 recipe · 1 needs a fix");
+  const ctx = { chat: { emit() {}, conversationId: conversation_id } };
+  await tools.dispatch("stage_create_recipe", { from_photo: "photo-1", next_week: true }, caller(), ctx);
+  assert.match(trayItems()[0].error, /zorblax/);
+  // from any chat: the tray gives the list as staged
+  const other = { chat: { emit() {}, conversationId: crypto.randomUUID() } };
+  const text = (await tools.dispatch("get_tray", {}, caller(), other)).content[0].text;
+  const card = JSON.parse(text.split("\n").find((l: string) => l.startsWith('- {"slug"')).slice(2));
+  assert.equal(card.slug, "miso-aubergine");
+  assert.deepEqual(card.ingredients.map((i: any) => i.name), ["aubergine", "zorblax"]);
+  await tools.dispatch("stage_update_recipe", { slug: card.slug, ingredients: [card.ingredients[0], { ...card.ingredients[1], name: "onion" }], instructions: ["Cook the **aubergine** with the **onion**."] }, caller(), other);
+  assert.equal(trayItems().length, 1);
+  assert.equal(trayItems()[0].error, null);
+  assert.doesNotMatch((await tools.dispatch("get_tray", {}, caller(), other)).content[0].text, /as staged/);
+});
+
 // --- fixes from the adversarial review --------------------------------------------------------------------------------------------
 
 test("a group whose read fails is tried once more, then its photos are reported as unreadable; the other recipes go on", async (t) => {

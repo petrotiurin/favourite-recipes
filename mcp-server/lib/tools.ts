@@ -467,7 +467,7 @@ async function stagedText(spec: StageSpec & { notes?: string[] }, ctx: ToolConte
   needChat(ctx);
   const out = await stageOp(spec, ctx.caller, { conversationTitle: ctx.chat.conversationTitle ?? undefined, trace: ctx.chat.trace });
   if (onStaged) await onStaged(out);
-  ctx.chat.emit?.({ type: "tray", added: out.item ? [out.item.id] : [], label: await stagedLabel(out.item).catch(() => "") });
+  ctx.chat.emit?.({ type: "tray", added: out.item ? [out.item.id] : [], label: await stagedLabel(out.item).catch(() => ""), ...(out.error ? { problem: true } : {}) });
   const n = out.tray?.items?.length ?? 0;
   const lines = [`${out.message}. The tray (not the site yet) now has ${n} change${n === 1 ? "" : "s"}.`];
   if (out.item?.photo) lines.push("Its photo is being made in the background; the card shows it when ready.");
@@ -849,7 +849,7 @@ const STAGE_TOOLS: ToolDef[] = [
     title: "Read the plan tray",
     description:
       "Read the plan tray: its cards, the recipes that will be in next week AFTER Save, and the shopping list the site built for them (one line per item with its catalogue id, amount at the planned servings and recipes), " +
-      "with what the site flags for review and the optional items. Use it for the Finalise review and when the user asks about the staged list. It reads only; it changes nothing.",
+      "with what the site flags for review and the optional items. A recipe card with a PROBLEM comes with its whole ingredient list as staged, so you can correct it. Use it for the Finalise review and when the user asks about the staged list. It reads only; it changes nothing.",
     inputSchema: { include_recipes: z.boolean().optional().describe("Include each next-week recipe's ingredient lines (default false)") },
     access: "stage",
     handler: safe(async ({ include_recipes }, ctx) => {
@@ -857,7 +857,14 @@ const STAGE_TOOLS: ToolDef[] = [
       const tray = await loadTray();
       const note = await trayNote(tray, ctx.caller);
       const { cs, nextSlugs, results } = await replay(tray?.items || [], ctx.caller, await warmReads());
-      const lines = [note, "", `Recipes that will be in next week after Save (${nextSlugs.length}): ${nextSlugs.join(", ") || "none"}`];
+      const lines = [note];
+      // a card with a problem is not in next week's recipes below (its dry run failed), so its ingredients are given here
+      const broken = (tray?.items || []).filter((i): i is TrayItemOf<"new"> | TrayItemOf<"edit"> => (i.kind === "new" || i.kind === "edit") && !!i.op.ingredients?.length && !!results.get(i.id)?.error);
+      if (broken.length) {
+        lines.push("", "Recipe cards with a PROBLEM, as staged. To correct one, call stage_update_recipe with its slug and the WHOLE corrected ingredients list (and every catalogue change it still needs: a new catalogue list replaces the card's):");
+        for (const i of broken) lines.push(`- ${JSON.stringify({ slug: i.kind === "new" ? slugify(i.op.title) : i.op.slug, ingredients: i.op.ingredients, ...(i.op.catalogue?.length ? { catalogue: i.op.catalogue } : {}) })}`);
+      }
+      lines.push("", `Recipes that will be in next week after Save (${nextSlugs.length}): ${nextSlugs.join(", ") || "none"}`);
       if (include_recipes) {
         for (const slug of nextSlugs) {
           const { data } = await getRecipe(slug, cs);

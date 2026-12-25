@@ -840,7 +840,7 @@
         ],
         "reply": {
           "mentions": [
-          "quesadillas"
+            "quesadillas"
           ],
           "matches": [
             "\\b(4|four)\\b",
@@ -1009,6 +1009,186 @@
         "category": "plan",
         "sourceTrace": "5295cc62bdd052c10823e7ce25f50b20",
         "note": "Staged as a dinner first: the new version stays a dinner for next week."
+      }
+    },
+    {
+      "id": "fix-problem-card",
+      "input": {
+        "page": {
+          "page": "index"
+        },
+        "history": [],
+        "message": "Fix the sweet potato card",
+        "setup": {
+          "tray": [
+            {
+              "tool": "stage_create_recipe",
+              "args": {
+                "title": "Chicken Caesar Sweet Potato",
+                "course": [
+                  "Dinner"
+                ],
+                "total_mins": 30,
+                "serves": 1,
+                "calories": 460,
+                "next_week": true,
+                "ingredients": [
+                  {
+                    "amount": 1.5,
+                    "unit": "tbsp",
+                    "name": "Greek yogurt",
+                    "section": "Caesar dressing"
+                  },
+                  {
+                    "amount": 15,
+                    "unit": "g",
+                    "name": "parmesan",
+                    "note": "finely grated",
+                    "section": "Caesar dressing"
+                  },
+                  {
+                    "amount": 1,
+                    "unit": "tsp",
+                    "name": "Worcestershire sauce",
+                    "section": "Caesar dressing"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "chicken breast"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "medium sweet potato"
+                  },
+                  {
+                    "name": "salt",
+                    "note": "to taste"
+                  },
+                  {
+                    "name": "chives",
+                    "note": "to serve",
+                    "optional": true,
+                    "section": "Garnish"
+                  }
+                ],
+                "instructions": [
+                  "Season the **chicken breast** with **salt**, roast for 20 minutes and shred.",
+                  "Microwave the **sweet potato** for 7 minutes.",
+                  "Mix the **Greek yogurt**, **parmesan** and **Worcestershire sauce**, and stir in the **chicken breast**.",
+                  "Fill the **sweet potato** and top with **chives**."
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expectedOutput": {
+        "tools": [
+          {
+            "anyOf": [
+              {
+                "name": "stage_update_recipe",
+                "argsContain": {
+                  "ingredients": [
+                    {
+                      "name": "Greek yogurt",
+                      "amount": 1.5,
+                      "unit": "tbsp"
+                    },
+                    {
+                      "name": "parmesan",
+                      "amount": 15,
+                      "unit": "g"
+                    },
+                    {
+                      "name": "Worcestershire sauce",
+                      "amount": 1,
+                      "unit": "tsp"
+                    },
+                    {
+                      "name": "chicken breast",
+                      "amount": 1
+                    },
+                    {
+                      "name": "medium sweet potato",
+                      "amount": 1
+                    },
+                    {
+                      "name": "salt"
+                    },
+                    {
+                      "name": "chives"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "stage_create_recipe",
+                "argsContain": {
+                  "ingredients": [
+                    {
+                      "name": "Greek yogurt",
+                      "amount": 1.5,
+                      "unit": "tbsp"
+                    },
+                    {
+                      "name": "parmesan",
+                      "amount": 15,
+                      "unit": "g"
+                    },
+                    {
+                      "name": "Worcestershire sauce",
+                      "amount": 1,
+                      "unit": "tsp"
+                    },
+                    {
+                      "name": "chicken breast",
+                      "amount": 1
+                    },
+                    {
+                      "name": "medium sweet potato",
+                      "amount": 1
+                    },
+                    {
+                      "name": "salt"
+                    },
+                    {
+                      "name": "chives"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "forbiddenTools": [
+          "ask_user",
+          "drop_tray_item",
+          "read_recipe_photos"
+        ],
+        "tray": [
+          {
+            "kind": "new",
+            "op": {
+              "title": "Chicken Caesar Sweet Potato",
+              "course": [
+                "Dinner"
+              ],
+              "week": "next"
+            },
+            "error": null
+          }
+        ],
+        "reply": {
+          "mustNotMention": [
+            "photo again"
+          ]
+        }
+      },
+      "metadata": {
+        "category": "plan",
+        "sourceTrace": "5d2c1cce4ea4eb310c2b323f20daa0c4",
+        "note": "A card staged in another chat, blocked because lines without a section come after a section. get_tray gives its ingredients: the model sends the whole list back in order (moved up or given a section), every amount kept, without asking for the photo again."
       }
     }
   ],

@@ -48,7 +48,7 @@ export interface Expected {
   reply?: ReplyExpectation;
   /** Tray buttons that must be among the chips the user saw: "finalise_plan", "apply_plan". */
   chipActions?: string[];
-  /** Items the tray must hold after the turn, each { kind, op } matched as a subset. */
+  /** Items the tray must hold after the turn, each { kind, op, error } matched as a subset (error: null = nothing blocks Save). */
   tray?: Record<string, unknown>[];
 }
 

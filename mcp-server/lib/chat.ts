@@ -581,11 +581,11 @@ export function offeredTools(role: Role): ToolDefinition[] {
  *   trace     a Langfuse trace (or a no-op)
  */
 export async function runChat({ caller, messages, page, emit: rawEmit, trace, signal, attachments = [], photos = [], userText: userTextOverride, followUp = false, model = config.chatPublicModel, apiKey = config.chatPublicKey, origin, extraNote, conversation, maxTokens = caller.role === "editor" ? config.chatEditorMaxTokens : config.chatPublicMaxTokens }: RunChatOptions): Promise<RunChatResult> {
-  const stagedLabels: string[] = []; // what this turn put in the tray, in words
+  const stagedCards = new Map<string, { label: string; problem: boolean }>(); // what this turn put in the tray, in words, by card: staging a card again replaces its entry
   let shownUi = false; // cards, a question, replies, a button or a tray change reached the user this turn
   const emit = (event: ChatEvent) => {
     if (["cards", "question", "review", "optional", "photo_groups", "suggestions", "navigation", "tray"].includes(event.type)) shownUi = true;
-    if (event.type === "tray" && event.label && !stagedLabels.includes(event.label)) stagedLabels.push(event.label);
+    if (event.type === "tray" && event.label) stagedCards.set(event.added?.[0] || event.label, { label: event.label, problem: !!event.problem });
     rawEmit(event);
   };
   const tools = offeredTools(caller.role);
@@ -946,8 +946,11 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     add({ role: "assistant", content: line.trim() });
   }
   // A turn that staged something but said nothing gets a fixed one-line confirmation built from what was staged (some models stop after the tool).
-  if (!reply.trim() && stagedLabels.length) {
-    reply = `Added to the tray: ${stagedLabels.join("; ")}.`;
+  // A card that still has a problem is never reported as simply added: it blocks Save.
+  if (!reply.trim() && stagedCards.size) {
+    const labels = (problem: boolean) => [...new Set([...stagedCards.values()].filter((c) => c.problem === problem).map((c) => c.label))].join("; ");
+    const [added, broken] = [labels(false), labels(true)];
+    reply = [added && `Added to the tray: ${added}.`, broken && `In the tray, but not ready to save: ${broken}. The card shows what still needs fixing.`].filter(Boolean).join(" ");
     emit({ type: "text", delta: reply });
     add({ role: "assistant", content: reply });
   }
@@ -1002,7 +1005,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
         if (!(err instanceof ChatError) || err.kind !== "upstream") break; // out of credit, busy, no vision...: a second try would only cost more
       }
     }
-    if (!nudged.length) nudged = await turnChips({ page, editor: caller.role === "editor", ui, fixReplies, staged: stagedLabels.length > 0 });
+    if (!nudged.length) nudged = await turnChips({ page, editor: caller.role === "editor", ui, fixReplies, staged: stagedCards.size > 0 });
     if (nudged.length) {
       suggestions = true;
       ui.replies = nudged;

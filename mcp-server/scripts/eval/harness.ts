@@ -173,7 +173,7 @@ export async function createHarness({ fixture, mock }: { fixture: URL; mock: boo
     const traceId = rows.find((m: any) => m.trace_id)?.trace_id;
     const cut = /stopped before it finished|taking longer than expected/i.test(reply);
     await langfuse.idle();
-    const tray = (supabase.tables.trays[0]?.items || []).map((i: any) => ({ kind: i.kind, op: i.op }));
+    const tray = (supabase.tables.trays[0]?.items || []).map((i: any) => ({ kind: i.kind, op: i.op, error: i.error ?? null }));
     return { reply, toolCalls, chips, tray, error, cut, traceId, ms };
   }
 

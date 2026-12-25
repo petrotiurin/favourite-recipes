@@ -72,7 +72,7 @@ export const chatEventData = {
   /** Editors only: the photo groups card, after a turn that handed over a photo report. */
   photo_groups: photoGroupsSchema,
   /** The plan tray changed: the panel reloads it. */
-  tray: z.object({ added: z.array(z.string()).optional(), /** What was staged, in a few words, for the status line. */ label: z.string().optional() }),
+  tray: z.object({ added: z.array(z.string()).optional(), /** What was staged, in a few words, for the status line. */ label: z.string().optional(), /** The staged card has a problem that blocks Save. */ problem: z.boolean().optional() }),
   cards: z.object({ cards: z.array(recipeCardSchema) }),
   /** A button that opens one site page; never navigates by itself. */
   navigation: z.object({ label: z.string(), url: z.string() }),

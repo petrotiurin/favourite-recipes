@@ -257,6 +257,26 @@ export const photoLabel = (members: number[]): string => `photo-${members.join("
 // --- a read recipe as a create_recipe operation --------------------------------------------------------------------------------------
 
 /**
+ * The read ingredients in the order a recipe needs (sectionIssues in shared/ingredient-line.ts): lines without a section first, then each
+ * section's lines together, sections in the order they first appear. The chat model never sees the list, so it can't reorder it itself.
+ */
+export function inSectionOrder<T extends { section?: string }>(ingredients: readonly T[]): T[] {
+  const plain: T[] = [];
+  const sections = new Map<string, T[]>();
+  for (const ing of ingredients) {
+    const key = ing.section?.trim().toLowerCase();
+    if (!key) {
+      plain.push(ing);
+      continue;
+    }
+    const lines = sections.get(key) || [];
+    lines.push(lines.length ? { ...ing, section: lines[0].section } : ing); // "garnish" joins "Garnish"
+    sections.set(key, lines);
+  }
+  return [...plain, ...[...sections.values()].flat()];
+}
+
+/**
  * The create_recipe fields of a read recipe: { fields, estimated: ["serves", ...], missing: ["method", ...] }. Numbers the reader couldn't
  * give get a plain default and are marked estimated, so the model can say so.
  */
@@ -278,7 +298,7 @@ export function fieldsFromRead(read: PhotoRead | null | undefined): FieldsFromRe
     total_mins: pick("total_mins", r.total_mins, r.total_mins_estimated, 30),
     serves: pick("serves", r.serves, r.serves_estimated, 2),
     calories: pick("calories", r.calories, r.calories_estimated, 500),
-    ingredients: (r.ingredients || []).map((i) => ({ ...i })),
+    ingredients: inSectionOrder(r.ingredients || []).map((i) => ({ ...i })),
     instructions: r.instructions || [],
     ...(r.notes ? { notes: r.notes } : {}),
   };
