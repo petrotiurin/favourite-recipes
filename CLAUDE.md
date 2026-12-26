@@ -42,8 +42,9 @@ in `mcp-server/workflows/shared/` and are included into each guide.
 ## Debugging production
 
 For "why are we getting errors", "what happened in my last chat" and similar, **use the `debug` skill**
-(`.claude/skills/debug/`): it reads the stored chats and tray in Supabase, the chat traces in Langfuse and the Vercel runtime logs
-(kept only about an hour on the Hobby plan) through the connected MCP servers, read-only, with the project ids and the common
+(`.claude/skills/debug/`): it reads the chat traces in Langfuse and the Vercel runtime logs
+(kept only about an hour on the Hobby plan), and the stored chats and tray in Supabase only when Langfuse isn't enough (Supabase
+calls need the user's approval), through the connected MCP servers, read-only, with the project ids and the common
 symptoms mapped to their causes (`references/symptoms.md`). Add a symptom there when a new kind of failure turns up.
 
 ## Directory layout
