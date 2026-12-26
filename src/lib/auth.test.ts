@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMAIL_KEY, HAS_PASSWORD_KEY, LINK_PENDING_KEY, SESSION_KEY, createAuth, emailFromJwt, sessionFrom, type AuthInfo, type Session } from "./auth.ts";
+import { AUTH_TIMEOUT_MS, EMAIL_KEY, HAS_PASSWORD_KEY, LINK_PENDING_KEY, SESSION_KEY, createAuth, emailFromJwt, sessionFrom, type AuthInfo, type Session } from "./auth.ts";
 
 const URL = "https://proj.supabase.test";
 const CONFIG = { supabaseUrl: `${URL}/`, supabaseKey: "anon" };
@@ -43,6 +43,30 @@ describe("the session helpers", () => {
 });
 
 describe("the store", () => {
+  it("gives up on a request that never answers: the sign-in says so, and the next refresh asks again", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException("timed out", "TimeoutError")), 5);
+      return c.signal;
+    });
+    const hangs = (_url: string, init: RequestInit) => new Promise((_res, rej) => init.signal!.addEventListener("abort", () => rej(init.signal!.reason)));
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ access_token: "old", refresh_token: "r", expires_at: 1, email: "ed@example.com" }));
+    store.init(CONFIG);
+    fetchMock.mockImplementationOnce(hangs);
+    await expect(store.getAccessToken()).rejects.toThrow("timed out");
+    expect(timeout).toHaveBeenCalledWith(AUTH_TIMEOUT_MS);
+    expect(store.getSession()).not.toBeNull(); // still signed in
+    fetchMock.mockImplementationOnce(async () => json(tokens("ed@example.com")));
+    expect(await store.getAccessToken()).toBe(jwt("ed@example.com"));
+
+    store.openSignIn();
+    fetchMock.mockImplementationOnce(hangs);
+    await store.signInWithPassword();
+    expect(store.busy.value).toBe(false);
+    expect(store.message.value).toMatchObject({ error: true, text: expect.stringContaining("Couldn't reach the server") });
+    timeout.mockRestore();
+  });
+
   it("restores the session from the key the site has always used, so people stay signed in", () => {
     expect(SESSION_KEY).toBe("shopping-editor-session");
     expect(EMAIL_KEY).toBe("shopping-editor-email");

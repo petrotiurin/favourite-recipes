@@ -7,7 +7,7 @@
 // server owns the history, the client only sends its message and the conversation id; chats list, thumbs up / down, the plan tray, photos).
 // Safety: model text never becomes markup (RichText.tsx), and links and photos are only kept when they are on this site (src/lib/chat/clean.ts).
 import { useLayoutEffect, useState } from "preact/hooks";
-import { auth as siteAuth, type Auth } from "../../lib/auth.ts";
+import { auth as siteAuth, startAuth, type Auth } from "../../lib/auth.ts";
 import { ChatApp } from "../../lib/chat/app.ts";
 import { start } from "../../lib/chat/start.ts";
 import { ChatView } from "./Panel.tsx";
@@ -28,6 +28,7 @@ export default function Chat({ api, publicOff = false, supabaseUrl = "", store =
   const [app, setApp] = useState<ChatApp | null>(null);
   // Made in the browser only, after the first render (which matches what the build wrote: nothing).
   useLayoutEffect(() => {
+    startAuth(store); // before the chat asks who is signed in: this island can wake before the head's boot script has run
     setApp(new ChatApp({ api, publicOff, photoBase: supabaseUrl.replace(/\/$/, "") }, { auth: store, win }));
   }, []);
   return app ? <Started app={app} /> : null;

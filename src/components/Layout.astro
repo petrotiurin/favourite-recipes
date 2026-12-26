@@ -23,7 +23,7 @@ const { title, bodyClass, pageContext } = Astro.props;
 
 const context = scriptJson(pageContextSchema.parse(pageContext));
 // Sign-in (src/lib/auth.ts): the build's public Supabase values in `#auth-config` (JSON), read by the boot script (src/lib/auth-boot.ts), which starts the
-// store in the head, before any island (the chat among them) wakes up.
+// store and mounts the sign-in sheet; the chat starts the store itself when its island wakes before that script has loaded.
 const auth = authConfig();
 const authJson = auth && scriptJson({ supabaseUrl: auth.supabaseUrl, supabaseKey: auth.supabaseKey });
 // The chat (src/islands/chat/Chat.tsx, docs/chatbot-design.md): no bubble and no script without CHAT_API_URL. It wakes once the page has settled.
