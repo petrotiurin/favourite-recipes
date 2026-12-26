@@ -168,6 +168,8 @@ export function loadConversation(app: ChatApp, id: string): Promise<void> {
     );
 }
 
+/** A /chat/me that hasn't answered by then (the token's refresh included) counts as "couldn't reach the server". */
+export const ME_TIMEOUT_MS = 20_000;
 /** How long to wait before asking /chat/me again after the n-th failure in a row (then every 30 s). */
 const ME_RETRY_MS = [2000, 5000, 10000, 20000, 30000];
 
@@ -197,7 +199,7 @@ export function refreshMe(app: ChatApp): Promise<void> {
     app.checkingMe = true; // the first check: "Checking your sign-in…"; a retry leaves the visitor's chat as it is
     app.renderAll();
   }
-  return authedFetch(app, `${app.apiBase}/me`)
+  return authedFetch(app, `${app.apiBase}/me`, { signal: AbortSignal.timeout(ME_TIMEOUT_MS) })
     .then(async (res) => {
       if (!res.ok) {
         let j: { disabled?: boolean } | null;
@@ -297,7 +299,7 @@ function visitorCheck(app: ChatApp): Promise<void> {
     app.checkingMe = true;
     app.renderAll();
   }
-  return fetch(`${app.apiBase}/me`)
+  return fetch(`${app.apiBase}/me`, { signal: AbortSignal.timeout(ME_TIMEOUT_MS) })
     .then(async (res) => {
       const j = (await res.json().catch(() => null)) as { disabled?: boolean; public_enabled?: boolean } | null;
       if (seq !== app.meSeq || app.auth.getSession()) return; // signed in meanwhile: that check answers

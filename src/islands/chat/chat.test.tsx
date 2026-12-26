@@ -61,9 +61,10 @@ function signedIn(email = "owner@example.com") {
 const settle = async (n = 6) => {
   for (let i = 0; i < n; i++) await act(() => new Promise((r) => setTimeout(r, 0)));
 };
-async function mount(props: { publicOff?: boolean; supabase?: boolean } = {}) {
+/** late: the head's boot script hasn't run yet when the island wakes, only its values (`#auth-config`) are in the page. */
+async function mount(props: { publicOff?: boolean; supabase?: boolean; late?: boolean } = {}) {
   store = createAuth();
-  if (props.supabase !== false) store.init({ supabaseUrl: SB, supabaseKey: "k" });
+  if (props.supabase !== false && !props.late) store.init({ supabaseUrl: SB, supabaseKey: "k" });
   act(() => render(<Chat api={API} publicOff={props.publicOff} supabaseUrl={props.supabase === false ? "" : SB} store={store} />, root));
   await settle();
 }
@@ -130,6 +131,34 @@ afterEach(() => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
+describe("the island wakes before the sign-in's boot script", () => {
+  const CONFIG = `<script type="application/json" id="auth-config">${JSON.stringify({ supabaseUrl: SB, supabaseKey: "k" })}</script>`;
+  beforeEach(() => {
+    setPage({ page: "index" }, CONFIG);
+    route("GET", `${API}/me`, (r) => json(r.headers.Authorization ? { role: "editor", signedIn: true, email: "owner@example.com", public_enabled: false } : { role: "public", signedIn: false, public_enabled: false }));
+  });
+
+  it("asks who is signed in with their token", async () => {
+    signedIn();
+    await mount({ late: true });
+    expect(requests.filter((r) => r.path === "/chat/me").map((r) => r.auth)).toEqual([`Bearer ${jwt("owner@example.com")}`]);
+    await click($(".chat-bubble"));
+    expect($(".chat-locked")).toBeNull();
+  });
+
+  it("hears of a sign-in made later, and the boot script starting the store again changes nothing", async () => {
+    await mount({ late: true });
+    await click($(".chat-bubble"));
+    expect($(".chat-locked")).not.toBeNull();
+    store.init({ supabaseUrl: SB, supabaseKey: "k" });
+    route("POST", `${SB}/auth/v1/token`, json({ access_token: jwt("owner@example.com"), refresh_token: "r", expires_in: 3600 }));
+    await act(() => store.signInWithPassword());
+    await settle();
+    expect($(".chat-locked")).toBeNull();
+    expect(requests.filter((r) => r.path === "/chat/me").at(-1)!.auth).toBe(`Bearer ${jwt("owner@example.com")}`);
+  });
+});
+
 describe("the bubble and the panel", () => {
   it("draws a closed panel and the bubble, in that order, with the same classes and labels as always", async () => {
     await mount();

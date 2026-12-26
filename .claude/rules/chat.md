@@ -61,7 +61,8 @@ moves to the newest reply the panel has heard of (`noteReply`) whenever the pane
 The sign-in is one store, `src/lib/auth.ts` (`@preact/signals`: the session in `localStorage` under the key the site has always used,
 token refresh, what the sheet shows), with the sheet and the account button in `src/islands/SignIn.tsx`, for the shopping page and the chat. It is
 started on every page (a module script in the head, `src/lib/auth-boot.ts`, plus the public values in `#auth-config`) only when the build has
-`SUPABASE_URL` + `SUPABASE_ANON_KEY`, and the magic link returns to the page it was sent from. The chat imports the store and `AccountButton` directly
+`SUPABASE_URL` + `SUPABASE_ANON_KEY`; the chat calls `startAuth` itself too, because its `client:idle` island can wake before that script has loaded (it would
+then never hear of a sign-in). Requests to Supabase and `/chat/me` have a timeout. The magic link returns to the page it was sent from. The chat imports the store and `AccountButton` directly
 (`src/lib/chat/session.ts`, `Panel.tsx`) and gets the Supabase URL (for photo links) as a prop. `/chat` decides the caller from a verified token: none = `public`; valid and in `EDITORS`
 = `editor` (editor key `OPENROUTER_CHAT_EDITOR_KEY`, model `CHAT_EDITOR_MODEL`, 200/hour per user id); valid but not an editor =
 `public` (the panel says the account can't edit); bad or expired = 401. Editors' chats are server-owned (`conversations` /

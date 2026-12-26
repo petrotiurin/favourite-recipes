@@ -54,7 +54,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
     hydration starts from what the build wrote. Its quantity maths is `shared/shopping-quantity.ts` and `formatAmount` in `shared/quantity.ts`, which
     the build-time page uses too (one render); they have no zod, which a browser module must not import.
   - `SignIn.tsx`: `AccountButton` (the default export; an island on the shopping page, and drawn in the chat's header) and `SignInSheet` (one per page,
-    mounted by `src/lib/auth-boot.ts`, a module script in the head that also starts the store before any island wakes). The store is `src/lib/auth.ts`
+    mounted by `src/lib/auth-boot.ts`, a module script in the head that also starts the store; an island that needs it at start-up calls `startAuth` itself, as it can wake first). The store is `src/lib/auth.ts`
     (`@preact/signals`, plain `fetch` to Supabase Auth, the same `localStorage` keys as always, so people stay signed in). Sign-in exists only on builds with
     `SUPABASE_URL` + `SUPABASE_ANON_KEY` (`#auth-config`, JSON, read by the boot script); the shopping page's account button and stocktake need `STOCKTAKE_API_URL` too.
   - `chat/` (`Chat.tsx`, `client:idle`, the last thing in every page's body, only on builds with `CHAT_API_URL`; `.claude/rules/chat.md`): the chat's bubble and

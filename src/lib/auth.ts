@@ -16,6 +16,8 @@ export const SESSION_KEY = "shopping-editor-session"; // the shopping page's key
 export const EMAIL_KEY = "shopping-editor-email";
 export const HAS_PASSWORD_KEY = "shopping-editor-has-password"; // set once this browser has seen a password work
 export const LINK_PENDING_KEY = "recipes-auth-link-pending"; // when this browser last asked for an emailed code / magic link
+/** A request to Supabase that hasn't answered by then has failed: a stalled connection must not hold up the sign-in (or every refresh after it). */
+export const AUTH_TIMEOUT_MS = 15_000;
 const LINK_PENDING_MS = 60 * 60 * 1000; // a link that comes back later than this isn't ours
 
 export interface AuthConfig {
@@ -145,7 +147,7 @@ export function createAuth() {
   function authFetch(path: string, body?: object, token?: string | null, method = "POST"): Promise<Response> {
     const headers: Record<string, string> = { apikey: config!.supabaseKey, "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    return fetch(`${config!.supabaseUrl}/auth/v1/${path}`, { method, headers, body: JSON.stringify(body || {}) });
+    return fetch(`${config!.supabaseUrl}/auth/v1/${path}`, { method, headers, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) });
   }
   async function errorReason(res: Response): Promise<string> {
     try {
@@ -330,7 +332,7 @@ export function createAuth() {
       const next = sessionFrom(Object.fromEntries(params) as unknown as Tokens);
       setSession(next);
       // The email shown comes from Supabase, not from the unverified token payload; a token Supabase doesn't accept ends the session.
-      fetch(`${config!.supabaseUrl}/auth/v1/user`, { headers: { apikey: config!.supabaseKey, Authorization: `Bearer ${next.access_token}` } })
+      fetch(`${config!.supabaseUrl}/auth/v1/user`, { headers: { apikey: config!.supabaseKey, Authorization: `Bearer ${next.access_token}` }, signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) })
         .then((res) => (res.ok ? (res.json() as Promise<{ email?: string }>) : null))
         .then(
           (user) => {
@@ -471,3 +473,21 @@ export type Auth = ReturnType<typeof createAuth>;
 
 /** The site's one sign-in. */
 export const auth: Auth = createAuth();
+
+/**
+ * Starts a store with the build's public values (`#auth-config`, written by the layout); without them it does nothing. Whoever needs the store
+ * first calls it: the boot script in the head (src/lib/auth-boot.ts) and the chat, whose island can wake before that script has loaded. The
+ * second call changes nothing. Returns whether sign-in is on.
+ */
+export function startAuth(store: Auth = auth): boolean {
+  let config: { supabaseUrl?: unknown; supabaseKey?: unknown } | null = null;
+  try {
+    config = JSON.parse(document.getElementById("auth-config")?.textContent || "null");
+  } catch {
+    /* no sign-in */
+  }
+  if (config && typeof config.supabaseUrl === "string" && config.supabaseUrl && typeof config.supabaseKey === "string" && config.supabaseKey) {
+    store.init({ supabaseUrl: config.supabaseUrl, supabaseKey: config.supabaseKey });
+  }
+  return store.enabled;
+}
