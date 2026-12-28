@@ -1,90 +1,105 @@
 {
-  "delivered": "2026-12-13",
+  "delivered": "2026-12-27",
   "items": {
     "avocado": {
-      "use_by": "2026-12-17"
+      "use_by": "2027-01-02"
     },
     "bacon": {
-      "use_by": "2027-01-02"
+      "use_by": "2027-01-16"
     },
-    "bok-choy": {
-      "use_by": "2026-12-18"
+    "basil": {
+      "use_by": "2026-12-31"
     },
-    "butternut-squash": {
-      "use_by": "2027-01-01"
+    "brussels-sprouts": {
+      "use_by": "2026-12-31"
     },
     "carrot": {
-      "use_by": "2026-12-21"
+      "use_by": "2026-12-31"
     },
-    "cheddar": {
-      "use_by": "2027-03-09"
+    "cherry-tomatoes": {
+      "use_by": "2027-01-01"
     },
-    "chestnut-mushrooms": {
-      "use_by": "2026-12-18"
+    "chicken-breast": {
+      "use_by": "2026-12-31"
     },
-    "chipolata-sausages": {
-      "use_by": "2026-12-23"
+    "chives": {
+      "use_by": "2026-12-31"
     },
     "cooked-chicken": {
-      "use_by": "2026-12-16"
+      "use_by": "2026-12-31"
+    },
+    "coriander": {
+      "use_by": "2026-12-31"
+    },
+    "cottage-cheese": {
+      "use_by": "2027-01-12"
+    },
+    "cream-cheese": {
+      "use_by": "2027-03-18"
     },
     "cucumber": {
-      "use_by": "2026-12-19"
+      "use_by": "2027-01-03"
     },
     "dill": {
-      "use_by": "2026-12-19"
-    },
-    "eggs": {
-      "use_by": "2026-12-27"
-    },
-    "feta": {
-      "use_by": "2027-05-18"
-    },
-    "greek-yogurt": {
       "use_by": "2027-01-02"
     },
-    "green-pepper": {
-      "use_by": "2026-12-19"
+    "eggs": {
+      "use_by": "2027-01-10"
     },
-    "gyoza": {
-      "use_by": "2028-03-25",
+    "feta": {
+      "use_by": "2027-05-25"
+    },
+    "frozen-peas": {
+      "use_by": "2028-05-31",
       "frozen": true
     },
+    "garlic": {
+      "use_by": "2027-01-25"
+    },
+    "greek-yogurt": {
+      "use_by": "2027-01-12"
+    },
+    "green-pepper": {
+      "use_by": "2027-01-02"
+    },
+    "lemon": {
+      "use_by": "2027-01-02"
+    },
     "lime": {
-      "use_by": "2026-12-18"
+      "use_by": "2027-01-02"
+    },
+    "mango": {
+      "use_by": "2026-12-31"
     },
     "mint": {
-      "use_by": "2026-12-19"
-    },
-    "mozzarella": {
-      "use_by": "2026-12-30"
+      "use_by": "2027-01-01"
     },
     "onion": {
-      "use_by": "2026-12-24"
+      "use_by": "2027-01-07"
+    },
+    "potato": {
+      "use_by": "2027-01-02"
+    },
+    "red-chilli": {
+      "use_by": "2027-01-04"
     },
     "red-onion": {
-      "use_by": "2026-12-23"
+      "use_by": "2027-01-06"
     },
-    "rosemary": {
-      "use_by": "2026-12-21"
-    },
-    "salmon-fillet": {
-      "use_by": "2026-12-18"
-    },
-    "sirloin-steak": {
-      "use_by": "2026-12-27"
+    "rocket": {
+      "use_by": "2027-01-01"
     },
     "spring-onion": {
-      "use_by": "2026-12-20"
+      "use_by": "2026-12-30"
     },
-    "thyme": {
-      "use_by": "2026-12-20"
-    },
-    "tomato": {
-      "use_by": "2026-12-18"
+    "sweet-potato": {
+      "use_by": "2027-01-07"
     },
     "tortillas": {
-      "use_by": "2026-12-30"
+      "use_by": "2027-01-06"
+    },
+    "white-fish": {
+      "use_by": "2027-01-01"
     }
   }
 }
