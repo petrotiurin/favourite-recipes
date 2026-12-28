@@ -1,45 +1,43 @@
 # Guided week: stocktake, order and use-by dates
 
-Status: **proposed** (December 2026), not built. The prototype is https://claude.ai/artifact/GVKranyDjocZouaBUEVYTQ ("Guided week").
+Status: **proposed** (December 2026), not built. The prototype is https://claude.ai/artifact/GVKranyDjocZouaBUEVYTQ.
 
 The shopping page has three tabs all week (the list, At home, Use by), but each is useful for only one part of it. Nobody ticks
 items in a shop any more: **Muse**, another agent, fills the basket through our MCP server. So the shopping page leaves the header, and one
-card on the home page shows the job that's due.
+card on the home page covers the stocktake and the order. Use-by dates and freezing are not a step: they're there whenever there are dates.
 
-## The week
+## The card
 
-| Stage | Who acts | The card (signed-in editors only) |
+| State | The card (signed-in editors only) | What ends it |
 | --- | --- | --- |
-| Next week is planned and the list is built | Editor | **Check the kitchen**, opening already filled in |
-| The kitchen is checked | Editor tells Muse | **Ready for Muse**: Copy message for Muse; See the list; Change what's at home |
-| Muse has filled the basket | Editor checks it and pays | **Check the basket**: open the shop; I've checked out; See the list |
-| Checked out, then delivered | Nobody | One quiet line: "Ordered, 28 items" |
-| The day after delivery, Muse adds the dates from the emails | Editor | **Did anything go in the freezer?** |
-| Cooking | Nobody | A small "Use first" line, leading to every date |
+| Planned | **Check the kitchen**, opening already filled in | The editor presses Done |
+| Checked | **Ready for Muse**: Copy message for Muse; See the list; Change what's at home | Muse reads the confirmation email and marks it ordered |
+| Ordered | One quiet line, "Ordered, 28 items", with **Add dates yourself** | Use-by dates are saved, by Muse (from the emails, the day after) or by hand |
+| Dates in | No card | A new list |
 
-- The site can't know a delivery has arrived until the dates do, so it asks nothing on delivery day. The freezer question
-  covers what was frozen while unpacking as well as what could be frozen now.
-- One card at a time. If two jobs are due (the freezer question, and a new list to check), the freezer question comes first.
-- Signed out, the home page has no card, only recipes and their use-by marks. Sign-in moves to the header.
+- **No basket or arrival states.** The editor checks the basket and pays as they do now, and knows when the food has come.
+- **Add dates yourself** lists the ordered items that go off. The editor fills in as many as they like; the first save ends the order. Later dates
+  are added the same way.
+- **Use first** is a separate line, not a state. It shows whenever dates are saved, names the soonest items and opens every date, each with a
+  freeze button. Freezing and unfreezing work all week. It can sit under the card when next week's list is already being checked.
+- Signed out, there is no card and no freeze button, only recipes and their use-by marks. Sign-in moves to the header.
 
-## How the site knows the stage
+## How the site knows the state
 
-Worked out from saved data by one pure function in `shared/`, tested on its own, so the site and `get_shopping_list` agree.
+One new field: `ordered` (a timestamp) in `shopping-list.json`, written by a new tool, `mark_ordered`. One pure function in `shared/` works out
+the state, so the site and `get_shopping_list` agree. The first that fits:
 
-| Saved | Where | Written by |
-| --- | --- | --- |
-| `stocktake` (exists) | `shopping-list.json` | The kitchen check |
-| `basket: { at, shop }` (new) | `shopping-list.json` | Muse or Claude, with a new tool `set_basket_ready({ shop })` |
-| `checked_out` (new, a timestamp) | `shopping-list.json` | "I've checked out" |
-| `delivered` (exists) | `use-by.json` | `set_use_by` with `replace: true` |
-| `freezer_checked: true` (new) | `use-by.json` | Done on the freezer question; a new delivery clears it |
+1. `delivered` in `use-by.json` is later than the day of `ordered` (without it, of `stocktake`): **dates in**.
+2. `ordered` is set: **ordered**.
+3. `stocktake` is set: **checked**.
+4. Otherwise: **planned**.
 
-- **A missed mark never blocks the week.** Dates for a delivery later than the stocktake's day end the order stages, whether or not
-  `basket` and `checked_out` were set.
-- **A new list starts again** without `stocktake`, `basket` or `checked_out`. Changing the plan's servings keeps all three.
-- `set_basket_ready` is refused when no list or no stocktake is saved, so an agent can't skip the kitchen check unnoticed.
-- `get_shopping_list` starts with the stage in words ("Ready to order", "Not checked yet: ask before ordering", "The basket is already full").
-  If Muse later orders without being told, "Ready to order" is its signal and nothing else has to change.
+- **A missed mark doesn't block the week:** the dates end the order whether or not `ordered` was set.
+- A new list starts without `stocktake` or `ordered`. Changing servings keeps both.
+- `get_shopping_list` starts with the state in words ("Ready to order", "The kitchen isn't checked yet: ask before ordering", "Already ordered").
+  If Muse later orders without being told, "Ready to order" is its signal.
+- **Dates by hand, then Muse's:** Muse's `replace: true` for the same delivery overwrites the dates but keeps what is marked frozen. Dates by hand
+  save `delivered` as that day, so "the same delivery" means one since the order, not an equal date.
 
 ## The kitchen check starts from a guess
 
@@ -59,8 +57,8 @@ Against the last four stocktakes it matched 48 of 67 rows (8 Nov), 72 of 93 (21 
 - **`shopping-list.html` keeps its URL**, because the chat and the server's messages link to it. It holds the kitchen check when that's due, else a
   read-only list with the message for Muse and "Use Claude instead" (Ocado, Sainsbury's). No ticks, tabs or servings card.
 - **Next week** gets a servings stepper on each recipe, for editors, saved in one go like everything else.
-- **Dates:** one sheet to freeze an item or change its date (− 1 day, + 1 day, or pick one), opened from the freezer question, the Use first list
-  or a marked ingredient on a recipe.
+- **Use-by dates:** the Use first list, with a freeze button on each row. Tapping a name, or a marked ingredient on a recipe, opens one sheet to
+  freeze it or change its date (− 1 day, + 1 day, or pick one).
 - **This week** is sorted by first use-by once there are dates ("Cook first"), instead of by meal.
 
 Each job is still one Save: one commit, one deploy. The browser that saved shows the next card at once.
@@ -69,24 +67,22 @@ Each job is still one Save: one commit, one deploy. The browser that saved shows
 
 - `workflows/use-by.md` tells agents to read dates from the Ocado website. It becomes: read them from the delivery emails, the day after, with the
   website as the fallback. It still sends one `set_use_by` with `replace: true`.
-- `ocado-shop.md` and `sainsburys-shop.md` end with `set_basket_ready`. They still never check out.
-- A new short guide, `workflows/order.md`, covers what any shopping agent must do whatever its tools: read the list, buy those exact amounts, call
-  `set_basket_ready`, report what it couldn't find. Muse follows this one.
+- A short new guide, `workflows/order.md`, is the one Muse follows: read the list, buy those exact amounts, never check out, report what it couldn't find,
+  and call `mark_ordered` once the confirmation email arrives.
+- `ocado-shop.md` and `sainsburys-shop.md` stay for Claude as the backup. Muse still marks the order from the email.
 
 ## Build order
 
 Each step works on its own and can be its own pull request.
 
-1. **Marks and guides:** the new fields, the stage function, `set_basket_ready`, the three guides. No visible change.
-2. **The home card and read-only list:** Muse message, checkout, sign-in in the header. The header link, ticks and list tab go.
+1. **The mark and the guides:** `ordered`, the state function, `mark_ordered`, the guides. No visible change.
+2. **The home card and read-only list**, with sign-in in the header. The header link, ticks and list tab go.
 3. **The kitchen check:** `data/at-home.json`, the guess, the chips. The At home tab goes; servings move to Next week.
-4. **Dates:** the freezer question, the sheet and the Use first list. The Use by tab goes.
-5. **Cook first** order on the home page.
+4. **Dates:** the Use first list, the sheet, adding dates by hand, and "Cook first" order. The Use by tab goes.
 
 `design.md`, `CLAUDE.md` and the rules in `.claude/rules/` change with the step that makes them out of date.
 
 ## Not in this version
 
 - Muse ordering without being told.
-- Working out from the emails that checkout or delivery has happened.
 - A live record of what's in the kitchen.
