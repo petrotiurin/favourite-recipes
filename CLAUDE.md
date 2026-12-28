@@ -23,7 +23,7 @@ The family's cooking app: the recipe book, this week's and next week's plans, an
 More context loads when you work in an area: `mcp-server/CLAUDE.md` for the backend, and `.claude/rules/` for the site's
 pages and islands (`site.md`), the chat (`chat.md`), the shopping list (`shopping-list.md`) and use-by dates (`use-by.md`).
 For the reasoning behind them: `design.md` (UI: read it before changing any page's look or behaviour), `docs/chatbot-design.md`
-(the chat), `docs/structured-ingredients.md` (ingredients as data), `docs/parallel-photo-reading.md` (photo reading), `docs/use-by.md` (use-by dates and the freezer).
+(the chat), `docs/structured-ingredients.md` (ingredients as data), `docs/parallel-photo-reading.md` (photo reading), `docs/use-by.md` (use-by dates and the freezer), `docs/guided-week.md` (proposed, not built: one card for the stocktake, the order and the dates).
 
 ## How new recipes get added
 
