@@ -179,6 +179,8 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
   const full = contentText(msgs[lastUserIdx]);
   const attached = full.match(/The user attached (\d+) photos? to this message: (photo-\d+)/);
   if (attached && !/photos read\./.test(full)) {
+    // "mock-forget-photos": the model that never calls the reader ("silently": doesn't even mention the photo; "and ask": asks something first)
+    if (user.includes("mock-forget-photos")) return user.includes("and ask") ? ask("Next week or just the book?", ["Next week", "Just the book"]) : done(user.includes("silently") ? "Here you go." : "I'll get that photo read now.", "What's planned?");
     if (!lastCall) return tray("read_recipe_photos", {}, "");
     if (lastCall.name === "read_recipe_photos") return done(`I'm reading your ${attached[1] === "1" ? "photo" : `${attached[1]} photos`} now. I'll come back when they're done.`, "What's planned?");
   }
@@ -242,6 +244,8 @@ function editorFlow({ msgs, lastUserIdx, user, note, opts }: any) {
   if (user.includes("mock-silent-problem")) {
     const stage = (name: string) => tray("stage_create_recipe", { title: "Problem Pasta", course: ["Dinner"], total_mins: 20, serves: 2, calories: 400, next_week: true, ingredients: [{ amount: 1, name }], instructions: [`Cook the **${name}**.`] }, "");
     if (!lastCall) return stage("zorblax");
+    // "as text": keeps trying until its tools are taken away (the last round, see fetch), then writes the call as text, as DeepSeek does
+    if (user.includes("as text")) return stage(`zorblax ${"abcdefgh"[after.filter((m: any) => m.role === "tool").length]}`);
     if (user.includes("then fix") && /PROBLEM/.test(String(lastResult?.content))) return stage("onion");
     return scriptedStream({ ...opts });
   }
@@ -442,6 +446,13 @@ export function createMockOpenRouter({ delayMs = 12, readDelayMs = 0 }: any = {}
     if (user.includes("mock-stream-error")) return sse([chunk({ role: "assistant", content: "Let me" }), { error: { code: 500, message: "upstream died" } }], delayMs);
     if (calledShown) return scriptedStream({ ...opts }); // nothing more to say after the replies were shown
     if (after.some((m: any) => m.role === "assistant" && m.tool_calls?.some((c: any) => c.function.name === "ask_user"))) return scriptedStream({ ...opts }); // the question is on screen: the answer comes next
+    // the site's reminder about photos nobody sent to the reader: only that tool is offered
+    if (user.includes("mock-forget-photos") || /haven't called read_recipe_photos/.test(contentText(msgs[lastUserIdx]))) {
+      const only = body.tools?.length === 1 && body.tools[0].function.name === "read_recipe_photos";
+      const asked = msgs.filter((m: any) => m.role === "user").map(contentText).join("\n");
+      if (only) return scriptedStream({ ...opts, ...(/mock-forget-photos[^\n]*add/i.test(asked) ? { calls: [{ name: "read_recipe_photos", arguments: {} }] } : { text: "no" }) });
+    }
+    if (user.includes("as text") && !body.tools?.length) return scriptedStream({ ...opts, text: `${user.includes("with words") ? "Fixing that now. " : ""}<｜DSML｜ calls>\n<｜DSML｜ invoke name="stage_update_recipe">` });
     if (body.tools?.some((t: any) => t.function.name === "stage_create_recipe")) {
       const flow = editorFlow({ msgs, lastUserIdx, user, note, opts });
       if (flow) return flow;

@@ -333,7 +333,7 @@ export async function dryRunCheck(fields: ReadFields, caller: Caller): Promise<D
   const { ChangeSet } = await import("./github.ts");
   const { slugify } = await import("./recipe-format.ts");
   const { runOperation } = await import("./operations.ts");
-  const { warmReads } = await import("./tray.ts");
+  const { warmReads, tidyError } = await import("./tray.ts");
   const slug = slugify(fields.title);
   if (!slug) return "no title";
   try {
@@ -342,7 +342,7 @@ export async function dryRunCheck(fields: ReadFields, caller: Caller): Promise<D
     const r = await runOperation({ action: "create_recipe", ...fields, image: { uploaded: true }, week: "next" }, cs, caller);
     return { warnings: r.warnings || [] };
   } catch (err) {
-    return { error: errorMessage(err).replace(/^[^\n]*rejected:\n- /, "").replace(/\n- /g, "; ").replace(/\n/g, " ").slice(0, 240) };
+    return { error: tidyError(err) };
   }
 }
 

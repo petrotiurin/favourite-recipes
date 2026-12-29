@@ -126,7 +126,10 @@ export async function repoSnapshot(slug: string, { warm = false }: { warm?: bool
 // --- the dry run -----------------------------------------------------------------------------------------------------------
 
 const expectedError = (err: unknown): boolean => err instanceof UserError || err instanceof ShoppingListError;
-const tidyError = (err: unknown): string => oneLine(String(errorMessage(err)).replace(/^[^\n]*rejected:\n- /, "").replace(/\n- /g, "; ").replace(/\n/g, " "), 300);
+/** A refused write's message as one line. Long enough for every problem of a recipe: cut short, the model fixes a card one round per hidden problem and
+ * runs out of rounds (MAX_TOOL_ROUNDS). The panel's card shows only the start of it (src/lib/chat/tray-data.ts). */
+const MAX_PROBLEM_CHARS = 4000;
+export const tidyError = (err: unknown): string => oneLine(String(errorMessage(err)).replace(/^[^\n]*rejected:\n- /, "").replace(/\n- /g, "; ").replace(/\n/g, " "), MAX_PROBLEM_CHARS);
 const photoPath = (slug: string): string => `images/recipes/${slug}.jpg`;
 
 /** The operation to run for an item: a staged photo stands in as an already-uploaded image (its bytes are written to the set first). */
@@ -327,7 +330,7 @@ export async function mutate(caller: Caller | null | undefined, fn: (tray: TrayR
 // --- staging ---------------------------------------------------------------------------------------------------------------
 
 const isEditField = (k: string): boolean => (EDIT_FIELDS as readonly string[]).includes(k);
-const EDIT_FIELDS = ["title", "course", "tags", "total_mins", "serves", "calories", "scalable", "ingredients", "instructions", "notes"] as const;
+const EDIT_FIELDS = ["title", "course", "tags", "total_mins", "serves", "calories", "scalable", "ingredients", "catalogue", "instructions", "notes"] as const;
 
 /** Folds a new change into the existing items: { items, item (the card it ended up on, or null), message }. Pure apart from the clock. */
 function planChange(items: TrayItem[], op: TrayOp, { caller, reason, base, photo }: { caller: Caller; reason: unknown; base: TrayBase | null; photo: TrayPhoto | null }): { items: TrayItem[]; item: TrayItem | null; message: string } {
@@ -723,6 +726,7 @@ export async function regeneratePhoto(id: string, caller: Caller): Promise<TrayI
 export function saveNowRule(item: TrayItem, inNext: Set<string>): boolean {
   if (item.kind === "promote" || item.kind === "stocktake" || item.kind === "useby") return true; // none of them changes next week
   if (item.kind !== "edit") return false;
+  if (item.op.catalogue !== undefined) return false; // a catalogue change can reach any recipe of next week
   const changesIngredients = item.op.ingredients !== undefined || item.op.serves !== undefined;
   return !(changesIngredients && inNext.has(item.op.slug));
 }
@@ -737,7 +741,7 @@ const recipeDetail = (op: CreateRecipeOp | UpdateRecipeOp): RecipeDetail => ({
   steps: op.instructions || [],
   notes: op.notes || "",
 });
-const EDIT_LABEL: Record<string, string> = { total_mins: "time", instructions: "steps", course: "course" };
+const EDIT_LABEL: Record<string, string> = { total_mins: "time", instructions: "steps", course: "course", catalogue: "ingredient catalogue" };
 const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 
 /**

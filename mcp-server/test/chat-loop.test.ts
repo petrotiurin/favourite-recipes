@@ -295,3 +295,41 @@ test("the chips nudge retries once WITHOUT a forced tool_choice when the provide
     console.warn = warn;
   }
 });
+
+// --- a tool call written as text --------------------------------------------------------------------------------------------------
+
+const DSML = '<｜DSML｜ calls>\n<｜DSML｜ invoke name="stage_update_recipe">\n<｜DSML｜ parameter name="slug" string="true">x</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>';
+
+test("the tool-text filter drops a call written as text in any style, split anywhere, and leaves ordinary text alone", async () => {
+  const { createToolTextFilter } = await import("../lib/chat.ts");
+  const run = (text: string, size: number) => {
+    const f = createToolTextFilter();
+    let out = "";
+    for (let i = 0; i < text.length; i += size) out += f.push(text.slice(i, i + size));
+    return { out: out + f.flush(), dropped: f.dropped() };
+  };
+  for (const size of [1, 3, 7, 1000]) {
+    for (const call of [DSML, '<tool_call>{"name":"x"}</tool_call>', "<|tool_calls_begin|>x", "<function_calls>x", "<function=x>y"]) {
+      assert.deepEqual(run(`One moment. ${call}`, size), { out: "One moment. ", dropped: call });
+    }
+    for (const plain of ["Under 5 < 6 minutes, <b>bold</b>", "ends with <", "I <3 soup <tool", "a < b <func"]) assert.deepEqual(run(plain, size), { out: plain, dropped: "" });
+  }
+});
+
+test("a tool call written as text is never shown: the call is asked for once more, and the real one runs", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const evs = await turn([{ text: DSML }, { calls: [{ name: "search_recipes", arguments: { text: "soup" } }] }, { text: "Three soups.", calls: [REPLIES] }], "soup?");
+  assert.equal(textOf(evs), "Three soups.");
+  assert.equal(requests.length, 3);
+});
+
+test("out of rounds: the last call is told there are no more tools, and a tool call written as text there never reaches the user", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const { MAX_TOOL_ROUNDS } = await import("../lib/chat.ts");
+  const evs = await turn([...Array.from({ length: MAX_TOOL_ROUNDS }, (_, i) => ({ calls: [{ name: "search_recipes", arguments: { text: `soup ${i}` } }] })), { text: DSML, chunks: DSML.match(/[\s\S]{1,5}/g) }, { calls: [REPLIES] }]);
+  assert.doesNotMatch(JSON.stringify(evs), /DSML/);
+  assert.match(textOf(evs), /didn't manage to answer/);
+  const last = requests[MAX_TOOL_ROUNDS];
+  assert.ok(!last.tools);
+  assert.match(last.messages.at(-1).content, /no tool can be called any more/);
+});

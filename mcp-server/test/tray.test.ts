@@ -959,6 +959,36 @@ test("a silent turn never calls a card with a problem simply added; once it is s
   assert.equal(text((await say("mock-silent-problem then fix")).evs), "Added to the tray: Problem Pasta.");
 });
 
+test("a turn that runs out of rounds and writes its next fix as text says the card still needs fixing, never the raw call", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const text = (evs: any[]) => evs.filter((e) => e.name === "text").map((e) => e.data.delta).join("");
+  const line = "In the tray, but not ready to save: Problem Pasta. The card shows what still needs fixing.";
+  assert.equal(text((await say("mock-silent-problem as text")).evs), line);
+  supabase.tables.trays.length = 0;
+  assert.equal(text((await say("mock-silent-problem as text with words")).evs).replace(/\s*\n\n/, "\n\n"), `Fixing that now.\n\n${line}`);
+});
+
+test("a card with many problems lists every one of them to the model at once", async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `zorblax${"abcdefghijkl"[i]}`);
+  const out = await tools.dispatch("stage_create_recipe", { next_week: true, title: "Many Problems", course: ["Dinner"], total_mins: 20, serves: 2, calories: 400, ingredients: names.map((name) => ({ amount: 1, name })), instructions: [`Cook ${names.map((x) => `**${x}**`).join(", ")}.`] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), { chat: { emit() {} } });
+  for (const name of names) assert.ok(out.content[0].text.includes(`no catalogue item for "${name}"`), name);
+});
+
+test("stage_update_recipe keeps the catalogue changes it is sent: a card is fixed by adding the missing item with the edit", async () => {
+  const ctx = { chat: { emit() {} } };
+  const recipe = { next_week: true, title: "Zorblax Stew", course: ["Dinner"], total_mins: 20, serves: 2, calories: 400, ingredients: [{ amount: 1, unit: "tbsp", name: "zorblax" }], instructions: ["Cook the **zorblax**."] };
+  assert.match((await tools.dispatch("stage_create_recipe", recipe, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), ctx)).content[0].text, /PROBLEM on the card/);
+  const add = { add: { id: "zorblax", name: "Zorblax", section: "Fresh produce", unit: "g", per: { tbsp: 3 } } };
+  const fixed = await tools.dispatch("stage_update_recipe", { slug: "zorblax-stew", ingredients: [{ amount: 1, unit: "tbsp", name: "zorblax", item: "zorblax" }], catalogue: [add] }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), ctx);
+  assert.doesNotMatch(fixed.content[0].text, /PROBLEM/);
+  const card = () => supabase.tables.trays[0].items.find((i: any) => i.kind === "new");
+  assert.deepEqual(card().op.catalogue, [add]);
+  // an edit that says nothing about the catalogue leaves the card's changes alone
+  await tools.dispatch("stage_update_recipe", { slug: "zorblax-stew", total_mins: 25 }, tools.makeCaller({ role: "editor", email: "owner@example.com", userId: OWNER }), ctx);
+  assert.deepEqual(card().op.catalogue, [add]);
+  assert.equal(card().error, null);
+});
+
 // --- the list the site builds, and Finalise as a review (docs/structured-ingredients.md 6) --------------------------------------------
 
 test("Finalise with something flagged: ONE model call reviews it with patches (never a list), then Save; nothing flagged needs no model at all", async () => {
