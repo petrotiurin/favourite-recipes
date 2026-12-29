@@ -7,7 +7,7 @@ tags: [chicken, caesar, sweet potato, high protein, quick]
 total_mins: 30
 serves: 1
 calories: 460
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 1.5, unit: tbsp, name: Greek yoghurt, item: greek-yogurt }

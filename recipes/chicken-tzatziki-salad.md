@@ -6,7 +6,7 @@ course: [Lunch]
 total_mins: 30
 serves: 3
 calories: 345
-next: true
+current: true
 draft: true
 ingredients:
   - { amount: 1, unit: piece, name: medium cucumber, item: cucumber }

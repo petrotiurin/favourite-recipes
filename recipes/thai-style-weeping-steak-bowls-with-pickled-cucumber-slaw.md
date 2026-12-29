@@ -7,7 +7,6 @@ tags: [High Protein]
 total_mins: 15
 serves: 2
 calories: 500
-current: true
 ingredients:
   - { amount: 100, unit: g, name: vermicelli noodles, note: dried, item: vermicelli }
   - { amount: 2, name: sirloin steaks, note: "150g each, trimmed", item: sirloin-steak }
