@@ -446,6 +446,12 @@ export function createMockOpenRouter({ delayMs = 12, readDelayMs = 0 }: any = {}
     if (user.includes("mock-stream-error")) return sse([chunk({ role: "assistant", content: "Let me" }), { error: { code: 500, message: "upstream died" } }], delayMs);
     if (calledShown) return scriptedStream({ ...opts }); // nothing more to say after the replies were shown
     if (after.some((m: any) => m.role === "assistant" && m.tool_calls?.some((c: any) => c.function.name === "ask_user"))) return scriptedStream({ ...opts }); // the question is on screen: the answer comes next
+    // the site's reminder about photos nobody sent to the reader: only that tool is offered
+    if (user.includes("mock-forget-photos") || /haven't called read_recipe_photos/.test(contentText(msgs[lastUserIdx]))) {
+      const only = body.tools?.length === 1 && body.tools[0].function.name === "read_recipe_photos";
+      const asked = msgs.filter((m: any) => m.role === "user").map(contentText).join("\n");
+      if (only) return scriptedStream({ ...opts, ...(/mock-forget-photos[^\n]*add/i.test(asked) ? { calls: [{ name: "read_recipe_photos", arguments: {} }] } : { text: "no" }) });
+    }
     if (user.includes("as text") && !body.tools?.length) return scriptedStream({ ...opts, text: `${user.includes("with words") ? "Fixing that now. " : ""}<｜DSML｜ calls>\n<｜DSML｜ invoke name="stage_update_recipe">` });
     if (body.tools?.some((t: any) => t.function.name === "stage_create_recipe")) {
       const flow = editorFlow({ msgs, lastUserIdx, user, note, opts });

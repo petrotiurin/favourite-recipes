@@ -717,26 +717,45 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     }
     return out;
   };
-  // Photos on this message that the model never sent to the reader (it said "I'll read it" and made no call): the site sends them itself, so the
-  // promise is kept. Not when it asked something first (the next turn's note reminds it), nor when the photo is meant as a recipe's own picture.
-  const readForgottenPhotos = async () => {
+  // Photos on this message that the model never sent to the reader (it said "I'll read it" and made no call): it is asked ONCE more, with only that
+  // tool, and decides. The site never sends them on its own: they may not be recipes at all, or the user asked about something else. Not when it asked
+  // something first (the next turn's note reminds it), nor when the photo is meant as a recipe's own picture.
+  const remindOfPhotos = async () => {
     if (caller.role !== "editor" || followUp || !conversation || !attachments.length || !offered.has("read_recipe_photos")) return;
     if (askedPhotos || askedUser || stoppedLong || lastCut || asksToUsePhoto(userText)) return;
-    console.warn(`The model (${model}) never called read_recipe_photos for this message's photos: the site sends them`);
-    const span = trace.span({ name: "read_recipe_photos", type: observationType("read_recipe_photos"), input: {}, metadata: { calledBy: "site" } });
-    const out = await dispatch("read_recipe_photos", {}, caller, { origin, chat: { emit, trace, conversationTitle: conversation.title, conversationId: conversation.id, attachments, photos, userText, followUp } });
-    const content = resultText(out, MAX_TOOL_RESULT_CHARS);
-    span.end({ output: content, error: out.isError });
     const it = attachments.length === 1 ? "photo" : "photos";
+    const say = (line: string) => {
+      const delta = reply.trim() ? `\n\n${line}` : line;
+      reply += delta;
+      emit({ type: "text", delta });
+      add({ role: "assistant", content: line });
+    };
+    const promised = /\bread(ing)?\b/i.test(reply) && /\b(photo|picture|screenshot|image)s?\b/i.test(reply);
+    const ask = `you haven't called read_recipe_photos, so the ${it} the user attached to their last message ${attachments.length === 1 ? "is" : "are"} not being read. If the user wants a recipe from ${attachments.length === 1 ? "it" : "them"}, or you said you would read ${attachments.length === 1 ? "it" : "them"}, call read_recipe_photos now. If their message is about something else, don't call it: answer only "no". What you write here is not shown to the user.`;
+    const nudgeMessages: ChatMessage[] = [...thread, { role: "user", content: `[Note from the site, not from the user: ${ask}]` }];
+    const gen = trace.generation({ name: "photo-reminder", model, input: nudgeMessages, modelParameters: { temperature: TEMPERATURE, max_tokens: 1000, tool_choice: "auto" }, metadata: { promptVersion: PROMPT_VERSION } });
+    let wants = false;
+    try {
+      const out = await streamCompletion({ messages: nudgeMessages, tools: tools.filter((t) => t.function.name === "read_recipe_photos"), model, apiKey, signal: callSignal, maxTokens: 1000, provider: routing, onText: () => {} });
+      gen.end({ output: assistantOutput(out), usage: out.usage, finishReason: out.finishReason, completionStartTime: out.firstTokenAt, servedModel: out.servedModel, metadata: { provider: out.provider } });
+      wants = out.toolCalls.some((c) => c.name === "read_recipe_photos");
+    } catch (err) {
+      gen.end({ error: errorMessage(err) });
+      if (errorName(err) === "AbortError" && !pastDeadline(err)) throw err;
+      console.warn(`The photo reminder (model ${model}) failed: ${errorMessage(err).slice(0, 300)}`);
+    }
+    console.warn(`The model (${model}) didn't call read_recipe_photos for this message's photos; reminded, it ${wants ? "did" : "didn't"}`);
+    if (!wants) {
+      if (promised) say(`I haven't started reading your ${it} yet. Say "read the ${it}" and I will.`); // never leave a promise nobody keeps
+      return;
+    }
+    const span = trace.span({ name: "read_recipe_photos", type: observationType("read_recipe_photos"), input: {}, metadata: { reminded: true } });
+    // plain arguments: a reminder starts the reading of this message's photos, never a correction
+    const out = await dispatch("read_recipe_photos", {}, caller, { origin, chat: { emit, trace, conversationTitle: conversation.title, conversationId: conversation.id, attachments, photos, userText, followUp } });
+    span.end({ output: resultText(out, MAX_TOOL_RESULT_CHARS), error: out.isError });
     // not a tool call in the stored chat: the next turn's note says where the reading stands (progressNote)
-    const line = out.isError
-      ? `Sorry, I couldn't start reading your ${it} just now. Try again in a while, or paste the recipe's text.`
-      : /\bread(ing)?\b/i.test(reply) && /\b(photo|picture|screenshot|image)s?\b/i.test(reply) ? "" : `I'm reading your ${it} now and I'll come back when that's done.`;
-    if (!line) return;
-    const delta = reply.trim() ? `\n\n${line}` : line;
-    reply += delta;
-    emit({ type: "text", delta });
-    add({ role: "assistant", content: line });
+    if (out.isError) say(`Sorry, I couldn't start reading your ${it} just now. Try again in a while, or paste the recipe's text.`);
+    else if (!promised) say(`I'm reading your ${it} now and I'll come back when that's done.`);
   };
   let askedPhotos = false; // the model called read_recipe_photos itself this turn
   let finalRound = false;
@@ -1039,7 +1058,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     emit({ type: "text", delta });
     add({ role: "assistant", content: line });
   }
-  await readForgottenPhotos();
+  await remindOfPhotos();
   // Chips on (almost) every answer (design 6.1): a model that forgot them gets ONE cheap nudge that offers nothing but suggest_replies; if even
   // that fails, safe chips from the page. No retries, and never after an error (errors leave runChat before this point).
   if (!suggestions && !askedUser && reply.trim() && !stoppedLong) {
