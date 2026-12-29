@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { afterSave, changedIds, loadUseByLocal, savePayload, saveUseByLocal, tabRows, urgentCount, useByKeys, withEdit, type UseByLocal, type UseByRow } from "./use-by-tab.ts";
+import { afterSave, changedIds, loadUseByLocal, savePayload, saveUseByLocal, tabRows, useByKeys, useFirstWords, withEdit, type UseByLocal, type UseByRow } from "./use-by-tab.ts";
 
 const rows: UseByRow[] = [
   { id: "milk", name: "Milk", use_by: "2026-12-12" },
@@ -13,8 +13,7 @@ beforeEach(() => localStorage.clear());
 
 it("lists soonest first and frozen last, each with its state today", () => {
   expect(tabRows(rows, empty, TODAY).map((r) => [r.row.id, r.state])).toEqual([["coriander", "expired"], ["spinach", "soon"], ["milk", null], ["chicken", "frozen"]]);
-  expect(urgentCount(rows, empty, TODAY)).toBe(2);
-  expect(urgentCount(rows, empty, null)).toBe(0); // the build doesn't know what day it is
+  expect(tabRows(rows, empty, null).every((r) => r.state === null)).toBe(true); // the build doesn't know what day it is
 });
 
 it("edits: a changed item moves to its place; back to the saved value is no change", () => {
@@ -24,7 +23,6 @@ it("edits: a changed item moves to its place; back to the saved value is no chan
   local = withEdit(rows, local, "chicken", { use_by: "2026-12-07" }); // unfrozen
   local = withEdit(rows, local, "milk", { use_by: "2026-12-12" }); // back to how it was
   expect(changedIds(rows, local)).toEqual(["chicken"]);
-  expect(urgentCount(rows, local, TODAY)).toBe(3);
   expect(savePayload(rows, local)).toEqual([{ item: "chicken", use_by: "2026-12-07", frozen: false, base: "2026-12-07" }]);
 });
 
@@ -45,4 +43,12 @@ it("keeps its state per build, forgetting other builds' and items it doesn't kno
   expect(localStorage.getItem("use-by-draft:v1")).toBeNull();
   saveUseByLocal("v2", empty);
   expect(Object.values(useByKeys("v2")).map((k) => localStorage.getItem(k))).toEqual([null, null]);
+});
+
+it("says what to use first on the home page: the soonest three, then what is past its date", () => {
+  expect(useFirstWords(rows, empty, TODAY)).toBe("Spinach tomorrow, Milk Sat 12 Dec. 1 past its date");
+  expect(useFirstWords(rows, empty, "2026-12-05")).toBe("Coriander today, Spinach Mon 7 Dec, Milk Sat 12 Dec");
+  expect(useFirstWords(rows, empty, "2026-12-20")).toBe("3 past their date");
+  expect(useFirstWords([rows[2]], empty, TODAY)).toBe("Everything with a date is in the freezer");
+  expect(useFirstWords(rows, { saved: { spinach: { use_by: "2026-12-07", frozen: true } }, draft: { milk: { use_by: "2026-12-06" } } }, TODAY)).toBe("Milk Sat 12 Dec. 1 past its date"); // saved counts, unsaved doesn't
 });

@@ -17,7 +17,7 @@ const read = (name: string, seen: string[] = []): string => {
 };
 
 /** The workflows, in the order they are offered. */
-export const WORKFLOW_NAMES = ["plan-recipes", "start-next-week", "ocado-shop", "sainsburys-shop", "use-by"] as const;
+export const WORKFLOW_NAMES = ["plan-recipes", "start-next-week", "order", "ocado-shop", "sainsburys-shop", "use-by"] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 
 export interface Workflow {
@@ -46,6 +46,14 @@ export const WORKFLOWS: Record<WorkflowName, Workflow> = {
     request: "Anything the user already said about this week's drafts (\"we loved the pitta\").",
     text: read("start-next-week"),
   },
+  order: {
+    title: "Order the shopping list",
+    description:
+      "For the agent that does the family's shopping: check the list is ready to order, fill the basket with exactly its \"To buy\" items by the family's " +
+      "product rules, stop for the user to check and pay, then mark_ordered once the shop's confirmation email arrives.",
+    request: "Which shop, and anything on top of the shopping list (\"also 2 more avocados\").",
+    text: read("order"),
+  },
   "ocado-shop": {
     title: "Fill the Ocado basket",
     description:
@@ -65,7 +73,7 @@ export const WORKFLOWS: Record<WorkflowName, Workflow> = {
   "use-by": {
     title: "Record use-by dates",
     description:
-      "After a delivery arrives: read each product's use-by off the delivered Ocado order, match it to the shopping list's catalogue items and save them " +
+      "The day after a delivery: read each product's use-by from the delivery emails (the shop's website if they don't have it), match it to the shopping list's catalogue items and save them " +
       "all in ONE set_use_by (replace: true). Also for later changes: freezing, unfreezing or a new pack's date.",
     request: "The delivery day, or what changed (\"I froze the chicken\", \"new coriander, use by Friday\").",
     text: read("use-by"),

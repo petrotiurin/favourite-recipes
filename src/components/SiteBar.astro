@@ -1,8 +1,9 @@
 ---
-// Top bar: italic serif brand, the shopping list on the right.
-import Icon from "./Icon.astro";
+// Top bar: italic serif brand, sign-in on the right (only on builds with sign-in). An editor's way to the shopping list is the home page's card.
+import AccountButton from "../islands/SignIn.tsx";
+import { authConfig } from "../lib/env.ts";
 ---
 <header class="site-bar">
   <a class="brand" href="index.html">Our Favourite Recipes</a>
-  <a class="bar-link" href="shopping-list.html"><Icon name="cart" /><span>Shopping list</span></a>
+  {authConfig() && <div class="shop-account"><AccountButton client:load /></div>}
 </header>

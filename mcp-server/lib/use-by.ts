@@ -1,11 +1,14 @@
 // Use-by dates and frozen items (../docs/use-by.md): use-by.json, a snapshot of the last delivery keyed by catalogue item id. The agent saves
 // a delivery (set_use_by with replace: true) and patches entries (freeze, unfreeze, a new date); a signed-in editor does the same from the
-// shopping page's Use by tab (api/use-by.ts). Both go through this file: read, check, merge or replace, write through a ChangeSet.
+// site's use-by page, its recipe pages, or by typing in a whole order's dates (api/use-by.ts). All go through this file: read, check, merge or replace, write through a ChangeSet.
 import { ChangeSet, assertCanCommit } from "./github.ts";
 import type { CommitResult } from "./github.ts";
 import { loadCatalogue, resolveItem, closestItems } from "./catalogue.ts";
 import { UserError, recipeIngredients, isThisWeek, isNextWeek } from "./recipes.ts";
-import { isDate, loadUseBy, serializeUseBy, shortDay, useByState, type UseByEntry, type UseByFile } from "../../shared/use-by.ts";
+import { addDays, isDate, loadUseBy, serializeUseBy, shortDay, useByState, type UseByEntry, type UseByFile } from "../../shared/use-by.ts";
+import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
+import { deliveredForList } from "../../shared/week-state.ts";
+import { SHOPPING_LIST_PATH } from "./config.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
 import type { Caller } from "./types/common.ts";
 
@@ -43,6 +46,22 @@ export interface SetUseByResult {
   commit: CommitResult | null;
 }
 
+async function readList(cs: ChangeSet): Promise<ShoppingList | null> {
+  return loadShoppingList((await cs.read(SHOPPING_LIST_PATH))?.toString("utf8"));
+}
+
+/** Two dates of one delivery are at most this far apart: the day somebody typed the dates in, and the day the shop gives. */
+const SAME_DELIVERY_DAYS = 3;
+
+/**
+ * A new delivery's dates (`replace: true`) for the delivery that is already saved: somebody typed the dates in before the agent read the emails.
+ * Its dates are replaced, but what was put in the freezer since stays frozen.
+ */
+export function sameDelivery(list: ShoppingList | null, stored: UseByFile | null, delivered: string | undefined): boolean {
+  if (!list || !stored || !isDate(delivered) || !deliveredForList(list, stored.delivered)) return false;
+  return delivered <= addDays(stored.delivered, SAME_DELIVERY_DAYS) && delivered >= addDays(stored.delivered, -SAME_DELIVERY_DAYS);
+}
+
 /** Today in the family's time zone (the server runs in UTC). */
 export function homeToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -76,11 +95,11 @@ function resolve(item: string, catalogue: Catalogue): { id: string } | { error: 
 /**
  * Applies set_use_by to the stored file (pure: no reads). `replace: true` is a new delivery: the file becomes exactly these items, each with
  * its date, and `delivered`. Otherwise a patch: a new `use_by` clears `frozen` (a new pack is a fresh one) unless `frozen: true` comes with
- * it; `frozen: false` unfreezes and keeps the date. Refuses with every problem at once; warns about dates already past.
+ * it; `frozen: false` unfreezes and keeps the date. `keepFrozen` (sameDelivery): what the stored file has frozen stays frozen. Refuses with every problem at once; warns about dates already past.
  */
 export function mergeUseBy(
   stored: UseByFile | null,
-  { delivered, items, replace = false }: { delivered?: string; items: UseByInput[]; replace?: boolean },
+  { delivered, items, replace = false, keepFrozen = false }: { delivered?: string; items: UseByInput[]; replace?: boolean; keepFrozen?: boolean },
   catalogue: Catalogue,
   today: string
 ): { file: UseByFile; changed: UseByChange[]; warnings: string[] } {
@@ -131,7 +150,7 @@ export function mergeUseBy(
     }
     const use_by = hasDate ? input.use_by! : current!.use_by;
     // A new date is a new pack: it isn't frozen unless they say so. Without a date, frozen is what was sent.
-    const frozen = hasFrozen ? input.frozen === true : hasDate ? false : current!.frozen === true;
+    const frozen = hasFrozen ? input.frozen === true : replace && keepFrozen ? before?.frozen === true : hasDate ? false : current!.frozen === true;
     const after: UseByEntry = { use_by, ...(frozen ? { frozen: true as const } : {}) };
     const name = catalogue[id].name;
     if (!frozen && use_by < today) {
@@ -144,7 +163,8 @@ export function mergeUseBy(
   if (errors.length) throw new UseByError(`set_use_by rejected, nothing was saved:\n- ${errors.join("\n- ")}`);
   if (replace) {
     // what the previous delivery had that this one doesn't is dropped: report it as a change too
-    for (const id of Object.keys(stored?.items ?? {})) if (!seen.has(id)) warnings.push(`dropped from the last delivery: ${catalogue[id]?.name ?? id}`);
+    if (keepFrozen) for (const [id, e] of Object.entries(stored?.items ?? {})) if (!seen.has(id) && e.frozen) base[id] = e;
+    for (const id of Object.keys(stored?.items ?? {})) if (!Object.hasOwn(base, id)) warnings.push(`dropped from the last delivery: ${catalogue[id]?.name ?? id}`);
   }
   const file: UseByFile = { delivered: (replace ? delivered : (delivered ?? stored?.delivered)) ?? today, items: base };
   return { file, changed, warnings };
@@ -169,8 +189,8 @@ export async function setUseBy(
 ): Promise<SetUseByResult> {
   assertCanCommit(caller);
   const cs = batch || new ChangeSet();
-  const [stored, catalogue] = await Promise.all([readUseBy(cs), loadCatalogue(cs)]);
-  const { file, changed, warnings } = mergeUseBy(stored, input, catalogue, homeToday(now));
+  const [stored, catalogue, list] = await Promise.all([readUseBy(cs), loadCatalogue(cs), input.replace ? readList(cs) : null]);
+  const { file, changed, warnings } = mergeUseBy(stored, { ...input, keepFrozen: sameDelivery(list, stored, input.delivered) }, catalogue, homeToday(now));
   const text = serializeUseBy(file);
   const same = !!stored && serializeUseBy(stored) === text;
   if (same) return { file, changed: [], warnings, subject: null, commit: null };
@@ -182,7 +202,7 @@ export async function setUseBy(
   return { file, changed, warnings, subject, commit };
 }
 
-/** One change sent by the Use by tab: the item's id, what it becomes, and `base`, the use_by the page was built with. */
+/** One change sent by the site: the item's id, what it becomes, and `base`, the use_by the page was built with. */
 export interface PageUseByChange {
   item: string;
   use_by?: string;
@@ -191,7 +211,7 @@ export interface PageUseByChange {
 }
 
 /**
- * The Use by tab's Save (api/use-by.ts): only items already in use-by.json, each checked against the date its page was built with, so a page
+ * Save on the use-by page or a recipe's sheet (api/use-by.ts): only items already in use-by.json, each checked against the date its page was built with, so a page
  * loaded before the agent changed an item can't overwrite the newer date (409, naming the items; nothing saved). One commit.
  */
 export async function saveUseByFromPage(items: unknown, caller: Caller | null | undefined, now = new Date()): Promise<{ file: UseByFile; changed: UseByChange[]; commit: CommitResult | null }> {
@@ -219,7 +239,31 @@ export async function saveUseByFromPage(items: unknown, caller: Caller | null | 
   if (!changed.length) return { file, changed, commit: null };
   cs.write(USE_BY_PATH, Buffer.from(serializeUseBy(file)));
   const frozen = changed.filter((c) => c.after.frozen && !c.before?.frozen).length;
-  const commit = await cs.commit(`Update use-by dates (${plural(changed.length, "item")}${frozen ? `, ${frozen} frozen` : ""})\n\nSaved from the shopping page.\n\n${changeLines(changed).join("\n")}`, caller);
+  const commit = await cs.commit(`Update use-by dates (${plural(changed.length, "item")}${frozen ? `, ${frozen} frozen` : ""})\n\nSaved from the site.\n\n${changeLines(changed).join("\n")}`, caller);
+  return { file, changed, commit };
+}
+
+/**
+ * "Add dates yourself" (api/use-by.ts with `delivery: true`): dates an editor typed in for the order. The first save is a new delivery, today's, which
+ * ends the order; later ones add to it. An item that has got a date meanwhile (the agent was first) is a 409, so nobody's date is overwritten unseen.
+ */
+export async function saveDatesByHand(items: unknown, caller: Caller | null | undefined, now = new Date()): Promise<{ file: UseByFile; changed: UseByChange[]; commit: CommitResult | null }> {
+  assertCanCommit(caller);
+  if (!Array.isArray(items) || !items.length) throw new UseByError("Send JSON: { delivery: true, items: [{ item, use_by }] }");
+  const inputs = (items as Partial<UseByInput>[]).map((i): UseByInput => {
+    if (typeof i?.item !== "string" || typeof i.use_by !== "string") throw new UseByError("Each item needs item (its id) and use_by (YYYY-MM-DD).");
+    return { item: i.item, use_by: i.use_by };
+  });
+  const cs = new ChangeSet();
+  const [stored, catalogue, list] = await Promise.all([readUseBy(cs), loadCatalogue(cs), readList(cs)]);
+  const today = homeToday(now);
+  const adding = !!list && deliveredForList(list, stored?.delivered);
+  if (!list || (!adding && !deliveredForList(list, today))) throw new UseByError("The order for this list isn't marked as placed yet, so there is no delivery to add dates to.", 409);
+  const there = adding ? inputs.filter((i) => Object.hasOwn(stored!.items, i.item)) : [];
+  if (there.length) throw new UseByError(`${there.map((i) => catalogue[i.item]?.name ?? i.item).join(", ")} already got a date since this page was loaded. Reload the page to see it.`, 409);
+  const { file, changed } = mergeUseBy(stored, adding ? { items: inputs } : { items: inputs, replace: true, delivered: today }, catalogue, today);
+  cs.write(USE_BY_PATH, Buffer.from(serializeUseBy(file)));
+  const commit = await cs.commit(`${adding ? "Add" : "Record"} use-by dates by hand (${plural(changed.length, "item")})\n\nSaved from the site.\n\n${changeLines(changed).join("\n")}`, caller);
   return { file, changed, commit };
 }
 

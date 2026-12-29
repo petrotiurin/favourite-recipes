@@ -3,7 +3,8 @@
 // `.qty` with `data-qty` (and the unit word a `.qty-unit`) that the servings selector rescales when `scalable`.
 // `useBy` (docs/use-by.md): each line's entry in use-by.json, or null, in the same order (recipeUseBy). When any line has one, every line
 // gets a narrow left column so the marks line up: a frozen line's snowflake is drawn here; a dated one carries `data-use-by` and the
-// browser draws its clock or past-its-date mark against today (src/lib/use-by-marks.ts). No words or dates on the lines.
+// browser draws its clock or past-its-date mark against today (src/lib/use-by-marks.ts). No words or dates on the lines, except for an editor: they get
+// a button with the day (`data-item` says which catalogue item; src/islands/RecipeDates.tsx).
 import { ingredientGroups, ingredientHtml, type Ingredient } from "../../shared/ingredient-line.ts";
 import { useByLabel, type UseByEntry } from "../../shared/use-by-state.ts";
 import Icon from "./Icon.astro";
@@ -29,7 +30,7 @@ const frozenLabel = (e: UseByEntry) => useByLabel(e, e.use_by)!;
         const e = entryOf.get(i);
         if (!marked) return <li set:html={ingredientHtml(i, { scalable })} />;
         return (
-          <li data-use-by={e?.use_by} data-frozen={e?.frozen ? "" : undefined}>
+          <li data-item={e ? i.item : undefined} data-use-by={e?.use_by} data-frozen={e?.frozen ? "" : undefined}>
             {e?.frozen ? (
               <span class="ub-mark is-frozen" role="img" aria-label={frozenLabel(e)} title={frozenLabel(e)}><Icon name="snowflake" /></span>
             ) : (

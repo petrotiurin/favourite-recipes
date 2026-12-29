@@ -16,14 +16,14 @@ The family's cooking app: the recipe book, this week's and next week's plans, an
    PostHog** (analytics and session replay, `src/lib/analytics.ts`): the browser talks to PostHog's EU cloud directly, with the project's
    public token, only on builds with the `POSTHOG_KEY` Actions variable. No other third-party calls.
 3. **The backend** (`mcp-server/` on Vercel, **not part of the site**; see `mcp-server/CLAUDE.md` and `mcp-server/README.md`):
-   the only place with secrets and the only writer to the repo. It serves the MCP tools for agents (`/mcp`), `/stocktake`, `/use-by` and
+   the only place with secrets and the only writer to the repo. It serves the MCP tools for agents (`/mcp`), `/stocktake`, `/servings`, `/use-by` and
    `/chat` for the site, and holds the validation rules. It never ships anything into `dist/`. Every write is a commit to `main`
    and every commit is a site deploy, so writes are batched.
 
 More context loads when you work in an area: `mcp-server/CLAUDE.md` for the backend, and `.claude/rules/` for the site's
 pages and islands (`site.md`), the chat (`chat.md`), the shopping list (`shopping-list.md`) and use-by dates (`use-by.md`).
 For the reasoning behind them: `design.md` (UI: read it before changing any page's look or behaviour), `docs/chatbot-design.md`
-(the chat), `docs/structured-ingredients.md` (ingredients as data), `docs/parallel-photo-reading.md` (photo reading), `docs/use-by.md` (use-by dates and the freezer).
+(the chat), `docs/structured-ingredients.md` (ingredients as data), `docs/parallel-photo-reading.md` (photo reading), `docs/use-by.md` (use-by dates and the freezer), `docs/guided-week.md` (the kitchen check, the order Muse places and the dates, as one home card).
 
 ## How new recipes get added
 
@@ -37,7 +37,9 @@ Shopping at Ocado or Sainsbury's works the same way: the `ocado-shop` and `sains
 (`mcp-server/workflows/ocado-shop.md`, `sainsburys-shop.md`), which shop from `get_shopping_list`. Rules both shops share live once
 in `mcp-server/workflows/shared/` and are included into each guide.
 
-**Use-by dates.** After an Ocado delivery, agents follow the `use-by` workflow (the `use-by` skill points to `mcp-server/workflows/use-by.md`): read the order's use-by dates and record them in ONE `set_use_by` with `replace: true`. Later changes ("I froze the chicken") are `set_use_by` (agents), `stage_use_by` (chat) or the shopping page's Use by tab. Recipes in this week or next week show a clock (use soon), a red dot (past its use-by) or a snowflake (frozen) next to those ingredients, and their first use-by (the soonest of those dates) as a tab on their tile's photo and beside their calories.
+**Who shops.** Muse, another agent with our MCP server, does the shopping: the user tells it when the kitchen is checked (the home card's message), it follows the `order` workflow (`mcp-server/workflows/order.md`), fills the basket and stops; the user checks and pays; Muse calls `mark_ordered` once it reads the confirmation email, and records the use-by dates from the delivery emails the day after the delivery. Claude is the backup (the shop skills above). The site's states and rules: `docs/guided-week.md`.
+
+**Use-by dates.** After a delivery, agents follow the `use-by` workflow (the `use-by` skill points to `mcp-server/workflows/use-by.md`): read the use-by dates from the delivery emails and record them in ONE `set_use_by` with `replace: true`. Later changes ("I froze the chicken") are `set_use_by` (agents), `stage_use_by` (chat) or the site (`use-by.html`, or an ingredient on a recipe). Recipes in this week or next week show a clock (use soon), a red dot (past its use-by) or a snowflake (frozen) next to those ingredients, and their first use-by (the soonest of those dates) as a tab on their tile's photo and beside their calories.
 
 ## Debugging production
 
@@ -54,9 +56,10 @@ recipes/            source of truth: one .md file per recipe (frontmatter + body
 images/recipes/     source of truth: one hero image per recipe
 data/ingredients.json the ingredient catalogue: one entry per thing we buy (list name, aisle, shopping unit, conversions, aliases); written by the MCP server
 use-by.json         the last delivery's use-by dates and what's frozen, per catalogue item; written by the MCP server (.claude/rules/use-by.md)
+data/at-home.json   the last kitchen check's answer per catalogue item, for the next one's guess; written by the MCP server (docs/guided-week.md)
 shopping-list.json  the shopping list for next week's recipes, written via the MCP server (.claude/rules/shopping-list.md)
 astro.config.ts     Astro: static output, base `/favourite-recipes`, `build.format: "file"`
-src/pages/          one page per URL: index, next-week, shopping-list, recipes/[slug] -> dist/ (index.html, next-week.html, recipes/<slug>.html, shopping-list.html)
+src/pages/          one page per URL: index, next-week, shopping-list, use-by, recipes/[slug] -> dist/ (index.html, next-week.html, use-by.html, recipes/<slug>.html, shopping-list.html)
 src/components/     the page pieces as `.astro` (layout, site bar, tile, ingredient list, week heading)
 src/islands/        the interactive parts as Preact `.tsx` islands (.claude/rules/site.md); the chat is `src/islands/chat/` (.claude/rules/chat.md)
 src/lib/            site-only helpers (week rules, status, shopping page numbers, the sign-in store, build env) and the chat's logic (`src/lib/chat/`); Vitest tests sit next to the code (`*.test.ts(x)`); `src/content.config.ts` is the recipes collection (frontmatter validated by the zod schema in shared/recipe.ts, every ingredient `item` checked against data/ingredients.json)
@@ -64,7 +67,7 @@ styles/style.css    the one stylesheet, imported by the layout (Astro bundles it
 design.md           UI principles: palette tokens, type, the house icon language, shared components
 dist/               build output — gitignored, never hand-edit, regenerated every build
 shared/             what the site and the backend share: the zod schemas (recipe, catalogue, shopping list, page context, chat events: the source of truth for every data shape) and the logic (ingredient line, quantity formatting, shopping-list reading and amounts); .ts, own package.json, imported by both (docs/typescript-migration.md 4.3, 4.4)
-mcp-server/         separate backend on Vercel, TypeScript run by Node 24: /mcp, /stocktake, /use-by, /chat (not part of the site; mcp-server/CLAUDE.md)
+mcp-server/         separate backend on Vercel, TypeScript run by Node 24: /mcp, /stocktake, /servings, /use-by, /chat (not part of the site; mcp-server/CLAUDE.md)
 .nvmrc, tsconfig.json, vitest.config.ts   Node 24 (`.nvmrc`, `engines`); strict TypeScript for the site and shared/; Vitest for the site's and shared/'s tests
 supabase/           `supabase init` layout: migrations/ (rate limits, chats, the tray, photo buckets, photo_reads), config.toml for `supabase start`
 docs/               design docs (chatbot-design.md, structured-ingredients.md, parallel-photo-reading.md, typescript-migration.md: why the site is Astro + TypeScript and how it was built)

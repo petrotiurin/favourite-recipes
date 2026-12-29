@@ -61,7 +61,12 @@ export interface ServingsOp {
   action: "set_shopping_servings";
   servings: Servings;
 }
-export type TrayOp = CreateRecipeOp | UpdateRecipeOp | PromoteOp | RemoveDraftOp | SetWeekOp | StartNextWeekOp | ShoppingListOp | CatalogueOp | StocktakeOp | ServingsOp | UseByOp;
+export interface MarkOrderedOp {
+  action: "mark_ordered";
+  /** The day in the confirmation email, YYYY-MM-DD. */
+  ordered_on?: string;
+}
+export type TrayOp = CreateRecipeOp | UpdateRecipeOp | PromoteOp | RemoveDraftOp | SetWeekOp | StartNextWeekOp | ShoppingListOp | CatalogueOp | StocktakeOp | ServingsOp | UseByOp | MarkOrderedOp;
 export type OpAction = TrayOp["action"];
 
 /** The operation each kind of card holds. */

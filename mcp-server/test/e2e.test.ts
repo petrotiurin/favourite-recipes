@@ -110,7 +110,7 @@ test("rejects requests without the key", async () => {
 
 test("lists tools and recipes", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t: any) => t.name).sort(), ["batch_changes", "create_image_upload_link", "create_recipe", "get_recipe", "get_shopping_list", "get_tray_size", "get_use_by", "get_workflow_guide", "list_recipes", "preview_next_week", "promote_recipe", "remove_draft", "search_recipes", "set_shopping_servings", "set_use_by", "set_week_recipes", "start_next_week", "update_recipe", "update_shopping_list"]);
+  assert.deepEqual(tools.map((t: any) => t.name).sort(), ["batch_changes", "create_image_upload_link", "create_recipe", "get_recipe", "get_shopping_list", "get_tray_size", "get_use_by", "get_workflow_guide", "list_recipes", "mark_ordered", "preview_next_week", "promote_recipe", "remove_draft", "search_recipes", "set_shopping_servings", "set_use_by", "set_week_recipes", "start_next_week", "update_recipe", "update_shopping_list"]);
   const r = await client.callTool({ name: "list_recipes", arguments: {} });
   const list = JSON.parse(text(r));
   assert.ok(list.find((x: any) => x.slug === "harissa-tuna-pitta"));
@@ -123,7 +123,7 @@ test("the plan-recipes workflow ships with the server, as a tool and a prompt", 
   assert.match(guide, /set_shopping_servings/);
   assert.doesNotMatch(guide, /<!--/);
   const { prompts } = await client.listPrompts();
-  assert.deepEqual(prompts.map((p: any) => p.name), ["plan-recipes", "start-next-week", "ocado-shop", "sainsburys-shop", "use-by"]);
+  assert.deepEqual(prompts.map((p: any) => p.name), ["plan-recipes", "start-next-week", "order", "ocado-shop", "sainsburys-shop", "use-by"]);
   assert.match(guide, /SWITCH_DRAFTS_UNANSWERED/, "the week switch steps are included in plan-recipes");
   const p = await client.getPrompt({ name: "plan-recipes", arguments: { request: "harissa pitta, the soup just for me" } });
   assert.equal(p.messages[0].role, "user");
@@ -771,7 +771,7 @@ test("stocktake: only a signed-in editor saves what's at home, for the list the 
   const saved = await post({ items });
   assert.equal(saved.status, 200, await saved.clone().text());
   assert.equal(saved.headers.get("access-control-allow-origin"), site);
-  assert.deepEqual(commitLog.at(-1).paths, ["shopping-list.json"]);
+  assert.deepEqual(commitLog.at(-1).paths.sort(), ["data/at-home.json", "shopping-list.json"]);
   assert.match(commitLog.at(-1).message, /^Update shopping list stocktake \(1 of 3 items at home, 1 partly\)/);
   const stored = JSON.parse(files.get("shopping-list.json").toString());
   assert.match(stored.stocktake, /^\d{4}-\d{2}-\d{2}T/);
@@ -874,6 +874,6 @@ test("batch_changes: the server builds next week's list (build: true), reports w
 });
 
 test("no commit ever touches a path outside recipes/, images/recipes/ and shopping-list.json", () => {
-  for (const c of commitLog) for (const p of c.paths) assert.match(p, /^(recipes\/[a-z0-9-]+\.md|images\/recipes\/[a-z0-9-]+\.(jpg|webp)|shopping-list\.json|data\/ingredients\.json)$/);
+  for (const c of commitLog) for (const p of c.paths) assert.match(p, /^(recipes\/[a-z0-9-]+\.md|images\/recipes\/[a-z0-9-]+\.(jpg|webp)|shopping-list\.json|data\/(ingredients|at-home)\.json)$/);
   assert.equal(files.get("build.js").toString(), "// build");
 });

@@ -12,7 +12,7 @@ export { sameIngredient };
 
 /** The names of the items the stocktake says are at home (all or some of them). */
 export function atHomeNames(list: ShoppingList | null | undefined): string[] {
-  if (!list?.stocktake) return [];
+  if (!list) return [];
   return list.sections.flatMap((s) => s.items).filter((i) => i.have === true || (typeof i.have === "number" && i.have > 0)).map((i) => i.name);
 }
 

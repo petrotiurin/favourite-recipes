@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ShoppingList } from "../../shared/shopping-list.ts";
-import { formatDate, planOf, shoppingProps } from "./shopping.ts";
+import type { Catalogue } from "../../shared/catalogue.ts";
+import { datableItems, guessFor, listVersion, planOf, useByProps, weekProps } from "./shopping.ts";
 
 const list: ShoppingList = {
   updated: "2026-11-20T10:00:00Z",
@@ -18,24 +19,32 @@ describe("the shopping page's numbers", () => {
     expect(planOf(list)).toEqual({ a: 2, b: 4 });
   });
 
-  it("writes dates", () => {
-    expect(formatDate("2026-11-21T11:00:00Z")).toBe("21 Nov 2026");
-    expect(formatDate("nonsense")).toBe("");
+  it("changes the version with the items and quantities, not with the check or the plan", () => {
+    expect(listVersion(list)).toMatch(/^[0-9a-f]{12}$/);
+    expect(listVersion({ ...list, stocktake: undefined, servings: {} })).toBe(listVersion(list));
+    expect(listVersion({ ...list, sections: [{ name: "Veg", items: [{ name: "Garlic", quantity: "5" }] }] })).not.toBe(listVersion(list));
+  });
+});
+
+describe("the week", () => {
+  const catalogue: Catalogue = { garlic: { name: "Garlic" }, spinach: { name: "Spinach" }, salt: { name: "Salt", staple: true }, rice: { name: "Rice" }, oil: { name: "Oil" } };
+  const file = { delivered: "2026-11-25", items: { spinach: { use_by: "2026-11-28" } } };
+  const planned: ShoppingList = { ...list, stocktake: undefined, sections: list.sections.map((s) => ({ ...s, items: s.items.map(({ have: _have, ...i }) => i) })) };
+
+  it("knows where it is and what is left to buy", () => {
+    expect(weekProps(list, {}, null, ["a", "b"])).toMatchObject({ state: "checked", total: 5, buy: 3, outdated: false, delivered: null, useByVersion: "" });
+    expect(weekProps({ ...list, ordered: "2026-11-22T09:00:00Z" }, {}, null, []).state).toBe("ordered");
+    const dates = useByProps(file, catalogue);
+    expect(weekProps(list, {}, dates, ["a"])).toMatchObject({ state: "dates", outdated: true, delivered: "2026-11-25", useByVersion: dates!.version });
   });
 
-  it("gives the island the list, the plan, the recipes and where the editor saves", () => {
-    const props = shoppingProps(list, [{ slug: "a", title: "A", image: "/images/recipes/a.jpg" }], "https://api.test/stocktake", planOf(list));
-    expect(props.recipes).toEqual({ a: { title: "A", image: "images/recipes/a.jpg", href: "recipes/a.html" } });
-    expect(props.sections).toBe(list.sections);
-    expect(props.version).toMatch(/^[0-9a-f]{12}$/);
-    expect(props).toMatchObject({ plan: { a: 2, b: 4 }, stocktake: "2026-11-21T11:00:00Z", stocktakeApi: "https://api.test/stocktake" });
-    expect(shoppingProps(list, [], null, {}).stocktakeApi).toBeNull();
+  it("guesses what's at home by catalogue id, and says how much of the list that is", () => {
+    const guess = guessFor(planned, { rice: { have: false, on: "2026-10-01" }, garlic: { have: true, on: "2026-10-01" } }, catalogue, null);
+    expect(guess).toEqual({ "1-1": true }); // oil: never asked; rice: ran out last time; garlic is fresh, so last month's doesn't count
+    expect(weekProps(planned, guess, null, [])).toMatchObject({ state: "planned", guessed: 1, buy: 5 });
   });
 
-  it("changes the version with the items and quantities, not with the stocktake or the plan", () => {
-    const v = (l: ShoppingList) => shoppingProps(l, [], null, planOf(l)).version;
-    expect(v({ ...list, stocktake: undefined, servings: {} })).toBe(v(list));
-    const more: ShoppingList = { ...list, sections: [{ name: "Veg", items: [{ name: "Garlic", quantity: "5" }] }] };
-    expect(v(more)).not.toBe(v(list));
+  it("asks for dates of what was bought and goes off", () => {
+    expect(datableItems(list, catalogue)).toEqual([{ id: "spinach", name: "Spinach" }]); // garlic was at home, salt is a staple, the pantry keeps
   });
 });

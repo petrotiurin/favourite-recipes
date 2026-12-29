@@ -21,13 +21,14 @@ export const courseLabel = (r: Pick<Listed, "course">): string => (r.course ?? [
 
 /**
  * What the home page lists. Drafts planned only for next week aren't on it at all (search can't find them either) until the switch: they
- * live on the Next week page. Recipes arrive with this week first (drafts first), then the rest; this week is regrouped by meal, the order
- * it arrived in holding inside each meal. `restStart` is the index where "The rest of the book" begins (-1 when nothing follows this week).
+ * live on the Next week page. Recipes arrive with this week first (drafts first), then the rest; this week goes by what to cook first (`firstUse`: a
+ * recipe's first use-by, soonest first, those without one last), then by meal, the order it arrived in holding inside each meal. `restStart` is the index where "The rest of the book" begins (-1 when nothing follows this week).
  * Next week's other recipes sit in the rest, unmarked.
  */
-export function indexOrder<T extends Listed>(recipes: readonly T[]): { shown: T[]; restStart: number } {
+export function indexOrder<T extends Listed>(recipes: readonly T[], firstUse: (recipe: T) => string | null = () => null): { shown: T[]; restStart: number } {
   const visible = recipes.filter((r) => !isHiddenUntilNextWeek(r));
-  const shown = [...visible.filter(isThisWeek).sort((a, b) => courseRank(a) - courseRank(b)), ...visible.filter((r) => !isThisWeek(r))];
+  const byUse = (a: T, b: T) => (firstUse(a) ?? "9").localeCompare(firstUse(b) ?? "9");
+  const shown = [...visible.filter(isThisWeek).sort((a, b) => byUse(a, b) || courseRank(a) - courseRank(b)), ...visible.filter((r) => !isThisWeek(r))];
   return { shown, restStart: shown.findIndex((r) => !isThisWeek(r)) };
 }
 

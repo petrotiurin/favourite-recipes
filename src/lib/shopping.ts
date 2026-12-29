@@ -1,21 +1,14 @@
-// The shopping page's build-time parts: the dates, the plan and the island's props (the list itself is drawn by src/islands/Shopping.tsx, which
-// is also where what's left to buy at the planned servings is worked out: src/lib/shopping-state.ts).
+// The build-time parts of the week's shopping (docs/guided-week.md): the plan, where the week is, the kitchen check's guess and the islands' props. The
+// numbers are src/lib/shopping-state.ts, which the islands use too.
 import crypto from "node:crypto";
 import { DEFAULT_SERVINGS, type Plan, type ShoppingList } from "../../shared/shopping-list.ts";
-import type { ShoppingProps } from "./shopping-state.ts";
-import type { RecipeFrontmatter } from "../../shared/recipe.ts";
+import { SHELF, guessHave, idsByName, type AtHome } from "../../shared/at-home.ts";
+import { weekState } from "../../shared/week-state.ts";
+import { buildAisles, counts, listedHave, remaining, startingHave, type Have } from "./shopping-state.ts";
+import type { WeekProps } from "./week-local.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
 import type { UseByFile } from "../../shared/use-by.ts";
 import type { UseByProps } from "./use-by-tab.ts";
-
-type ListedRecipe = Pick<RecipeFrontmatter, "slug" | "title" | "image">;
-
-/** "18 Oct 2026", or "" for a date that isn't one. */
-export function formatDate(iso: unknown): string {
-  const d = new Date(`${String(iso).slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-}
 
 /** slug -> planned servings for every recipe the list covers. */
 export function planOf(list: ShoppingList): Plan {
@@ -27,26 +20,65 @@ export function planOf(list: ShoppingList): Plan {
   return plan;
 }
 
-/**
- * The shopping island's props (src/islands/Shopping.tsx): the list, the planned servings per recipe, the recipes its items are for (title, photo, page;
- * `imageUrl` says where the photo is, by default the published original) and, when configured, where the editor saves a stocktake.
- */
-export function shoppingProps(list: ShoppingList, recipes: readonly ListedRecipe[], stocktakeApi: string | null, plan: Plan, imageUrl: (recipe: ListedRecipe) => string = (r) => r.image.replace(/^\//, "")): ShoppingProps {
-  // Identifies this list (not its stocktake), so local ticks and unsaved edits never carry over to a new one.
-  const version = crypto
-    .createHash("sha256")
-    .update(JSON.stringify(list.sections.map((s) => s.items.map((i) => [i.name, i.quantity || ""]))))
-    .digest("hex")
-    .slice(0, 12);
-  const byslug: ShoppingProps["recipes"] = {};
-  for (const r of recipes) byslug[r.slug] = { title: r.title, image: imageUrl(r), href: `recipes/${r.slug}.html` };
-  return { plan, version, stocktake: list.stocktake || null, sections: list.sections, recipes: byslug, stocktakeApi };
+/** Identifies this list by its items (not by what's at home), so nothing the browser keeps carries over to a new one. */
+export const listVersion = (list: ShoppingList): string =>
+  crypto.createHash("sha256").update(JSON.stringify(list.sections.map((s) => s.items.map((i) => [i.name, i.quantity || ""])))).digest("hex").slice(0, 12);
+
+/** The kitchen check's guess for every item, by row id (docs/guided-week.md; the rule is shared/at-home.ts). */
+export function guessFor(list: ShoppingList, memory: AtHome, catalogue: Catalogue, delivered: string | null): Have {
+  const ids = idsByName(catalogue);
+  const guess: Have = {};
+  for (const { name, rows } of buildAisles(list.sections)) {
+    for (const row of rows) {
+      const have = guessHave(row.item, name, memory[ids.get(row.item.name.trim().toLowerCase()) ?? ""], { updated: list.updated, delivered });
+      if (have !== undefined) guess[row.id] = have;
+    }
+  }
+  return guess;
 }
 
-/** The Use by tab's props (docs/use-by.md): every item of the last delivery with its catalogue name; null without one. */
+/** Where the week is, for the home card and the pages behind it (docs/guided-week.md). `nextSlugs`: the recipes planned for next week now. */
+export function weekProps(list: ShoppingList, guess: Have, useBy: UseByProps | null, nextSlugs: readonly string[]): WeekProps {
+  const plan = planOf(list);
+  const aisles = buildAisles(list.sections);
+  const rows = aisles.flatMap((a) => a.rows);
+  const listed = listedHave(aisles);
+  const delivered = useBy?.delivered ?? null;
+  const covered = [...(list.recipes ?? [])].sort().join();
+  return {
+    version: listVersion(list),
+    state: weekState(list, delivered),
+    stocktake: list.stocktake ?? null,
+    ordered: list.ordered ?? null,
+    delivered,
+    plan,
+    total: rows.length,
+    buy: counts(rows, listed, plan).buy,
+    guessed: counts(rows, startingHave({ guess }, listed, false), plan).home,
+    outdated: nextSlugs.length > 0 && covered !== [...nextSlugs].sort().join(),
+    useByVersion: useBy?.version ?? "",
+  };
+}
+
+/** The use-by props (docs/use-by.md): every item of the last delivery with its catalogue name; null without one. */
 export function useByProps(file: UseByFile | null, catalogue: Catalogue): UseByProps | null {
   if (!file || !Object.keys(file.items).length) return null;
   const rows = Object.entries(file.items).map(([id, e]) => ({ id, name: catalogue[id]?.name ?? id.replace(/-/g, " "), use_by: e.use_by, ...(e.frozen ? { frozen: true as const } : {}) }));
   const version = crypto.createHash("sha256").update(JSON.stringify([file.delivered, rows])).digest("hex").slice(0, 12);
   return { delivered: file.delivered, rows, version };
+}
+
+/** The ordered items that go off, for "Add dates yourself": what was left to buy, minus what keeps (the shelf aisles, staples). */
+export function datableItems(list: ShoppingList, catalogue: Catalogue): { id: string; name: string }[] {
+  const ids = idsByName(catalogue);
+  const plan = planOf(list);
+  const aisles = buildAisles(list.sections);
+  const have = listedHave(aisles);
+  return aisles
+    .filter((a) => !SHELF.includes(a.name))
+    .flatMap((a) => a.rows.filter((r) => remaining(r, have, plan).status !== "home"))
+    .flatMap((r) => {
+      const id = ids.get(r.item.name.trim().toLowerCase());
+      return id && !catalogue[id].staple && !catalogue[id].skip ? [{ id, name: r.item.name }] : [];
+    });
 }

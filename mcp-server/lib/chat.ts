@@ -153,7 +153,9 @@ export async function pageNote(page: unknown): Promise<string> {
     case "next-week":
       return "The user is on the Next week page, which lists the recipes planned for next week.";
     case "shopping":
-      return "The user is on the shopping list page (the list for next week's recipes).";
+      return "The user is on the shopping list page (the list for next week's recipes; for a signed-in editor the kitchen check first).";
+    case "use-by":
+      return "The user is on the use-by page (the last delivery's use-by dates and what is in the freezer).";
     default:
       return "";
   }
@@ -516,6 +518,7 @@ export function defaultChips(page: { page?: unknown } | null | undefined, editor
     index: ["Something quick tonight", "Light and healthy"],
     "next-week": ["What's planned?", "What's on this week?"],
     shopping: ["What's left to buy?", "What can I make from what's at home?"],
+    "use-by": ["What needs using up?", "What's on this week?"],
   };
   const key = page?.page;
   return (typeof key === "string" ? by[key] : undefined) || ["Something quick tonight", "What's on this week?"];

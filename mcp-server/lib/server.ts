@@ -17,10 +17,12 @@ up-to-date flow (switching weeks, drafts, next week's recipes, servings, shoppin
 any older copy of it you may have in a skill. It is also offered as the "plan-recipes" prompt.
 When the user asks to start next week on its own, in any words ("promote next week", "make next week current", "next week has
 started"), FIRST call get_workflow_guide({ name: "start-next-week" }) and follow it (also offered as the "start-next-week" prompt).
+When the user asks you to order the shopping list and you are the agent that does their shopping (Muse), FIRST call
+get_workflow_guide({ name: "order" }) and follow it: is the list ready, fill the basket, stop, and mark_ordered once the confirmation email is there.
 When the user asks to shop the list at Ocado or at Sainsbury's (fill the basket/trolley), FIRST call
 get_workflow_guide({ name: "ocado-shop" }) or get_workflow_guide({ name: "sainsburys-shop" }) and follow it (also offered as
 the prompts of the same names).
-When a delivery has arrived and the use-by dates are to be recorded, or the user froze, unfroze or replaced something, FIRST call
+When a delivery has arrived (or the day after it) and the use-by dates are to be recorded, or the user froze, unfroze or replaced something, FIRST call
 get_workflow_guide({ name: "use-by" }) and follow it (also offered as the "use-by" prompt).
 
 One commit = one site deploy, and deploys queue behind each other, so a burst of single-change calls makes the site lag behind for
@@ -62,8 +64,8 @@ Shopping list: the site has a separate shopping page for NEXT WEEK's recipes onl
 The SERVER builds it: whenever next week changes (get_shopping_list says "outdated"), call update_shopping_list with build: true
 (in a batch, the last operation). It adds up next week's recipes from their structured ingredients and the ingredient catalogue:
 every amount converted to how the item is bought, totalled per item, each recipe's share recorded. Never combine a list yourself.
-Amounts to BUY come only from get_shopping_list, called with no arguments: every amount is already scaled to the servings planned on
-the site for each recipe (all 4, all 2, or a mix: whatever the shopping page is set to) and minus what's at home. They are final:
+Order from it only when get_shopping_list's first line says READY TO ORDER (the family has checked what is at home). Amounts to BUY come only from get_shopping_list, called with no arguments: every amount is already scaled to the servings planned on
+the site for each recipe (all 4, all 2, or a mix: as set on the Next week page) and minus what's at home. They are final:
 never double or rescale them. Only when the user explicitly asks for other servings than the site's plan, pass override_servings
 (this answer only, nothing saved; set_shopping_servings changes the plan on the site). Its result (a dry run of the batch shows it too) flags what needs judgement: a fraction of something bought
 whole at the planned servings, close names on different items, very large totals, a recipe with no ingredients, and lists the
@@ -73,8 +75,8 @@ Ask the user once (one multi-select AskUserQuestion, all kept by default) which 
 Something generally true (two names for the same thing, a wrong aisle) can be fixed for every week with an update_catalogue operation.
 The page keeps showing the last list you saved until you save a new one: changing the weeks (start_next_week included) never
 alters or clears it, so after the switch it simply still shows the list that was built for what is now this week.
-Planned servings: each recipe on the list is planned for a number of people (servings: { slug: n }, 1-${MAX_SERVINGS}). The shopping
-page opens on that plan, and the user can switch everything to 1/2/4 or change single recipes there. Pass servings to
+Planned servings: each recipe on the list is planned for a number of people (servings: { slug: n }, 1-${MAX_SERVINGS}). The user
+can change it on the site's Next week page. Pass servings to
 update_shopping_list when the user says how many a recipe is for ("the soup just for me", "the pie for two");
 recipes you don't name keep their previous plan, else ${DEFAULT_SERVINGS}. To change only the plan later, use set_shopping_servings:
 it keeps the list and the stocktake and needs no rebuild.

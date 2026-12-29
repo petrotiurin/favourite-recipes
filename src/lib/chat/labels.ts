@@ -46,6 +46,7 @@ function pageStarters(page: string | undefined, editor?: boolean): string[] {
     index: ["Something quick tonight", "Light and healthy"],
     "next-week": ["What's planned?"],
     shopping: ["What's left to buy?", "What can I make from what's at home?"],
+    "use-by": ["What needs using up?"],
   };
   return (page && Object.prototype.hasOwnProperty.call(byPage, page) && byPage[page]) || [];
 }
@@ -61,5 +62,5 @@ export function photoProgress(p: PhotoState | null): string {
 /** The page's name on the "On: …" chip above the input, from the page context. */
 export function contextLabel(ctx: { page?: string; title?: string }): string {
   if (ctx.page === "recipe" && ctx.title) return ctx.title;
-  return ({ index: "The recipe list", "next-week": "Next week", shopping: "Shopping list" } as Record<string, string>)[ctx.page ?? ""] || "";
+  return ({ index: "The recipe list", "next-week": "Next week", shopping: "Shopping list", "use-by": "Use-by dates" } as Record<string, string>)[ctx.page ?? ""] || "";
 }

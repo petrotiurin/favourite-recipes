@@ -32,6 +32,9 @@ to cook next.
   stay neutral, and the hue means only "these photos are one recipe"; the recipe's name is always written beside it.
 - **Calm states.** Highlight with low-opacity tints of the accent, not solid fills. A screen full of "done" rows should still
   look quiet. Solid accent fills are for the one primary action on screen.
+- **One thing to do next.** The week's shopping is one card on the home page that shows only the next job, for the person who can do it, and
+  goes away when there is none (`docs/guided-week.md`). Things that can happen any day (freezing something) are not steps: they are always there.
+- **Start from a guess, act on an answer.** A form about the kitchen opens filled in; nothing uses the guess until a person presses Done.
 - **Batch writes.** Every save is a commit and a site deploy, so editing UIs collect changes locally and send them with one
   explicit **Save** (with a count), plus a way to drop unsaved changes. Never save on every tap.
 - **A person commits.** Anything that writes (Save, Finalise, Save now) is a button a person taps, with fixed text drawn by
@@ -43,7 +46,7 @@ to cook next.
   names, ids or internals. When the user can't see why something is missing (a locked chat, an empty week), say so in one line.
 - **Keep the cooking controls in reach.** On a recipe page, what you need with messy hands (servings, keep screen on) stays one
   tap away while you scroll.
-- **Local is local.** Things only you care about (ticks while shopping, folded sections, servings picks) stay in your browser
+- **Local is local.** Things only you care about (folded sections, servings picks on a recipe) stay in your browser
   and never write to the site.
 - **Safe rendering.** Model text never goes through `innerHTML`, and a link is only a link when it points at the site's own
   origin.
@@ -69,9 +72,7 @@ tokens, never raw hex values in rules.
 | `--accent-ink` | `#a44617` | Accent-coloured text (this week, step numbers, active states) |
 | `--accent-strong` | `#a8491b` | Filled primary buttons, with `--on-accent` text |
 | `--current-soft` | `#fbf1ea` | Soft accent panels: saved state, picked options, the user's chat bubble |
-| `--fill-some` / `--fill-all` | accent at 5% / 10% | Partial / full fill bars |
-| `--fill-edge` | accent at 55% | The marker where a partial fill ends |
-| `--icon-muted` | `#a39a90` | Inactive icons (an empty house, an unticked circle) |
+| `--icon-muted` | `#a39a90` | Inactive icons and disabled steppers |
 | `--draft` / `--draft-soft` | plum `#6e4d96` | Drafts only |
 | `--next` | teal `#2b6c6e` (dark `#7fc4c1`) | Next week only |
 | `--group-1` … `--group-6` | blue, green, rose, ochre, slate, brown | The chat's photo groups only, as a photo's outline |
@@ -97,21 +98,18 @@ The **house** tells how much of an item is at home:
 
 | Icon | Meaning |
 | --- | --- |
-| House outline (`--icon-muted`) | None at home |
 | House with its lower half filled (`--accent`) | Some at home |
 | Solid house (`--accent`) | Enough at home |
-| House with a cross | Clear everything at home |
 
-Others: **arrow out of a box** (opens in another app or site), **arrow** (goes to another page), **cart** (the list / left
-to buy), **check** (ticked, saved), **− / +** (fewer / more), **undo arrow** (drop unsaved changes), **person** (sign in),
+Others: **arrow out of a box** (opens in another app or site), **arrow** (goes to another page), **check** (done, saved), **− / +** (fewer / more), **undo arrow** (drop unsaved changes), **person** (sign in),
 **×** (close or drop), **thumbs** (feedback).
 
-**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week and on the Use by tab, each with
+**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week and on the use-by page, each with
 its label as `title` and `aria-label`; no new hues, only these tokens:
 
 | Icon | Meaning |
 | --- | --- |
-| Snowflake (`--text-muted`) | Frozen: the date no longer counts; on the Use by tab, the freeze toggle (`--accent` when pressed) |
+| Snowflake (`--text-muted`) | Frozen: the date no longer counts; on the use-by page, the freeze button |
 | Clock (`--accent`) | Use soon: its use-by is today or tomorrow |
 | Filled dot (`--accent-ink`) | Past its use-by |
 
@@ -119,7 +117,7 @@ A recipe's **first use-by** (its soonest delivered, unfrozen line) uses the same
 date is further off: on its tile's photo as a tab (`--bg` ground, "Mon 7") and beside its calories ("tomorrow · 7 Dec", "Wed 9 Dec").
 Colour is only ever in the icon; the words stay in the meta's inks.
 
-Also **fridge** (the Use by tab) and **calendar** (a date you can change).
+Also **calendar** (a date you can change).
 
 ## Components
 
@@ -127,23 +125,24 @@ The shared pieces, in `styles/style.css`. Reuse one before inventing a new one; 
 gets a line here.
 
 - **Tile**: the one recipe tile (see "One tile").
-- **Card** (`.shop-card`): `--surface`, 1px `--border`, 14px radius, rows divided by `--line`. Also the look of review cards
-  in the chat.
-- **Segmented control** (`.seg`) and **tabs** (`.tabs`): buttons on a `--track` pill, the selected one `--raised` and bold.
-  A small accent dot on a tab means unsaved changes there.
+- **Plain rows** (`.plain-group`, `.plain-rows`): a serif heading with its count, then rows straight on the page divided by `--line`: name left, one
+  muted fact right. No box around them, no photos. The list, the dates.
+- **Card** (the chat's review cards): `--surface`, 1px `--border`, 14px radius, rows divided by `--line`.
+- **Toast** (`.toast`): a word that something worked, over the page, gone by itself. Errors stay on the page (Status line).
+- **Week card** (`.week-card`): `--current-soft`, 14px radius, a serif heading, one line, one primary button. `.is-quiet` is one row with an icon and an
+  arrow, for something to know rather than do.
+- **Kitchen chip** (`.kc-chip`): a rounded button with its house and amount; tapping it says at home or not. The last one tapped has a stepper under it.
+- **Segmented control** (`.seg`): buttons on a `--track` pill, the selected one `--raised` and bold. A small accent dot (`.unsaved-dot`) on a row
+  means an unsaved change.
 - **Stepper** (`.stepper`): − count + on the same track; buttons at a limit are disabled.
-- **Primary button** (`.save-button`): full width, `--accent-strong`, can carry a count. One per screen.
+- **Primary button** (`.save-button`): full width, `--accent-strong`, can say what it does ("Done, 26 to buy"). One per screen.
 - **Pill** (`.pill`) and **chip** (`.chat-chip`): rounded outline buttons for secondary actions and suggested replies; solid
   only when tapping it commits or answers a question.
 - **Text button** (`.text-button`): accent-ink text, no border; `.is-quiet` for low-priority actions.
 - **Icon button** (`.icon-button`): square or round, outline, icon only, `aria-label`.
 - **Bottom sheet** (`.sheet`): slides up over a dimmed backdrop for short tasks; Escape or a tap on the backdrop closes it,
   focus moves into it.
-- **Collapsible section**: a `<details open>` whose whole heading row is the tap target (native, no script needed).
-- **Fill bar**: a row whose background fills in proportion to an amount (`--fill-some` / `--fill-all`), set by sliding or
-  tapping, with a hidden range input for keyboard and screen readers.
-- **Photo bubbles**: overlapping round recipe photos with a ring, showing which recipes something is for.
-- **Status line**: one quiet line for progress and messages; a muted red box for errors.
+- **Status line**: one quiet line for progress; a muted red box for errors.
 - **Photo groups card** (`.chat-groups`, chat only): which of the user's photos make which recipe. Unsure pairs one at a time
   (both photos side by side, *Same recipe* / *Two recipes*), then every recipe with its photos (outlined in its hue) as a live preview,
   then one Done with fixed words. Shown only when there's a pair to ask about, or as the correction view when the user says a

@@ -8,6 +8,10 @@ import { createHash } from "node:crypto";
 import { sameIngredient } from "./ingredient-match.ts";
 import { BASE_SERVINGS, DEFAULT_SERVINGS, parseQuantity, neededAmount as exactNeededAmount, loadShoppingList } from "../../shared/shopping-list.ts";
 import type { Plan } from "../../shared/shopping-list.ts";
+import { idsByName, loadAtHome, serializeAtHome } from "../../shared/at-home.ts";
+import { deliveredForList, homeDay, weekState } from "../../shared/week-state.ts";
+import { isDate, shortDay, type UseByFile } from "../../shared/use-by.ts";
+import { homeToday, readUseBy } from "./use-by.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
 import type { Caller, Now } from "./types/common.ts";
 import type { BookRecipe, ListRow } from "./types/recipe.ts";
@@ -185,10 +189,12 @@ export function assembleShoppingList(sections: ShoppingSectionInput[], slugs: st
 export const serializeShoppingList = (list: ShoppingList): string => `${JSON.stringify(list, null, 2)}\n`;
 
 // --- Stocktake: what's already at home -------------------------------------------------------------
-// Saved from the shopping page by a signed-in editor (api/stocktake.ts). Each item may carry
+// Saved from the shopping page's kitchen check by a signed-in editor (api/stocktake.ts). Each item may carry
 // `have`: true (got enough of it) or a number (that much at home, in the item's own unit, e.g. 2 of
 // "4" lemons or 150 of "400g" rice). `have` is an absolute amount, so it isn't rescaled with the
-// servings selector. A new list from update_shopping_list starts without a stocktake.
+// servings selector. A new list from update_shopping_list starts without a stocktake. `stocktake` (the time) says the kitchen was checked, which only the
+// page's Done does: single items recorded from the chat set their `have` without it (docs/guided-week.md).
+export const AT_HOME_PATH = "data/at-home.json";
 
 export class StocktakeError extends ShoppingListError {
   declare status: number;
@@ -220,16 +226,17 @@ export function remainingFor(item: ShoppingItem, plan: Plan = {}): Remaining {
 
 /**
  * Applies a stocktake sent by the page. `items` must be exactly the stored list's items (name +
- * quantity), so a page loaded before the agent replaced the list can't write onto the new one.
+ * quantity), so a page loaded before the agent replaced the list can't write onto the new one. `now`: when the kitchen was checked; null records
+ * the items and leaves the list's `stocktake` as it is.
  */
-export function applyStocktake(list: ShoppingList | null | undefined, items: unknown, now = new Date()): ShoppingList {
+export function applyStocktake(list: ShoppingList | null | undefined, items: unknown, now: Date | null = new Date()): ShoppingList {
   if (!list?.sections?.length) throw new StocktakeError("There is no shopping list to save a stocktake for.", 409);
   if (!Array.isArray(items)) throw new StocktakeError("items must be an array.");
   const sentItems: StockItem[] = items;
   const sent = new Map(sentItems.map((i) => [itemKey(i), i]));
   const stored = list.sections.flatMap((s) => s.items);
   if (sent.size !== items.length || sent.size !== stored.length || stored.some((i) => !sent.has(itemKey(i)))) {
-    throw new StocktakeError("The shopping list has changed since this page was loaded. Reload the page and do the stocktake again.", 409);
+    throw new StocktakeError("The shopping list has changed since this page was loaded. Reload the page and check the kitchen again.", 409);
   }
   const errors: string[] = [];
   const sections = list.sections.map((s) => ({
@@ -247,7 +254,7 @@ export function applyStocktake(list: ShoppingList | null | undefined, items: unk
     }),
   }));
   if (errors.length) throw new StocktakeError(`Stocktake rejected:\n- ${errors.join("\n- ")}`);
-  return { ...list, stocktake: now.toISOString(), sections };
+  return { ...list, ...(now ? { stocktake: now.toISOString() } : {}), sections };
 }
 
 /** A fingerprint of the list's items (name + quantity): what a staged stocktake was made against. */
@@ -276,7 +283,24 @@ export function mergeStocktake(list: ShoppingList | null | undefined, updates: u
 }
 
 /**
+ * Remembers the answers for the next kitchen check's guess (data/at-home.json, shared/at-home.ts), by catalogue id. Items whose name isn't in the
+ * catalogue are left out.
+ */
+async function rememberAtHome(cs: ChangeSet, items: readonly { name: string; have?: boolean | number }[], now: Date): Promise<void> {
+  const [raw, catalogue] = await Promise.all([cs.read(AT_HOME_PATH), loadCatalogue(cs)]);
+  const memory = loadAtHome(raw?.toString("utf8"), (m) => console.warn(m));
+  const ids = idsByName(catalogue);
+  const on = homeToday(now);
+  for (const { name, have } of items) {
+    const id = ids.get(name.trim().toLowerCase());
+    if (id) memory[id] = { have: have || false, on };
+  }
+  cs.write(AT_HOME_PATH, Buffer.from(serializeAtHome(memory)));
+}
+
+/**
  * Records what's at home (a partial update by item name) on the stored list: the same validation as the page's stocktake (applyStocktake).
+ * It is a few items somebody mentioned, not a kitchen check, so the list doesn't count as checked because of it.
  * `signature`: the list signature the update was made against; a different list now is a 409 (Reload and do it again). Without a ChangeSet it
  * commits; with one (the plan tray's dry run and Save) it only stages the file.
  */
@@ -286,20 +310,27 @@ export async function updateStocktake(updates: unknown, batch: ChangeSet | null 
   const stored = await readStoredList(cs);
   if (signature && listSignature(stored) !== signature) throw new StocktakeError("The shopping list changed since this was staged, so what's at home may not match it any more. Drop it and say it again.", 409);
   const { items, changed } = mergeStocktake(stored, updates);
-  const list = applyStocktake(stored, items, now);
+  const list = applyStocktake(stored, items, null);
   cs.write(SHOPPING_LIST_PATH, Buffer.from(serializeShoppingList(list)));
+  await rememberAtHome(cs, changed, now);
   const subject = `Update shopping list stocktake (${changed.length} item${changed.length === 1 ? "" : "s"} by chat)`;
   const commit = batch ? null : await cs.commit(`${subject}\n\nSaved from the chat.`, caller);
   return { list, changed, commit, subject };
 }
 
-/** Commits the stocktake to shopping-list.json (one commit = one site deploy). */
+/**
+ * The kitchen check's Done: commits the stocktake to shopping-list.json and the answers to data/at-home.json (one commit = one site deploy). Saved
+ * again after the delivery's dates are in (an old tab), it keeps the first time, so the week doesn't go back to "ready to order".
+ */
 export async function saveStocktake(items: unknown, caller: Caller | null | undefined, now = new Date()): Promise<{ list: ShoppingList; commit: CommitResult; counts: { home: number; partial: number } }> {
   assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
   const cs = new ChangeSet();
-  const list = applyStocktake(await readStoredList(cs), items, now);
+  const [stored, useBy] = await Promise.all([readStoredList(cs), readUseBy(cs)]);
+  const closed = !!stored?.stocktake && deliveredForList(stored, useBy?.delivered);
+  const list = applyStocktake(stored, items, closed ? null : now);
   cs.write(SHOPPING_LIST_PATH, Buffer.from(serializeShoppingList(list)));
   const all = list.sections.flatMap((s) => s.items);
+  await rememberAtHome(cs, all, now);
   const counts = { home: 0, partial: 0 };
   const plan = planOf(list);
   for (const item of all) {
@@ -330,6 +361,54 @@ export function planFor(list: ShoppingList | null | undefined, override?: number
   return { ...saved, ...override };
 }
 
+const dayWords = (iso: string | null | undefined): string => shortDay(homeDay(iso));
+
+/**
+ * Where the week is, in words, for get_shopping_list's first line: may an agent order from this list? (docs/guided-week.md; the state is
+ * shared/week-state.ts, the same as the site's home card.)
+ */
+export function orderLine(list: ShoppingList, status: ListStatus, useBy: Pick<UseByFile, "delivered"> | null): string {
+  const state = weekState(list, useBy?.delivered);
+  if (state === "dates") return `Order: DELIVERED. This list was ordered and its use-by dates are in (delivery of ${shortDay(useBy!.delivered)}). There is nothing to order from it.`;
+  if (state === "ordered") return `Order: ALREADY ORDERED (${dayWords(list.ordered)}). Don't order it again. Next: the use-by dates, the day after the delivery (get_workflow_guide({ name: "use-by" })).`;
+  if (status === "outdated") return "Order: NOT READY. Next week's recipes changed after this list was made: it has to be rebuilt first (update_shopping_list with build: true), then the kitchen checked again.";
+  if (state === "checked") return `Order: READY TO ORDER. The kitchen was checked on ${dayWords(list.stocktake)}; buy exactly what is under "To buy".`;
+  return "Order: NOT READY. The kitchen isn't checked yet, so this list may have things that are already at home. Ask the user before ordering (they check it on the page).";
+}
+
+/**
+ * mark_ordered: the order for the saved list is placed (Muse has read the shop's confirmation email). `on`: the day in the email, else now.
+ * Refuses a day before the list was made (an older order's email). Already marked, or already delivered, changes nothing.
+ */
+export async function markOrdered({ on }: { on?: string }, batch: ChangeSet | null | undefined, caller: Caller | null | undefined, now = new Date()) {
+  assertCanCommit(caller);
+  const cs = batch || new ChangeSet();
+  const [list, useBy] = await Promise.all([readStoredList(cs), readUseBy(cs)]);
+  if (!list) throw new ShoppingListError("There is no shopping list, so there is no order to mark.");
+  if (on !== undefined) {
+    if (!isDate(on)) throw new ShoppingListError(`ordered_on "${on}" is not a date: write it as YYYY-MM-DD, the day in the confirmation email`);
+    if (on > homeToday(now)) throw new ShoppingListError(`ordered_on ${on} is in the future: send the day the order was placed, not the delivery day`);
+    if (list.updated && on < list.updated) throw new ShoppingListError(`An order placed on ${on} can't be for this list, which was made on ${list.updated}: that email is about an older order. Nothing was marked.`);
+  }
+  const state = weekState(list, useBy?.delivered);
+  if (state === "dates" || state === "ordered") return { list, state, commit: null, subject: null };
+  // midday, so the day reads the same in any time zone; the time itself is only known for "now"
+  const ordered = on === undefined || on === homeToday(now) ? now.toISOString() : `${on}T12:00:00.000Z`;
+  const updated: ShoppingList = { ...list, ordered };
+  cs.write(SHOPPING_LIST_PATH, Buffer.from(serializeShoppingList(updated)));
+  const subject = `Mark the shopping list as ordered (${homeDay(ordered)})`;
+  const commit = batch ? null : await cs.commit(`${subject}\n\nUpdated via the recipes MCP server.`, caller);
+  return { list: updated, state: "ordered" as const, unchecked: !list.stocktake, commit, subject };
+}
+
+/** What mark_ordered did, in one line. */
+export const markOrderedLine = (r: Awaited<ReturnType<typeof markOrdered>>): string =>
+  r.subject
+    ? `Marked as ordered (${dayWords(r.list.ordered)}).${r.unchecked ? " The kitchen check was never saved for this list: tell the user." : ""}`
+    : r.state === "dates"
+      ? "Nothing changed: this list was already delivered and its use-by dates are in."
+      : `Nothing changed: it was already marked as ordered (${dayWords(r.list.ordered)}).`;
+
 /** An item's quantity at `plan` (e.g. "800ml", "3", "2 bunch"), or its stored text when it has no amount. What agents are shown, never the base. */
 export function scaledQuantity(item: ShoppingItem, plan: Plan): string {
   const q = parseQuantity(item.quantity);
@@ -357,6 +436,7 @@ export function stocktakeLines(list: ShoppingList | null | undefined, override?:
       else buy.push(`- ${s.name} / ${item.name}${needText ? `: ${needText}` : ""}${note}`);
     }
   }
+  const less = !!list.stocktake || home.length > 0 || buy.some((l) => l.includes(" [have "));
   const people = new Set(Object.values(plan));
   const only = people.size === 1 ? [...people][0] : 0;
   const forWhom = only ? `${only} serving${only === 1 ? "" : "s"} of every recipe` : "each recipe's servings listed above";
@@ -368,10 +448,12 @@ export function stocktakeLines(list: ShoppingList | null | undefined, override?:
     "",
     list.stocktake
       ? `Stocktake saved ${list.stocktake}: the user has marked what's already at home.`
-      : "Stocktake: none saved, so everything on the list is to buy.",
-    `To buy (FINAL amounts: already worked out for ${forWhom}${list.stocktake ? ", minus what's at home" : ""}. Buy exactly these; never multiply or scale them again):`,
+      : less
+        ? "Stocktake: the kitchen isn't checked yet. Only what the family mentioned in the chat is taken off."
+        : "Stocktake: none saved, so everything on the list is to buy.",
+    `To buy (FINAL amounts: already worked out for ${forWhom}${less ? ", minus what's at home" : ""}. Buy exactly these; never multiply or scale them again):`,
     ...(buy.length ? buy : ["- nothing: everything is at home"]),
-    ...(list.stocktake ? ["", "Already at home (skip):", ...(home.length ? home : ["- nothing"])] : []),
+    ...(less ? ["", "Already at home (skip):", ...(home.length ? home : ["- nothing"])] : []),
   ];
 }
 
@@ -433,7 +515,7 @@ export async function updateShoppingList(sections: ShoppingSectionInput[], batch
  * without rebuilding the list: quantities stay at the 2-serving base and the stocktake (absolute
  * amounts) is kept. The page opens on the new plan once the site redeploys.
  */
-export async function setShoppingServings(servings: Servings, batch: ChangeSet | null | undefined, caller: Caller | null | undefined) {
+export async function setShoppingServings(servings: Servings, batch: ChangeSet | null | undefined, caller: Caller | null | undefined, via = "Updated via the recipes MCP server.") {
   assertCanCommit(caller); // defence in depth: callers must say who they are, see lib/tools.ts
   const cs = batch || new ChangeSet();
   const list = await readStoredList(cs);
@@ -448,7 +530,7 @@ export async function setShoppingServings(servings: Servings, batch: ChangeSet |
   const updated = { ...list, servings: resolveServings(list.recipes || [], servings, before) };
   cs.write(SHOPPING_LIST_PATH, Buffer.from(serializeShoppingList(updated)));
   const subject = `Set shopping list servings (${changed.map(([slug, n]) => `${slug}: ${n}`).join(", ")})`;
-  const commit = batch ? null : await cs.commit(`${subject}\n\nUpdated via the recipes MCP server.`, caller);
+  const commit = batch ? null : await cs.commit(`${subject}\n\n${via}`, caller);
   return { list: updated, changed, commit, subject };
 }
 

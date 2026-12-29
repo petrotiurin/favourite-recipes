@@ -26,18 +26,20 @@ export function stocktakeAuth(env: NodeJS.ProcessEnv = process.env): { supabaseU
 }
 
 /**
- * The shopping page's Use by tab saves to the backend's /use-by (docs/use-by.md), next to /stocktake: its URL is derived from STOCKTAKE_API_URL,
- * so no new Actions variable. null on builds without the stocktake: the tab is for signed-in editors only, so there is none then.
+ * The backend's other page endpoints, next to /stocktake: /use-by (docs/use-by.md) and /servings (the Next week page). Their URLs are derived from
+ * STOCKTAKE_API_URL, so no new Actions variable. null on builds without the stocktake: they are for signed-in editors only, so there is none then.
  */
-export function useByApi(env: NodeJS.ProcessEnv = process.env): string | null {
+function besideStocktake(name: string, env: NodeJS.ProcessEnv): string | null {
   const stocktake = stocktakeAuth(env)?.api;
   if (!stocktake) return null;
   try {
-    return new URL("use-by", stocktake).href;
+    return new URL(name, stocktake).href;
   } catch {
     return null;
   }
 }
+export const useByApi = (env: NodeJS.ProcessEnv = process.env): string | null => besideStocktake("use-by", env);
+export const servingsApi = (env: NodeJS.ProcessEnv = process.env): string | null => besideStocktake("servings", env);
 
 /**
  * Analytics and session replay (src/lib/analytics.ts): PostHog, only on builds with POSTHOG_KEY (the project's public token, an Actions

@@ -1,11 +1,12 @@
 import { assertStocktakeConfigured } from "../lib/config.ts";
 import { verifyEditor } from "../lib/auth.ts";
-import { saveUseByFromPage, UseByError } from "../lib/use-by.ts";
+import { saveDatesByHand, saveUseByFromPage, UseByError } from "../lib/use-by.ts";
 import { makeCaller } from "../lib/tools.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { corsHeaders } from "../lib/cors.ts";
 
-// The shopping page's Use by tab (on GitHub Pages) posts here: items frozen, unfrozen or given a new use-by date (../docs/use-by.md). The editor
+// The site (on GitHub Pages) posts here: items frozen, unfrozen or given a new use-by date (../docs/use-by.md), and, with `delivery: true`, the dates
+// an editor typed in for a whole order (docs/guided-week.md). The editor
 // is signed in with Supabase Auth on the page; only EDITORS may save. Saving commits use-by.json, so the site redeploys with the dates baked in.
 // Each item carries `base`, the use-by its page was built with: an item the agent changed since is refused (409), so an old page can't
 // overwrite a newer date.
@@ -33,8 +34,9 @@ export async function POST(request: Request) {
   }
   try {
     const items = body && typeof body === "object" && "items" in body ? body.items : undefined;
-    const { file, changed, commit } = await saveUseByFromPage(items, makeCaller({ role: "editor", email: editor.email, userId: editor.userId }));
-    return reply({ ok: true, items: file.items, changed: changed.length, commit: commit?.url ?? null });
+    const byHand = !!body && typeof body === "object" && "delivery" in body && body.delivery === true;
+    const { file, changed, commit } = await (byHand ? saveDatesByHand : saveUseByFromPage)(items, makeCaller({ role: "editor", email: editor.email, userId: editor.userId }));
+    return reply({ ok: true, delivered: file.delivered, items: file.items, changed: changed.length, commit: commit?.url ?? null });
   } catch (err) {
     if (err instanceof UseByError) return reply({ error: err.message }, err.status);
     console.error(err);

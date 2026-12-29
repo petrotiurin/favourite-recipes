@@ -1,0 +1,23 @@
+---
+// The last delivery's use-by dates, for a signed-in editor (docs/guided-week.md, docs/use-by.md): what to use first, what is in the freezer, and typing in a
+// delivery's dates by hand. All of it is the UseBy island; the recipes show everyone the marks.
+import Layout from "../components/Layout.astro";
+import Icon from "../components/Icon.astro";
+import AccountButton from "../islands/SignIn.tsx";
+import UseBy from "../islands/UseBy.tsx";
+import { useByApi } from "../lib/env.ts";
+import { datableItems } from "../lib/shopping.ts";
+import { getCatalogue, getRecipes, getWeek } from "../lib/site-data.ts";
+
+const { shopping, week, useBy } = getWeek(await getRecipes());
+const api = useByApi();
+---
+<Layout title="Use-by dates — Our Favourite Recipes" bodyClass="shopping-page" pageContext={{ page: "use-by" }}>
+  <main>
+    <div class="shop-top">
+      <a class="back-link" href="index.html"><Icon name="back" />All recipes</a>
+      <div class="shop-account">{api && <AccountButton client:load />}</div>
+    </div>
+    <UseBy client:load week={week} useBy={useBy} ordered={shopping ? datableItems(shopping.list, getCatalogue()) : []} api={api} />
+  </main>
+</Layout>

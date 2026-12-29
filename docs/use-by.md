@@ -1,7 +1,7 @@
 # Use-by dates and frozen items: design
 
 Status: **built** (December 2026). After each delivery the agent records the use-by date of every item we bought. Recipes
-then mark their ingredients as frozen, use soon or past their date, and a new **Use by** tab on the shopping page lets an
+then mark their ingredients as frozen, use soon or past their date, and a new page (first a tab on the shopping page) lets an
 editor freeze, unfreeze or change a date. The agent can do the same through the MCP server.
 
 The screens were settled on a design canvas (https://claude.ai/artifact/Knm3rTCd14nikbqTDcAXcH): rows 4 to 6 are the
@@ -79,7 +79,7 @@ The server stays the only writer. The agent and a signed-in editor both reach `u
 ```
 Agent ── set_use_by (MCP) ──┐                              ┌── recipe pages: icons on the lines
                             ├─ lib/use-by.ts ─ use-by.json ─┤   (commit → Pages build)
-Editor ── Use by tab ───────┘   (checks, merges)            └── Use by tab: dates and frozen
+Editor ── use-by page ──────┘   (checks, merges)            └── use-by page: dates and frozen
           → /use-by
 ```
 
@@ -159,23 +159,13 @@ optional lines don't count; when no line counts, nothing is shown.
 - **Who decides what:** the build writes `data-first-use-by` with the calendar and the date (right on any day, and without JS); the browser
   swaps the icon and, beside the calories, writes the words against today (`markFirstUseBy` in `src/lib/use-by-marks.ts`).
 
-## Site: the Use by tab
+## Site: changing the dates
 
-A third tab on the shopping page, after the list and At home (canvas row 6), shown to signed-in editors like At home.
-
-- **The tab:** a fridge icon and the count of items to use soon or past their date, with the accent dot for unsaved
-  changes.
-- **One list, no headings,** ordered by use-by date, soonest first. Frozen items go to the end, because their dates
-  don't count. A changed item moves to its new place straight away.
-- **Each row:** on the left, the item's name and its clock or past-its-date icon; on the right, the date button, then
-  the snowflake button.
-- **The date button:** the same size on every row (120 × 32), a calendar icon and the date ("Today", "Tomorrow",
-  "Mon 14 Dec") centred. Tapping it opens the phone's own date picker (`<input type="date">`). An unsaved change shows a
-  small accent dot pinned to its right edge.
-- **The snowflake button** (44 × 44) freezes or unfreezes. A frozen row shows a muted "Frozen" in the date's place.
-- **Saving:** changes stay in the browser (`localStorage`) until Save, which sends them to `/use-by` in one request:
-  one commit, one deploy. "Save n changes" with undo beside it, as on At home. Until the deploy lands, the saving browser
-  shows its own changes.
+The shopping page's Use by tab is gone (`guided-week.md`): dates and the freezer are not a step of the shopping. An editor changes them on `use-by.html`
+(`src/islands/UseBy.tsx`: use first, later, in the freezer; a freeze button on every row), reached from the home page's "Use first" line, or from a recipe
+(`RecipeDates.tsx`: a button with the day on each dated ingredient). Both open the same sheet (`DateSheet.tsx`) and save through `POST /use-by`, each item with
+its `base` date (a stored date that moved since is a 409, nothing saved). Unsaved changes stay in the browser per build. "Add dates yourself" sends a
+whole delivery's dates (`{ delivery: true, items }`).
 
 ## Icons
 
@@ -187,7 +177,6 @@ Three icons mark an ingredient's state and two serve the tab: stroke SVGs on the
 | Snowflake, "Branched": six arms, a fork two-thirds out on each | Frozen | Recipe lines; the tab's button (filled when frozen) | `--text-muted` |
 | Clock outline | Use soon: today or tomorrow | Recipe lines, tab rows | `--accent` |
 | Solid dot with "!" | Past its date | Recipe lines, tab rows | `--accent-ink`, white mark |
-| Fridge | The Use by tab | Shopping page tabs | As the cart and house |
 | Calendar | Opens the date picker | Inside the date button | The button's text colour |
 
 The colours follow `design.md`: colour means something (orange this week, plum drafts, teal next week) and there is no

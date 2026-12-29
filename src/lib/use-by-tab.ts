@@ -1,7 +1,7 @@
-// The shopping page's Use by tab (docs/use-by.md): the last delivery's items with their use-by dates, for a signed-in editor to freeze,
-// unfreeze or re-date. Edits stay in this browser (localStorage, per delivery) until Save sends them to the backend's /use-by in one request;
-// until the site redeploys, the saving browser shows what it saved. src/islands/UseByTab.tsx draws it. No zod here: a browser module.
-import { useByOrder, useByState, type UseByEntry } from "../../shared/use-by-state.ts";
+// The last delivery's use-by dates for a signed-in editor to freeze, unfreeze or re-date (docs/use-by.md), as the use-by page (src/islands/UseBy.tsx), a
+// recipe's sheet (RecipeDates.tsx) and the home page's "Use first" line show them. Edits stay in this browser (localStorage, per delivery) until Save
+// sends them to the backend's /use-by in one request; until the site redeploys, the saving browser shows what it saved. No zod: a browser module.
+import { dayLabel, useByOrder, useByState, type UseByEntry } from "../../shared/use-by-state.ts";
 import { load, save } from "./shopping-state.ts";
 
 /** One item of the delivery as the build wrote it: catalogue id and name, and its entry in use-by.json. */
@@ -11,7 +11,7 @@ export interface UseByRow {
   use_by: string;
   frozen?: true;
 }
-/** What the page hands the tab. */
+/** What the page hands the islands. */
 export interface UseByProps {
   delivered: string;
   rows: UseByRow[];
@@ -35,13 +35,13 @@ export const sameEntry = (a: UseByEntry | undefined, b: UseByEntry | undefined):
 
 /** The item as the server has it, as far as this browser knows: what it saved, else the build's. */
 export const savedEntry = (row: UseByRow, local: UseByLocal): UseByEntry => local.saved[row.id] ?? entryOf(row);
-/** The item as the tab shows it: the unsaved edit, else the saved one. */
+/** The item as the page shows it: the unsaved edit, else the saved one. */
 export const shownEntry = (row: UseByRow, local: UseByLocal): UseByEntry => local.draft[row.id] ?? savedEntry(row, local);
 
 /** The ids with an unsaved change. */
 export const changedIds = (rows: readonly UseByRow[], local: UseByLocal): string[] => rows.filter((r) => local.draft[r.id] && !sameEntry(local.draft[r.id], savedEntry(r, local))).map((r) => r.id);
 
-/** The rows in the tab's order (soonest first, frozen last), each with what it shows and its state today. */
+/** The rows in order (soonest first, frozen last), each with what it shows and its state today. */
 export function tabRows(rows: readonly UseByRow[], local: UseByLocal, today: string | null) {
   const changed = new Set(changedIds(rows, local));
   return useByOrder(rows.map((row) => ({ row, name: row.name, entry: shownEntry(row, local), changed: changed.has(row.id) }))).map((r) => ({
@@ -50,9 +50,14 @@ export function tabRows(rows: readonly UseByRow[], local: UseByLocal, today: str
   }));
 }
 
-/** The tab's count: items to use soon or past their date (frozen ones don't count). */
-export const urgentCount = (rows: readonly UseByRow[], local: UseByLocal, today: string | null): number =>
-  today ? rows.filter((r) => ["soon", "expired"].includes(String(useByState(shownEntry(r, local), today)))).length : 0;
+/** The home page's "Use first" line, as saved: the three that go off soonest, then how many are past their date ("Milk today, Eggs Sat 2 Jan. 3 past their date"). */
+export function useFirstWords(rows: readonly UseByRow[], local: UseByLocal, today: string): string {
+  const dated = useByOrder(rows.map((row) => ({ name: row.name, entry: savedEntry(row, local) }))).filter((r) => !r.entry.frozen);
+  if (!dated.length) return "Everything with a date is in the freezer";
+  const past = dated.filter((r) => r.entry.use_by < today).length;
+  const next = dated.slice(past, past + 3).map((r) => `${r.name} ${dayLabel(r.entry.use_by, today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}`);
+  return [next.join(", "), past ? `${past} past ${past === 1 ? "its" : "their"} date` : ""].filter(Boolean).join(". ");
+}
 
 /** A new edit: dropped again when it is back to what the server has. */
 export function withEdit(rows: readonly UseByRow[], local: UseByLocal, id: string, entry: UseByEntry): UseByLocal {
@@ -91,7 +96,7 @@ export function loadUseByLocal(props: UseByProps): UseByLocal {
   return { saved: clean(load<UseByEntries | null>(keys.saved, null)), draft: clean(load<UseByEntries | null>(keys.draft, null)) };
 }
 
-/** Keeps the tab's state for this build (an empty part is removed). */
+/** Keeps the edits for this build (an empty part is removed). */
 export function saveUseByLocal(version: string, local: UseByLocal): void {
   const keys = useByKeys(version);
   save(keys.saved, Object.keys(local.saved).length ? local.saved : undefined);
