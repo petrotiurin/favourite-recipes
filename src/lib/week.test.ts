@@ -37,3 +37,8 @@ describe("the home page's order", () => {
     expect(courseLabel({})).toBe("");
   });
 });
+
+it("sorts this week by what to cook first, then by meal", () => {
+  const book = [{ title: "Lunch", current: true, course: ["Lunch"] }, { title: "Late", current: true, course: ["Breakfast"], use: "2026-12-12" }, { title: "Soon", current: true, course: ["Dinner"], use: "2026-12-07" }, { title: "Early", current: true, course: ["Breakfast"] }, { title: "Book", use: "2026-12-01" }] as { title: string; current?: true; course: ["Lunch"]; use?: string }[];
+  expect(indexOrder(book, (r) => r.use ?? null).shown.map((r) => r.title)).toEqual(["Soon", "Late", "Early", "Lunch", "Book"]);
+});

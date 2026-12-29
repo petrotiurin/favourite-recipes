@@ -55,7 +55,7 @@ test("every registry entry declares an access level, reads are the known four pl
   const reads = TOOLS.filter((t) => accessOf(t) === "read").map((t) => t.name).sort();
   assert.deepEqual(reads, ["fetch_url", "get_recipe", "get_shopping_list", "get_tray_size", "get_use_by", "get_workflow_guide", "list_recipes", "preview_next_week", "read_recipe_photos", "recipes_from_home", "scale_recipe", "search_recipes"]);
   assert.deepEqual(TOOLS.filter((t) => t.editorOnly).map((t) => t.name).sort(), ["fetch_url", "read_recipe_photos"], "fetch_url and read_recipe_photos are the editor-only read tools");
-  assert.deepEqual(TOOLS.filter((t) => t.mcpOnly).map((t) => t.name), ["get_tray_size"], "get_tray_size is the MCP agent's only");
+  assert.deepEqual(TOOLS.filter((t) => t.mcpOnly).map((t) => t.name), ["mark_ordered", "get_tray_size"], "the MCP agent's only");
   for (const t of TOOLS) assert.ok(["read", "stage", "write"].includes(t.access as string), `${t.name} has an access level`);
 });
 
@@ -134,8 +134,8 @@ test("dispatch validates arguments and runs reads for a public caller", async ()
 test("toolDefinitions: plain JSON Schema, filtered by role", () => {
   const names = (role: any) => toolDefinitions(role).map((d) => d.function.name);
   assert.deepEqual(names("public").sort(), ["get_recipe", "get_shopping_list", "get_use_by", "get_workflow_guide", "list_recipes", "preview_next_week", "recipes_from_home", "scale_recipe", "search_recipes"]);
-  assert.equal(names("editor").length, TOOLS.length - 1, "an editor gets everything but the MCP-only tool");
-  assert.equal(names("agent").length, TOOLS.length - 2, "the MCP agent gets no editor-only tool (and gets the MCP-only one)");
+  assert.equal(names("editor").length, TOOLS.length - 2, "an editor gets everything but the MCP-only tools");
+  assert.equal(names("agent").length, TOOLS.length - 2, "the MCP agent gets no editor-only tool (and gets the MCP-only ones)");
   assert.ok(!names("public").includes("fetch_url") && names("editor").includes("fetch_url"));
   assert.deepEqual(names("nobody"), names("public"));
   for (const def of toolDefinitions("editor")) {

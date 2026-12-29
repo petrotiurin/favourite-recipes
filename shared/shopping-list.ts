@@ -22,7 +22,10 @@ export const shoppingListSchema = z.object({
   recipes: z.array(z.string()).optional(),
   /** The plan: slug -> how many people each recipe is cooked for. */
   servings: z.record(z.string(), z.number()).optional(),
+  /** When the kitchen check was saved (a timestamp). Without it the kitchen isn't checked, whatever single items' `have` say. */
   stocktake: z.string().optional(),
+  /** When the order was placed (a timestamp), set by mark_ordered (docs/guided-week.md, shared/week-state.ts). */
+  ordered: z.string().optional(),
   /** Catalogue id -> the answer on Finalise's optional items card, so a later change to the same week doesn't ask again (cleared by the week switch). */
   optional: z.record(z.string(), z.enum(["keep", "drop"])).optional(),
   sections: z.array(shoppingSectionSchema),

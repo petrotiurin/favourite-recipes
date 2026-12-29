@@ -13,6 +13,7 @@ export const pageContextSchema = z.discriminatedUnion("page", [
   z.object({ page: z.literal("index"), next_count: nextCount }),
   z.object({ page: z.literal("next-week"), next_count: nextCount }),
   z.object({ page: z.literal("shopping") }),
+  z.object({ page: z.literal("use-by") }),
   z.object({ page: z.literal("recipe"), slug: z.string(), title: z.string() }),
 ]);
 export type PageContext = z.infer<typeof pageContextSchema>;
@@ -22,10 +23,11 @@ export type PageContext = z.infer<typeof pageContextSchema>;
  * the search text and course filter on the home page), or `{ page, dismissed: true }` when they closed the "about this page" chip.
  */
 export const chatPageSchema = z.union([
-  z.object({ page: z.enum(["index", "next-week", "shopping", "recipe"]), dismissed: z.literal(true) }),
+  z.object({ page: z.enum(["index", "next-week", "shopping", "use-by", "recipe"]), dismissed: z.literal(true) }),
   z.object({ page: z.literal("recipe"), slug: z.string(), servings: z.number().int().positive().optional() }),
   z.object({ page: z.literal("index"), search: z.string().optional(), filter: z.enum(COURSES).optional() }),
   z.object({ page: z.literal("next-week") }),
   z.object({ page: z.literal("shopping") }),
+  z.object({ page: z.literal("use-by") }),
 ]);
 export type ChatPage = z.infer<typeof chatPageSchema>;

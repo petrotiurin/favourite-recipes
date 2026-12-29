@@ -14,7 +14,7 @@ import { ingredientObject } from "../../shared/recipe.ts";
 import { SECTIONS, SHOP_UNITS } from "./catalogue.ts";
 import { ingredientsOf } from "./recipe-format.ts";
 import { recipesFromHome } from "./at-home.ts";
-import { setUseBy, useByReport, changeLines } from "./use-by.ts";
+import { setUseBy, useByReport, changeLines, readUseBy } from "./use-by.ts";
 import { runOperation, weekLines, switchLines, checkSwitchOrder } from "./operations.ts";
 import type { OperationOutcome } from "./operations.ts";
 import { errorMessage } from "./errors.ts";
@@ -66,6 +66,9 @@ import {
   buildAndSaveShoppingList,
   buildShoppingList,
   setShoppingServings,
+  markOrdered,
+  markOrderedLine,
+  orderLine,
   shoppingPageUrl,
   editLabel,
   builtReport,
@@ -250,7 +253,7 @@ const useByItemsSchema = z
   .array(
     z.object({
       item: z.string().min(1).describe("The catalogue item id (as on the shopping list / in get_recipe's ingredients), or its name"),
-      use_by: z.string().optional().describe("The use-by date printed on the pack, YYYY-MM-DD, exactly as Ocado gives it: never estimate one"),
+      use_by: z.string().optional().describe("The use-by date printed on the pack, YYYY-MM-DD, exactly as the shop gives it: never estimate one"),
       frozen: z.boolean().optional().describe("true: it went into the freezer (its date stops counting); false: it came out"),
     })
   )
@@ -260,6 +263,10 @@ const useByShape = {
   items: useByItemsSchema,
   delivered: z.string().optional().describe("With replace: the day the delivery arrived, YYYY-MM-DD"),
   replace: z.boolean().optional().describe("true: a NEW delivery: these items replace every saved date. Leave out to change single items (freeze, unfreeze, a new date)"),
+};
+
+const markOrderedShape = {
+  ordered_on: z.string().optional().describe("The day the order was placed, YYYY-MM-DD, from the confirmation email. Left out: today"),
 };
 
 const operationSchema = z.discriminatedUnion("action", [
@@ -282,6 +289,7 @@ const operationSchema = z.discriminatedUnion("action", [
   z
     .object({ action: z.literal("set_shopping_servings"), servings: servingsSchema })
     .describe("Same as the set_shopping_servings tool."),
+  z.object({ action: z.literal("mark_ordered"), ...markOrderedShape }).describe("Same as the mark_ordered tool."),
   z.object({ action: z.literal("set_use_by"), ...useByShape }).describe("Same as the set_use_by tool."),
 ]);
 
@@ -337,7 +345,7 @@ function shoppingResult({ list, next, commit }: { list: StoredShoppingList; next
     `It will be live in about a minute at ${shoppingPageUrl()}`,
     "",
     "The page keeps showing this list until you call update_shopping_list again, so refresh it whenever next week's recipes change (the switch to a new week doesn't touch it).",
-    "A new list starts without a stocktake: the user marks what's already at home on the page (signed in), and get_shopping_list then shows what's left to buy.",
+    "A new list starts without a stocktake: the user checks the kitchen on the site (signed in, the card on the home page), and get_shopping_list then shows what's left to buy.",
     "",
     "Covers (planned servings, which the page opens on):",
     ...next.map((r) => `- ${r.title} (${r.slug})${r.draft ? " [draft]" : ""}: ${list.servings[r.slug]}`),
@@ -1020,9 +1028,9 @@ export const TOOLS: ToolDef[] = [
     name: "recipes_from_home",
     title: "What can we make from what's at home",
     description:
-      "Rank our recipes by how much of their ingredients are already at home, from the stocktake the family saved on the shopping page (what they marked as at home). " +
+      "Rank our recipes by how much of their ingredients are already at home, from the kitchen check the family saved on the site (what they marked as at home). " +
       "Use it for \"what can I make with what we've got?\". Returns recipes with the ingredients still missing, fewest missing first (pantry staples like salt and oil are assumed). " +
-      "If no stocktake is saved it says so: then ask the user what they have, or suggest they mark it on the shopping page.",
+      "If no stocktake is saved it says so: then ask the user what they have, or suggest they check the kitchen on the site.",
     inputSchema: {
       limit: z.number().int().min(1).max(12).optional().describe("How many recipes (default 8)"),
       max_missing: z.number().int().min(0).max(20).optional().describe("Only recipes missing at most this many ingredients"),
@@ -1031,11 +1039,11 @@ export const TOOLS: ToolDef[] = [
     chatOnly: true,
     handler: safe(async ({ limit, max_missing }) => {
       const out = await recipesFromHome({ limit, maxMissing: max_missing });
-      if (!out.stocktake) return ok("No stocktake is saved, so nothing is known to be at home. Ask the user what they have (or suggest marking it on the shopping page).");
+      if (!out.stocktake && !out.home.length) return ok("No stocktake is saved, so nothing is known to be at home. Ask the user what they have (or suggest checking the kitchen on the site).");
       if (!out.home.length) return ok(`The stocktake (${out.stocktake}) has nothing marked as at home.`);
       if (!out.rows.length) return ok(`At home: ${out.home.join(", ")}. No recipe in the book uses any of it${max_missing !== undefined ? ` with at most ${max_missing} missing` : ""}.`);
       return ok([
-        `At home (stocktake ${out.stocktake}): ${out.home.join(", ")}.`,
+        `At home (${out.stocktake ? `stocktake ${out.stocktake}` : "mentioned in the chat; the kitchen isn't checked yet"}): ${out.home.join(", ")}.`,
         "Best matches (slug | title | have/total | missing):",
         ...out.rows.map((r) => `${r.slug} | ${r.title}${r.draft ? " [draft]" : ""} | ${r.have}/${r.total} | ${r.missing.length ? r.missing.join(", ") : "nothing"}`),
       ].join("\n"));
@@ -1305,6 +1313,7 @@ export const TOOLS: ToolDef[] = [
       "Show the stored shopping list and whether it is up to date. Status is 'current' (covers exactly next week's recipes), " +
       "'outdated' (next week changed since it was written; the site still shows it, so rewrite it), 'not planned' (next week is " +
       "empty, e.g. just after start_next_week: the page keeps showing the last list) or 'none'. " +
+      "Its first line says whether to order from it: READY TO ORDER, NOT READY (the kitchen isn't checked, or the list is out of date), ALREADY ORDERED or DELIVERED. " +
       "Also lists next week's recipes so you know which ones to combine, and the user's " +
       "planned servings per recipe and stocktake: items already at home (have: true) or partly at home (have: <amount in the item's unit>), " +
       "with what is left to buy. Call it with NO arguments: every amount is already scaled to the servings planned on the site for each recipe " +
@@ -1319,12 +1328,13 @@ export const TOOLS: ToolDef[] = [
     },
     access: "read",
     handler: safe(async ({ override_servings }, ctx) => {
-      const { list, next, status } = await getShoppingList();
+      const [{ list, next, status }, useBy] = await Promise.all([getShoppingList(), readUseBy(new ChangeSet())]);
       const note: Record<string, string> = {
         outdated: " (next week's recipes changed; the site still shows the old list until you call update_shopping_list)",
         "not planned": " (next week has no recipes yet; the site keeps showing the last list, made for what is now this week)",
       };
       const lines = [
+        ...(list ? [orderLine(list, status, useBy), ""] : []),
         `Status: ${status}${note[status] || ""}`,
         `Page: ${shoppingPageUrl()}`,
         "",
@@ -1374,8 +1384,8 @@ export const TOOLS: ToolDef[] = [
     title: "Set shopping list servings",
     description:
       "Change how many people individual recipes on the saved shopping list are planned for (e.g. one recipe just for 1, another for 2). " +
-      "The shopping page opens on this plan and rescales each recipe's share of every item; the user can still pick 1/2/4 for all, or " +
-      "change single recipes, on the page. Doesn't rebuild the list: quantities and the stocktake stay. Only recipes on the saved list.",
+      "The shopping page shows the list at this plan; the user can change it on the Next week page. " +
+      "Doesn't rebuild the list: quantities and the stocktake stay. Only recipes on the saved list.",
     inputSchema: { servings: servingsSchema },
     access: "write",
     handler: safe(async ({ servings }, { caller }) => {
@@ -1385,6 +1395,20 @@ export const TOOLS: ToolDef[] = [
         : ["Nothing changed: those recipes are already planned like that."];
       if (changed.length) lines.push("", `Changed: ${changed.map(([slug, n]) => `${slug} -> ${n}`).join(", ")}`);
       return ok([...lines, "", "Planned servings:", ...servingsLines(list)].join("\n"));
+    }),
+  }),
+  defineTool({
+    name: "mark_ordered",
+    title: "Mark the shopping list as ordered",
+    description:
+      "Record that the order for the saved shopping list is placed. Call it once the shop's order confirmation email has arrived (the user checks the basket and pays themselves), never when the basket is only filled. " +
+      "The site then stops asking for the order, and get_shopping_list says ALREADY ORDERED. Pass ordered_on, the day in the email; an email from before the list was made is refused. Calling it again changes nothing. Commits shopping-list.json to main.",
+    inputSchema: markOrderedShape,
+    access: "write",
+    mcpOnly: true,
+    handler: safe(async ({ ordered_on }, { caller }) => {
+      const r = await markOrdered({ on: ordered_on }, undefined, caller);
+      return ok([markOrderedLine(r), ...(r.commit ? [`Committed to main: ${r.commit.url}`, 'After the delivery, record its use-by dates: get_workflow_guide({ name: "use-by" }).'] : [])].join("\n"));
     }),
   }),
   defineTool({
@@ -1418,7 +1442,7 @@ export const TOOLS: ToolDef[] = [
     title: "Set use-by dates",
     description:
       "Save use-by dates (docs: get_workflow_guide({ name: \"use-by\" })). After a delivery: ONE call with replace: true, delivered (the day it came) and every perishable item " +
-      "with its use_by read from the Ocado order: it replaces the previous delivery's dates. Later, without replace, change single items: frozen: true / false (went into or out of the freezer), " +
+      "with its use_by read from the delivery emails: it replaces the previous delivery's dates. Later, without replace, change single items: frozen: true / false (went into or out of the freezer), " +
       "or a new use_by (a new pack; it is then not frozen unless frozen: true comes with it). Items by catalogue id (as on the shopping list) or name; pantry staples and never-bought items are refused. " +
       "Dates are YYYY-MM-DD exactly as printed: never estimate one. Recipes in this week and next week then show which ingredients are frozen, need using soon or are past their date. Commits use-by.json to main.",
     inputSchema: useByShape,

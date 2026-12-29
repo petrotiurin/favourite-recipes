@@ -10,7 +10,7 @@ import {
   pageUrl,
   UserError,
 } from "./recipes.ts";
-import { updateShoppingList, buildAndSaveShoppingList, setShoppingServings, updateStocktake, builtReport } from "./shopping-list.ts";
+import { updateShoppingList, buildAndSaveShoppingList, setShoppingServings, markOrdered, markOrderedLine, updateStocktake, builtReport } from "./shopping-list.ts";
 import { stageCatalogueChanges } from "./recipes.ts";
 import { setUseBy, changeLines } from "./use-by.ts";
 import type { ChangeSet } from "./github.ts";
@@ -72,6 +72,10 @@ export async function runOperation(op: TrayOp, cs: ChangeSet, caller: Caller | n
     case "set_shopping_servings": {
       const r = await setShoppingServings(op.servings, cs, caller);
       return { ...r, lines: [r.changed.length ? `Planned servings: ${r.changed.map(([slug, n]) => `${slug} x${n}`).join(", ")}` : "set_shopping_servings: already planned like that"] };
+    }
+    case "mark_ordered": {
+      const r = await markOrdered({ on: op.ordered_on }, cs, caller);
+      return { ...r, lines: [markOrderedLine(r)] };
     }
     case "update_catalogue": {
       // review fixes that are generally true (docs/structured-ingredients.md section 5): no recipe to ride on

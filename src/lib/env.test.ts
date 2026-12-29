@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authConfig, chatConfig, posthogConfig, stocktakeAuth, useByApi } from "./env.ts";
+import { authConfig, chatConfig, posthogConfig, servingsApi, stocktakeAuth, useByApi } from "./env.ts";
 
 describe("build env", () => {
   it("has no chat, sign-in or stocktake without the variables", () => {
@@ -26,6 +26,7 @@ describe("useByApi", () => {
     const auth = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k" };
     expect(useByApi({ ...auth, STOCKTAKE_API_URL: "https://recipes.vercel.app/stocktake" })).toBe("https://recipes.vercel.app/use-by");
     expect(useByApi({ ...auth, STOCKTAKE_API_URL: "http://localhost:8787/stocktake" })).toBe("http://localhost:8787/use-by");
+    expect(servingsApi({ ...auth, STOCKTAKE_API_URL: "https://recipes.vercel.app/stocktake" })).toBe("https://recipes.vercel.app/servings");
     expect(useByApi({ STOCKTAKE_API_URL: "https://recipes.vercel.app/stocktake" })).toBeNull();
     expect(useByApi(auth)).toBeNull();
   });

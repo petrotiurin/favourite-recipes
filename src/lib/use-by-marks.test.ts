@@ -16,7 +16,7 @@ it("draws the past-its-date dot, the clock for today and tomorrow, and nothing f
     ["ub-mark is-soon", "Use soon: use-by tomorrow (Mon 7 Dec)", "svg"],
     ["ub-mark", null, ""],
     ["ub-mark", null, ""],
-    ["ub-mark", null, ""], // frozen: the build drew it, the script leaves it alone
+    ["ub-mark is-frozen", "Frozen (use-by was Tue 1 Dec)", "svg"], // as the build draws it
   ]);
   expect(document.querySelector(".ub-mark.is-soon")!.getAttribute("title")).toBe("Use soon: use-by today (Sun 6 Dec)");
 });
@@ -26,7 +26,7 @@ it("redraws for a new day: yesterday's clock becomes the dot", () => {
   expect(marks().slice(0, 3).map((m) => m[0])).toEqual(["ub-mark is-soon", "ub-mark", "ub-mark"]);
   markUseBy(document, "2026-12-07");
   expect(marks().slice(0, 3).map((m) => m[0])).toEqual(["ub-mark is-expired", "ub-mark is-expired", "ub-mark is-soon"]);
-  expect(document.querySelectorAll(".ub-mark svg").length).toBe(3);
+  expect(document.querySelectorAll(".ub-mark svg").length).toBe(4);
 });
 
 it("does nothing on a page without dated lines", () => {

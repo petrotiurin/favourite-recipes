@@ -17,7 +17,7 @@ The site is built by Astro (`astro build`, in the Pages workflow) and every page
 that only exist with JS. The build-time parts are `.astro` and `.ts` files in `src/`, with no browser JS; the interactive parts are Preact islands
 (`src/islands/`, below):
 
-- `src/pages/`: one file per URL (`index.astro`, `next-week.astro`, `shopping-list.astro`, `recipes/[slug].astro`; the recipe's Markdown
+- `src/pages/`: one file per URL (`index.astro`, `next-week.astro`, `shopping-list.astro`, `use-by.astro`, `recipes/[slug].astro`; the recipe's Markdown
   body is rendered by Astro's Markdown from the `recipes` collection, `src/content.config.ts`).
 - **Links swap pages in place.** `Layout.astro` has Astro's `<ClientRouter fallback="swap" />` (no animation: `transition:animate="none"` on `<html>`):
   a same-site link fetches the next page's static HTML and swaps its `<head>` and `<body>` in, with no full page load; without JS, or when the
@@ -32,13 +32,13 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
 - `src/components/`: `Layout.astro` (the shell, the `#page-context` JSON, the bundled stylesheet, the reload-once guard and the ClientRouter), `SiteBar`, `Tile`,
   `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`; with `useBy`, given only for recipes in this week or next week, each line gets a `.ub-mark`: the snowflake drawn at build time, the clock or the past-its-date dot by `src/lib/use-by-marks.ts` in the browser, which knows today), `FirstUseBy` (a recipe's first use-by: the tab on a tile's photo, the entry beside the calories; redrawn for today by the same script), `Icon`. Their tests
   (`components.test.ts`) use Astro's Container API and run in the node environment.
-- `src/lib/`: site-only helpers (`status.ts` for the week and draft rules, `week.ts` for the home page's order, `shopping.ts` for the
+- `src/lib/`: site-only helpers (`status.ts` for the week and draft rules, `week.ts` for the home page's order (this week by first use-by, then meal), `shopping.ts` for the
   shopping page's numbers and data, `recipe-text.ts` for the "Cook with Claude" text, `env.ts` for the build's public variables,
   `json.ts`, `site-data.ts` for the recipes and the shopping list, and what the islands use: `icons.ts`, `servings.ts` (the store), `rescale.ts`,
   `tile-filter.ts`, `cook-prompt.ts`, `reload-guard.ts`, `shopping-state.ts` (the shopping list's numbers and what the browser keeps for it), `auth.ts`
   (the sign-in store), `hydrated.ts`), most with a Vitest test next to them (`*.test.ts`).
 - `src/islands/`: Preact (`.tsx`, strict). The page is written to HTML with the island's markup in it at build time and the island takes it over in the
-  browser (`<astro-island>`; data comes in as props). Each has a test in `islands.test.tsx`, `shopping.test.tsx`, `signin.test.tsx` or `chat/*.test.tsx` (happy-dom). An island that only fills in the page's own
+  browser (`<astro-island>`; data comes in as props). Each has a test in `islands.test.tsx`, `guided-week.test.tsx`, `signin.test.tsx` or `chat/*.test.tsx` (happy-dom). An island that only fills in the page's own
   markup (servings rescales the `.qty` amounts, search hides tiles) does it with the same ids and classes as before, which the chat reads too.
   - `Search.tsx` (`client:load`): title filtering over the home page's tiles.
   - `Servings.tsx` (`client:visible`): the 1/2/4-servings selector on recipe pages. Written with the recipe's own number pressed; opens at 4 once
@@ -48,15 +48,14 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
     (`CookClaude.tsx`): a plain link to a new claude.ai chat whose prompt carries the whole recipe at the servings picked (`recipePlainText` in
     `src/lib/recipe-text.ts`, passed as props; `cook-prompt.ts`); a link the user taps, not a network call. It follows the picker through the
     store `src/lib/servings.ts` (`@preact/signals`).
-  - `Shopping.tsx` (`client:load`, shopping page): the whole list, drawn once at build time and taken over in the browser (no separate static markup or script); data comes in as props (`shoppingProps` in `src/lib/shopping.ts`, no `#shopping-data`). Servings card, ticks, recipe photos,
-    the editor's "At home" tab and the stocktake `fetch` to `/stocktake`, and the Use by tab (`UseByTab.tsx`, its logic `src/lib/use-by-tab.ts`, the `fetch` to `/use-by`) (`.claude/rules/shopping-list.md`). What this browser kept (`localStorage` keys
-    unchanged, `shopping-state.ts`) and who is signed in are read in a layout effect after the first render (`useHydrated` in `src/lib/hydrated.ts`), so
-    hydration starts from what the build wrote. Its quantity maths is `shared/shopping-quantity.ts` and `formatAmount` in `shared/quantity.ts`, which
-    the build-time page uses too (one render); they have no zod, which a browser module must not import.
-  - `SignIn.tsx`: `AccountButton` (the default export; an island on the shopping page, and drawn in the chat's header) and `SignInSheet` (one per page,
+  - The week's shopping (`docs/guided-week.md`, `.claude/rules/shopping-list.md`): `WeekCard.tsx` (home), `Shopping.tsx` with `KitchenCheck.tsx`, `UseBy.tsx` (`use-by.html`), `RecipeDates.tsx`
+    with the shared `DateSheet.tsx`, `NextServings.tsx`. All `client:load`; their data is props from `getWeek` (`src/lib/site-data.ts`). What this browser kept or just saved (`shopping-state.ts`, `week-local.ts`,
+    `use-by-tab.ts`) and who is signed in are read in a layout effect after the first render, so hydration starts from what the build wrote. Saves go through `src/lib/save.ts`. The quantity maths is
+    `shared/shopping-quantity.ts` and `shared/quantity.ts`; they have no zod, which a browser module must not import.
+  - `SignIn.tsx`: `AccountButton` (the default export; an island in the header (`SiteBar`), on the shopping and use-by pages, and drawn in the chat's header) and `SignInSheet` (one per page,
     mounted by `src/lib/auth-boot.ts`, a module script in the head that also starts the store; an island that needs it at start-up calls `startAuth` itself, as it can wake first). The store is `src/lib/auth.ts`
     (`@preact/signals`, plain `fetch` to Supabase Auth, the same `localStorage` keys as always, so people stay signed in). Sign-in exists only on builds with
-    `SUPABASE_URL` + `SUPABASE_ANON_KEY` (`#auth-config`, JSON, read by the boot script); the shopping page's account button and stocktake need `STOCKTAKE_API_URL` too.
+    `SUPABASE_URL` + `SUPABASE_ANON_KEY` (`#auth-config`, JSON, read by the boot script); the week's cards, the kitchen check and the dates need `STOCKTAKE_API_URL` too.
   - `chat/` (`Chat.tsx`, `client:idle`, the last thing in every page's body, only on builds with `CHAT_API_URL`; `.claude/rules/chat.md`): the chat's bubble and
     panel. The build writes nothing for it (the bubble depends on who is signed in); it draws once awake. Its state and logic are `src/lib/chat/`.
   - Shared state between islands goes in a small store in `src/lib/` with `@preact/signals` (as `servings.ts` and `auth.ts`), not in globals or the DOM.
@@ -73,7 +72,7 @@ The chat reads parts of the page the other components and islands write (`#page-
 `#recipe-search`, `.filter-input:checked` and its label, `.cook-bar`, `.save-bar`, `body.sheet-open`), so change both together.
 
 Every page embeds a page-context literal, `<script type="application/json" id="page-context">` (`{ "page": "recipe", "slug",
-"title" }`, `{ "page": "index" }`, `{ "page": "next-week" }`, `{ "page": "shopping" }`), written by `src/components/Layout.astro` (every page
+"title" }`, `{ "page": "index" }`, `{ "page": "next-week" }`, `{ "page": "shopping" }`, `{ "page": "use-by" }`), written by `src/components/Layout.astro` (every page
 gets it; `<` is escaped). The chat (`src/lib/chat/app.ts`) reads it to tell `/chat` which page the user is on.
 
 `styles/style.css` is the one stylesheet, imported by `Layout.astro` so Astro bundles it (minified, hashed name, in the same order). Nothing may link

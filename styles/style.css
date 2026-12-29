@@ -23,9 +23,6 @@
   --track: #f3f2ef;
   --line: #efedea;
   --icon-muted: #a19d97;
-  --fill-some: rgba(188, 84, 34, 0.05);
-  --fill-all: rgba(188, 84, 34, 0.1);
-  --fill-edge: rgba(188, 84, 34, 0.55);
   --backdrop: rgba(22, 21, 20, 0.42);
   --raised: #ffffff;
   /* The photo groups card only (design.md): which recipe a read photo went into. Identity, never state; always shown with the recipe's letter. */
@@ -57,9 +54,6 @@
     --track: #262421;
     --line: #24221f;
     --icon-muted: #77726b;
-    --fill-some: rgba(224, 128, 76, 0.08);
-    --fill-all: rgba(224, 128, 76, 0.16);
-    --fill-edge: rgba(224, 128, 76, 0.7);
     --backdrop: rgba(0, 0, 0, 0.55);
     --raised: #36332f;
     --group-1: #8fb1ea;
@@ -122,7 +116,7 @@ h3 {
   color: var(--next);
 }
 
-/* Top bar: the name in italic serif, the shopping list on the right */
+/* Top bar: the name in italic serif, sign-in on the right */
 .site-bar {
   display: flex;
   align-items: center;
@@ -139,19 +133,6 @@ h3 {
   font-style: italic;
   font-size: 1.3rem;
   letter-spacing: -0.01em;
-}
-
-.bar-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.bar-link:hover {
-  color: var(--accent-ink);
 }
 
 main {
@@ -922,73 +903,6 @@ footer.site-footer {
   margin: 0;
 }
 
-.shop-for {
-  margin: 0.6rem 0 0;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
-.shop-for summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.75rem;
-  cursor: pointer;
-  width: fit-content;
-  min-height: 2.75rem;
-  padding: 0.2rem 0;
-  list-style: none;
-}
-
-.shop-for summary::-webkit-details-marker {
-  display: none;
-}
-
-/* The list's recipes as overlapping photo bubbles */
-.bubbles {
-  display: flex;
-  padding-left: 0.5rem;
-}
-
-.bubbles img {
-  width: 2.25rem;
-  height: 2.25rem;
-  margin-left: -0.5rem;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--bg);
-  background: var(--track);
-}
-
-.shopping-recipes {
-  display: grid;
-  gap: 0.15rem;
-  margin: 0.25rem 0 0.5rem;
-}
-
-.shopping-recipes a {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: 2.75rem;
-  font-family: var(--serif);
-  font-size: 1.05rem;
-  color: var(--text);
-}
-
-.shopping-recipes img {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-  background: var(--track);
-}
-
-.shopping-recipes a:hover {
-  text-decoration: underline;
-}
-
 .shopping-empty {
   color: var(--text-muted);
   margin: 1rem 0;
@@ -999,8 +913,6 @@ footer.site-footer {
 .avatar,
 .icon-button,
 .seg button,
-.tabs button,
-.fill-house,
 .save-button,
 .text-button {
   font: inherit;
@@ -1092,6 +1004,11 @@ footer.site-footer {
   border-radius: 14px;
 }
 
+.week-cards :is(a, button):focus-visible,
+.site-bar :is(a, button):focus-visible,
+.tile-servings button:focus-visible,
+.ub-line:focus-visible,
+.date-sheet :is(a, button):focus-visible,
 .shopping-page button:focus-visible,
 .shopping-page a:focus-visible,
 .shopping-page input:focus-visible,
@@ -1100,63 +1017,11 @@ footer.site-footer {
   outline-offset: 2px;
 }
 
-/* Tabs (signed-in editor): the list, and what's at home */
-.tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 1rem;
-  padding: 4px;
-  background: var(--track);
-  border-radius: 12px;
-}
-
-.tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 2.65rem;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabs button[aria-selected="true"] {
-  background: var(--raised);
-  color: var(--text);
-  box-shadow: var(--shadow);
-}
-
-/* The editor's third tab, Use by */
-.tabs.has-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .unsaved-dot {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
   background: var(--accent);
-}
-
-/* Cards: servings, and when the home was last checked */
-.shop-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  padding: 0.6rem 0.9rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  font-size: 0.9rem;
-  color: var(--text-muted);
 }
 
 .seg {
@@ -1182,100 +1047,6 @@ footer.site-footer {
   color: var(--text);
   font-weight: 700;
   box-shadow: var(--shadow);
-}
-
-/* Servings: "Plan" / 1 / 2 / 4 for every recipe, then a fold with a stepper per recipe */
-.servings-card {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  padding: 0.6rem 0.9rem 0.2rem;
-}
-
-.servings-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.per-recipe-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  margin-top: 0.4rem;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
-  font: inherit;
-  color: var(--text-muted);
-  text-align: left;
-  cursor: pointer;
-}
-
-.per-recipe-summary {
-  color: var(--accent-ink);
-}
-
-.per-recipe-toggle .chevron {
-  flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  transition: transform 0.15s ease;
-}
-
-.per-recipe-toggle[aria-expanded="false"] .chevron {
-  transform: rotate(-90deg);
-}
-
-.serves-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.serves-row {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: 3.25rem;
-  border-top: 1px solid var(--line);
-}
-
-.serves-row img {
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--track);
-}
-
-.serves-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-family: var(--serif);
-  font-size: 1rem;
-  line-height: 1.2;
-  color: var(--text);
-}
-
-.serves-name > span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.serves-name small {
-  display: block;
-  font-family: var(--sans);
-  font-size: 0.75rem;
-  color: var(--text-muted);
 }
 
 .stepper {
@@ -1319,483 +1090,6 @@ footer.site-footer {
   color: var(--text);
 }
 
-.serves-row.is-changed .step-count {
-  color: var(--accent-ink);
-}
-
-/* The planned servings after each recipe in "For N recipes" */
-.shopping-recipes .planned {
-  margin-left: auto;
-  font-family: var(--sans);
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.home-card {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0.6rem 0 0;
-  padding: 0.75rem 0.9rem;
-  background: var(--current-soft);
-  border-radius: 14px;
-  font-size: 0.9rem;
-  line-height: 1.35;
-}
-
-.home-card .icon {
-  color: var(--accent);
-}
-
-.home-card-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.home-card-text strong {
-  color: var(--accent-ink);
-}
-
-.home-card-text span {
-  color: var(--text-muted);
-}
-
-/* The list */
-.shop-section {
-  margin-top: 1rem;
-}
-
-/* Aisle sections fold away: the whole heading row is the tap target (a <details> summary). */
-.shop-section summary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  margin-bottom: 0.15rem;
-  color: var(--text-muted);
-  cursor: pointer;
-  list-style: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.shop-section summary::-webkit-details-marker {
-  display: none;
-}
-
-.shop-section summary h2 {
-  flex: 1;
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 1.2rem;
-  font-variant-caps: all-small-caps;
-  text-transform: none;
-  letter-spacing: 0.06em;
-  color: var(--text);
-}
-
-.section-count {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.shop-section .chevron {
-  width: 1.1rem;
-  height: 1.1rem;
-  transition: transform 0.15s ease;
-}
-
-.shop-section:not([open]) .chevron {
-  transform: rotate(-90deg);
-}
-
-.shop-section:not([open]) summary {
-  border-bottom: 1px solid var(--border);
-}
-
-.shop-section h2,
-.home-hint {
-  margin: 0 0 0.4rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-}
-
-.shop-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-}
-
-.shop-list > li + li {
-  border-top: 1px solid var(--line);
-}
-
-.shop-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0.5rem 0.9rem;
-  cursor: pointer;
-}
-
-.tick {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: none;
-  display: grid;
-  place-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0;
-  border: 2px solid var(--icon-muted);
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-}
-
-.tick:checked {
-  border-color: var(--text);
-  background: var(--text);
-}
-
-.tick:checked::after {
-  content: "";
-  width: 0.45rem;
-  height: 0.75rem;
-  margin-top: -0.15rem;
-  border: solid var(--bg);
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(45deg);
-}
-
-.shop-name {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.shop-note {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.shop-qty {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.shop-item .icon-some {
-  width: 1rem;
-  height: 1rem;
-  color: var(--accent);
-}
-
-.tick:checked ~ .shop-name,
-.tick:checked ~ .shop-qty,
-.shop-row:has(.tick:checked) > .shop-qty {
-  color: var(--text-muted);
-  text-decoration: line-through;
-}
-
-/* A row of the list (src/islands/Shopping.tsx) is: the tick + name label, the recipe photos button, the quantity (a second label
-   for the same checkbox, so tapping it still ticks), then the recipe names once the photos are tapped. */
-.shop-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-}
-
-.shop-row > .shop-item {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-right: 0.25rem;
-}
-
-.shop-row > .shop-qty {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 0.9rem 0 0.5rem;
-  cursor: pointer;
-}
-
-/* The photos of the recipes an item is for, overlapping like the header's bubbles */
-.row-bubbles,
-.row-for {
-  display: flex;
-  align-items: center;
-  flex: none;
-  padding-left: 0.45rem;
-}
-
-.row-for {
-  min-width: 2.75rem;
-  justify-content: flex-end;
-  margin: 0;
-  padding-right: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.row-bubbles img,
-.row-for img {
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-left: -0.45rem;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--surface);
-  background: var(--track);
-}
-
-.row-more {
-  margin-left: 0.2rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.shop-row:has(.tick:checked) .row-for img {
-  opacity: 0.5;
-}
-
-/* Tapping the photos names the recipes under the row, as links */
-.row-recipes {
-  flex-basis: 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0 0.9rem 0.75rem 3.15rem;
-}
-
-.row-recipes a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 2rem;
-  padding: 0.2rem 0.75rem 0.2rem 0.2rem;
-  border-radius: 999px;
-  background: var(--track);
-  color: var(--text);
-  font-size: 0.85rem;
-  text-decoration: none;
-}
-
-.row-recipes a span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.row-recipes a:hover span {
-  text-decoration: underline;
-}
-
-.row-recipes img {
-  flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--surface);
-}
-
-.shop-home {
-  margin-top: 1.4rem;
-}
-
-.shop-home summary {
-  display: flex;
-  align-items: center;
-  min-height: 3rem;
-  padding: 0 0.9rem;
-  border: 1px dashed var(--border);
-  border-radius: 14px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.shop-home ul {
-  list-style: none;
-  margin: 0.4rem 0 0;
-  padding: 0 0.9rem;
-  color: var(--text-muted);
-}
-
-.shop-home li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.shop-footer {
-  display: flex;
-  justify-content: center;
-  margin-top: 1rem;
-}
-
-/* "At home" tab: each row is a fill bar. Slide across it for some, tap the house for all. */
-.home-hint {
-  display: flex;
-  justify-content: center;
-  gap: 1.1rem;
-  margin: 0.75rem 0 0;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-}
-
-.home-hint span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.home-hint .icon {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-
-.fill-row {
-  --fill: 0%;
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 3.5rem;
-  padding-left: 0.9rem;
-  touch-action: pan-y;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.fill-row::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: var(--fill);
-  background: var(--fill-some);
-  pointer-events: none;
-}
-
-.fill-row[data-level="all"]::before {
-  background: var(--fill-all);
-}
-
-.fill-row[data-level="some"]::after {
-  content: "";
-  position: absolute;
-  top: 0.9rem;
-  bottom: 0.9rem;
-  left: var(--fill);
-  width: 3px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: var(--fill-edge);
-  pointer-events: none;
-}
-
-.fill-row.is-changed {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.fill-row:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.fill-row.has-range {
-  cursor: ew-resize;
-}
-
-/* Text and the house sit above the fill and its end marker. */
-.fill-name,
-.fill-amt,
-.fill-house {
-  z-index: 1;
-}
-
-.fill-name {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-
-.fill-amt {
-  position: relative;
-  font-size: 0.95rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.fill-row:not([data-level="none"]) .fill-amt {
-  color: var(--accent-ink);
-}
-
-.shopping-page .fill-range:focus-visible {
-  outline: none;
-}
-
-.fill-range {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.fill-house {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: 0 0.35rem 0 0.4rem;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--icon-muted);
-}
-
-.fill-row[data-level="all"] .fill-house {
-  color: var(--accent);
-}
-
-.home-tools {
-  display: flex;
-  justify-content: center;
-  margin-top: 1.1rem;
-}
-
-.home-tools .icon-button {
-  border-radius: 50%;
-}
-
 .save-bar {
   position: sticky;
   bottom: 0;
@@ -1827,36 +1121,6 @@ footer.site-footer {
 .save-button:disabled {
   opacity: 0.7;
   cursor: default;
-}
-
-.save-count {
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--on-accent);
-  color: var(--accent-strong);
-  font-size: 0.8rem;
-  line-height: 1.5rem;
-}
-
-.saved-state {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 3.25rem;
-  border-radius: 14px;
-  background: var(--current-soft);
-  color: var(--accent-ink);
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-
-.saved-state .icon {
-  width: 1.1rem;
-  height: 1.1rem;
 }
 
 .shopping-status {
@@ -4444,36 +3708,6 @@ button.chat-attachment-state {
   min-height: 2.75rem;
 }
 
-/* The Use by tab (docs/use-by.md): one card of the last delivery's items, soonest use-by first, frozen last; no headings. Each row: the name and
-   its mark, a date button of a fixed size (the date centred, the phone's own date picker under it), the snowflake toggle. */
-.ub-delivered {
-  margin: 1rem 0 0.5rem;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.ub-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-}
-
-.ub-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 3.5rem;
-  padding: 0.3rem 0.4rem 0.3rem 0.9rem;
-}
-
-.ub-row + .ub-row {
-  border-top: 1px solid var(--line);
-}
-
 .ub-name {
   display: flex;
   flex: 1;
@@ -4520,12 +3754,6 @@ button.chat-attachment-state {
   color: var(--text-muted);
 }
 
-.ub-frozen-word {
-  border-style: dashed;
-  color: var(--text-muted);
-  background: transparent;
-}
-
 /* The real date input sits over the face, invisible: a tap opens the phone's own picker. */
 .ub-date-input {
   position: absolute;
@@ -4565,19 +3793,458 @@ button.chat-attachment-state {
   border-color: var(--accent);
 }
 
-.ub-freeze.icon-button {
-  width: 44px;
-  height: 44px;
+/* The guided week (docs/guided-week.md): the home page's card, the kitchen check, the use-by page and the servings under next week's tiles. */
+.week-card {
+  margin: 1rem 0 0;
+  padding: 1rem;
+  background: var(--current-soft);
+  border-radius: 14px;
+}
+
+.week-cards {
+  max-width: 560px;
+}
+
+.week-cards .week-card + .week-card {
+  margin-top: 0.6rem;
+}
+
+.week-card h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.week-card > p {
+  margin: 0.3rem 0 0.8rem;
+  font-size: 0.95rem;
+}
+
+.week-card > .week-warning {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* The one primary action, as a link or a button, at its own height outside a save bar. */
+.week-card .save-button {
+  width: 100%;
+  height: 3rem;
+  font-size: 1rem;
+}
+
+.week-card.is-quiet {
+  padding: 0.3rem 1rem;
+}
+
+.week-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding-block: 0.4rem;
+}
+
+.week-card.week-line {
+  padding-block: 0.7rem;
+}
+
+.week-line .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--accent);
+}
+
+.week-line .icon:last-child {
+  color: var(--text-muted);
+}
+
+.week-line > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.week-line strong,
+.week-line small {
+  display: block;
+}
+
+.week-line strong {
+  font-weight: 600;
+}
+
+.week-line small {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+a.text-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.week-card.is-quiet > .text-button {
+  margin-left: 1.7rem;
+}
+
+.week-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: 0.25rem 0 -0.5rem;
+}
+
+.copy-box {
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.use-claude .seg button {
+  flex: 1;
+  height: 2.75rem;
+}
+
+.shop-status,
+.kc-lede {
+  margin: 0.4rem 0 0;
+  color: var(--text-muted);
+}
+
+.kitchen-check h3 {
+  margin: 1rem 0 0.4rem;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.kc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kc-chip .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--accent);
+}
+
+.kc-chip small {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kc-chip[data-status="home"] {
+  background: var(--current-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.kc-chip[data-status="partial"] {
+  border-color: var(--accent);
+}
+
+.kc-some {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.2rem 0.2rem 0.2rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+
+.kc-some .step-count {
+  min-width: 4.5rem;
+}
+
+.kc-back {
+  margin: 1rem 0 0;
+  text-align: center;
+}
+
+/* The use-by page's rows: the whole name side opens the item's sheet, the snowflake freezes it. */
+.ub-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ub-open .ub-mark {
+  color: var(--text-muted);
+}
+
+.ub-open .ub-mark.is-soon {
+  color: var(--accent);
+}
+
+.ub-open .ub-mark.is-expired {
+  color: var(--accent-ink);
+}
+
+.ub-day {
+  flex: none;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ub-date.is-set .ub-date-face {
+  border-color: transparent;
+  background: var(--current-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.ub-date-face {
+  pointer-events: none;
+}
+
+label.ub-date {
+  height: 2.75rem;
+}
+
+.kc-lede + .ub-rows {
+  margin-top: 1rem;
+}
+
+/* One item's sheet: a day less, the date itself, a day more, and the freezer. */
+.date-sheet:focus {
+  outline: none;
+}
+
+.date-steps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.date-steps button,
+.date-steps label,
+.freeze-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.date-steps label {
+  position: relative;
+}
+
+.date-steps label .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--text-muted);
+}
+
+.date-steps label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.date-steps .ub-date-input {
+  height: 100%;
+}
+
+.freeze-button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--current-soft);
+  color: var(--accent-ink);
+}
+
+/* An editor's date button at the end of an ingredient line (src/islands/RecipeDates.tsx) */
+.use-by-list li:has(.ub-line) {
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+}
+
+.ub-line {
+  min-height: 2.75rem;
+  margin: -0.55rem 0;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* Next week: the servings under a tile, for an editor */
+.tile-servings {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.tile-servings.is-changed .step-count {
+  color: var(--accent-ink);
+}
+
+/* Plain groups and rows: a serif heading with its count, then hairline rows straight on the page. The list, the kitchen check and the dates. */
+.plain-group h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 1.5rem 0 0.25rem;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.25rem;
+}
+
+.plain-group h2 small {
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.kitchen-check .kc-chips {
+  margin-top: 0.6rem;
+}
+
+.plain-rows,
+.ub-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plain-rows > li,
+.ub-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plain-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.plain-name small {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.plain-qty {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tell-agent {
+  margin-top: 1rem;
+}
+
+.tell-agent > .save-button {
+  width: 100%;
+  height: 3rem;
+  font-size: 1rem;
+}
+
+.use-claude {
+  padding: 0.6rem 0.75rem 0.2rem;
+  background: var(--track);
   border-radius: 12px;
 }
 
-.ub-freeze .icon {
-  width: 1.3rem;
-  height: 1.3rem;
+.use-claude .seg {
+  padding: 0;
+}
+
+.ub-freeze {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.7rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--icon-muted);
+  cursor: pointer;
 }
 
 .ub-freeze[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--track);
-  border-color: var(--text-muted);
+  color: var(--accent);
+}
+
+/* A short word that something worked, over the page and gone by itself; above the chat's bubble. */
+.toast {
+  position: fixed;
+  inset: auto 1rem calc(5.75rem + env(safe-area-inset-bottom));
+  z-index: 15;
+  max-width: 528px;
+  margin: 0 auto;
+  padding: 0.9rem 1rem;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+
+.toast[hidden] {
+  display: none;
 }

@@ -168,9 +168,9 @@ test("stocktake by chat: 'we've got 6 eggs and plenty of rice' becomes one At ho
   const res = await apply({ item_id: card.id });
   assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
   assert.equal(github.commitLog.length, 1);
-  assert.deepEqual(github.commitLog[0].paths, ["shopping-list.json"]);
+  assert.deepEqual(github.commitLog[0].paths.sort(), ["data/at-home.json", "shopping-list.json"]);
   const saved = JSON.parse(github.files.get("shopping-list.json").toString());
-  assert.ok(saved.stocktake);
+  assert.equal(saved.stocktake, undefined, "a few items mentioned in the chat are not a kitchen check");
   const by = Object.fromEntries(saved.sections[0].items.map((i: any) => [i.name, i.have]));
   assert.deepEqual(by, { Eggs: 6, "Basmati rice": true, Parsley: undefined });
   assert.equal((await planGet())?.count ?? 0, 0, "the card is gone after Save");

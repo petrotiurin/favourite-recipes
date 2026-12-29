@@ -5,12 +5,15 @@ import { getCollection, type CollectionEntry } from "astro:content";
 import type { RecipeFrontmatter } from "../../shared/recipe.ts";
 import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
 import { firstUseBy, loadUseBy, recipeUseBy, type UseByFile } from "../../shared/use-by.ts";
+import { loadAtHome } from "../../shared/at-home.ts";
+import { guessFor, useByProps, weekProps } from "./shopping.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
 import { byStatusThenTitle, isNextWeek, isThisWeek } from "./status.ts";
 
 const ROOT = process.cwd();
 const SHOPPING_LIST_FILE = path.join(ROOT, "shopping-list.json");
 const USE_BY_FILE = path.join(ROOT, "use-by.json");
+const AT_HOME_FILE = path.join(ROOT, "data", "at-home.json");
 const CATALOGUE_FILE = path.join(ROOT, "data", "ingredients.json");
 
 /** A recipe as the pages read it: its frontmatter (validated by the recipes collection, src/content.config.ts) plus `body` (the Markdown), `file` and the collection `entry` (what Astro renders the Markdown from). */
@@ -55,7 +58,7 @@ export function getShoppingList(allRecipes: Recipe[]): { list: ShoppingList; rec
 let useBy: UseByFile | null | undefined;
 
 /**
- * The use-by dates of the last delivery (use-by.json, docs/use-by.md), written by the agent and the shopping page's Use by tab through the
+ * The use-by dates of the last delivery (use-by.json, docs/use-by.md), written by the agent and the site's use-by page through the
  * backend. A missing file means no dates; an invalid one is warned about and ignored, like the shopping list, so a bad file never blocks a deploy.
  */
 export function getUseBy(): UseByFile | null {
@@ -75,4 +78,14 @@ export function recipeFirstUseBy(recipe: Pick<RecipeFrontmatter, "ingredients" |
 /** The ingredient catalogue (data/ingredients.json; the recipes collection already checked it against its schema), for item names. */
 export function getCatalogue(): Catalogue {
   return fs.existsSync(CATALOGUE_FILE) ? (JSON.parse(fs.readFileSync(CATALOGUE_FILE, "utf8")) as Catalogue) : {};
+}
+
+/** The week's shopping for the pages (docs/guided-week.md): the list, where the week is, the kitchen check's guess and the last delivery's dates. */
+export function getWeek(allRecipes: Recipe[]) {
+  const useBy = useByProps(getUseBy(), getCatalogue());
+  const shopping = getShoppingList(allRecipes);
+  if (!shopping) return { useBy, shopping: null, week: null, guess: {} };
+  const memory = loadAtHome(fs.existsSync(AT_HOME_FILE) ? fs.readFileSync(AT_HOME_FILE, "utf8") : null, (message) => console.warn(message));
+  const guess = guessFor(shopping.list, memory, getCatalogue(), useBy?.delivered ?? null);
+  return { useBy, shopping, guess, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
 }

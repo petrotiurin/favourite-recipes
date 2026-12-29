@@ -1,8 +1,8 @@
 // The recipe page's use-by marks (docs/use-by.md): IngredientList.astro writes `data-use-by` on each line of this delivery that isn't frozen,
-// with an empty `.ub-mark` slot in the left column (a frozen line's snowflake is drawn at build time). The page only rebuilds on a commit, so
+// with an empty `.ub-mark` slot in the left column (a frozen line's snowflake is drawn at build time, and here when it changed in this browser). The page only rebuilds on a commit, so
 // whether a date is "use soon" or "past its date" is decided here, against today in the reader's own browser, and again when the tab comes
 // back (a page left open overnight). No zod here: a browser module.
-import { firstUseByLabel, firstUseByState, firstUseByWords, isDate, localToday, useByLabel, useByState } from "../../shared/use-by-state.ts";
+import { firstUseByLabel, firstUseByState, firstUseByWords, isDate, localToday, useByLabel, useByState, type UseByEntry } from "../../shared/use-by-state.ts";
 import { ICONS, type IconName } from "./icons.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -16,18 +16,18 @@ export function iconElement(name: IconName, doc: Document = document): SVGSVGEle
   return svg;
 }
 
-const ICON: Record<"soon" | "expired", IconName> = { soon: "clock", expired: "expired" };
+const ICON: Record<"soon" | "expired" | "frozen", IconName> = { soon: "clock", expired: "expired", frozen: "snowflake" };
 
-/** Draws the clock or the past-its-date dot on every dated line under `root` that isn't frozen, for `today`. */
+/** Draws the clock, the past-its-date dot or the snowflake on every dated line under `root`, for `today`. */
 export function markUseBy(root: ParentNode, today: string = localToday()): void {
-  root.querySelectorAll<HTMLElement>("li[data-use-by]:not([data-frozen])").forEach((li) => {
+  root.querySelectorAll<HTMLElement>("li[data-use-by]").forEach((li) => {
     const mark = li.querySelector<HTMLElement>(".ub-mark");
     if (!mark) return;
-    const entry = { use_by: li.getAttribute("data-use-by") ?? "" };
+    const entry: UseByEntry = { use_by: li.getAttribute("data-use-by") ?? "", ...(li.hasAttribute("data-frozen") ? { frozen: true as const } : {}) };
     const state = useByState(entry, today);
     mark.replaceChildren();
-    mark.classList.remove("is-soon", "is-expired");
-    if (state !== "soon" && state !== "expired") {
+    mark.classList.remove("is-soon", "is-expired", "is-frozen");
+    if (!state) {
       for (const a of ["role", "aria-label", "title"]) mark.removeAttribute(a);
       return;
     }
@@ -65,6 +65,30 @@ export function markFirstUseBy(root: ParentNode, today: string = localToday()): 
       text.replaceChildren(b, rest);
     }
   });
+}
+
+/**
+ * Dates changed from this browser and not deployed yet, put on the recipe's lines (`data-item`) and on its first use-by, then drawn again. The first
+ * use-by is worked out again from the lines, as the build does: the soonest one that isn't frozen.
+ */
+export function overlayUseBy(doc: Document, entries: Record<string, UseByEntry>, today: string = localToday()): void {
+  const lines = [...doc.querySelectorAll<HTMLElement>("li[data-item]")];
+  let changed = false;
+  for (const li of lines) {
+    const e = entries[li.dataset.item ?? ""];
+    if (!e) continue;
+    changed = true;
+    li.setAttribute("data-use-by", e.use_by);
+    li.toggleAttribute("data-frozen", !!e.frozen);
+  }
+  if (!changed) return;
+  markUseBy(doc, today);
+  const fact = doc.querySelector<HTMLElement>(".ub-fact[data-first-use-by]");
+  if (!fact) return;
+  const first = lines.filter((li) => !li.hasAttribute("data-frozen")).map((li) => li.getAttribute("data-use-by") ?? "").filter(isDate).sort()[0];
+  fact.hidden = !first;
+  if (first) fact.setAttribute("data-first-use-by", first);
+  markFirstUseBy(doc, today);
 }
 
 // One set of listeners per tab, however many copies of this module the pages' scripts carry (a symbol on the document, not module state).

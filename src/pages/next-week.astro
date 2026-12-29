@@ -5,10 +5,16 @@ import Layout from "../components/Layout.astro";
 import SiteBar from "../components/SiteBar.astro";
 import Icon from "../components/Icon.astro";
 import Tile from "../components/Tile.astro";
-import { getRecipes, recipeFirstUseBy } from "../lib/site-data.ts";
+import NextServings, { TileServings } from "../islands/NextServings.tsx";
+import { servingsApi } from "../lib/env.ts";
+import { getRecipes, getWeek, recipeFirstUseBy } from "../lib/site-data.ts";
 import { nextWeekRecipes } from "../lib/week.ts";
 
-const recipes = nextWeekRecipes(await getRecipes());
+const all = await getRecipes();
+const recipes = nextWeekRecipes(all);
+// An editor's servings steppers: for the recipes the shopping list covers.
+const { week } = getWeek(all);
+const api = servingsApi();
 const n = recipes.length;
 ---
 <Layout title="Next week — Our Favourite Recipes" pageContext={{ page: "next-week", next_count: n }}>
@@ -20,7 +26,13 @@ const n = recipes.length;
       <h1 class="page-title">Next week</h1>
     </header>
     {n > 0
-      ? <div class="tile-grid">{recipes.map((r) => <Tile recipe={r} kicker={{ cls: "kicker-next", label: "Next week" }} useBy={recipeFirstUseBy(r)} />)}</div>
+      ? <div class="tile-grid">{recipes.map((r) => (
+        <div class="tile-cell">
+          <Tile recipe={r} kicker={{ cls: "kicker-next", label: "Next week" }} useBy={recipeFirstUseBy(r)} />
+          {week && api && <TileServings client:load slug={r.slug} title={r.title} week={week} />}
+        </div>
+      ))}</div>
       : <p class="page-empty">Nothing planned for next week yet.</p>}
+    {n > 0 && week && api && <NextServings client:load week={week} api={api} />}
   </main>
 </Layout>

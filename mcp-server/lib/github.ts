@@ -12,6 +12,7 @@ const ALLOWED_PATHS = [
   /^shopping-list\.json$/,
   /^use-by\.json$/,
   /^data\/ingredients\.json$/,
+  /^data\/at-home\.json$/,
 ];
 
 export function isAllowedPath(path: string) {
@@ -20,7 +21,7 @@ export function isAllowedPath(path: string) {
 
 export function assertAllowedPath(path: string) {
   if (!isAllowedPath(path)) {
-    throw new Error(`Refusing to write "${path}": only recipes/<slug>.md, images/recipes/<slug>.<ext>, shopping-list.json, use-by.json and data/ingredients.json may be changed`);
+    throw new Error(`Refusing to write "${path}": only recipes/<slug>.md, images/recipes/<slug>.<ext>, shopping-list.json, use-by.json, data/ingredients.json and data/at-home.json may be changed`);
   }
 }
 
@@ -161,7 +162,7 @@ export async function warmReads(sha?: string): Promise<{ reads: ReadCache; ref: 
 }
 
 /** The files next to recipes/ that the dry runs read. */
-const BOOK_FILES = { list: "shopping-list.json", catalogue: "data/ingredients.json", useBy: "use-by.json" } as const;
+const BOOK_FILES = { list: "shopping-list.json", catalogue: "data/ingredients.json", useBy: "use-by.json", atHome: "data/at-home.json" } as const;
 const BOOK_TIMEOUT_MS = 8000;
 interface BlobText {
   text?: string | null;

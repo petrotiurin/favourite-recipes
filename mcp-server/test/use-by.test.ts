@@ -247,7 +247,7 @@ test("/use-by: only a signed-in editor saves, from the site's origin, for the da
   assert.deepEqual(body.items.milk, { use_by: D(6), frozen: true });
   assert.equal(github.commitLog.length, commits + 1);
   assert.deepEqual(github.commitLog.at(-1).paths, ["use-by.json"]);
-  assert.match(github.commitLog.at(-1).message, /^Update use-by dates \(2 items, 1 frozen\)\n\nSaved from the shopping page\./);
+  assert.match(github.commitLog.at(-1).message, /^Update use-by dates \(2 items, 1 frozen\)\n\nSaved from the site\./);
   assert.deepEqual(stored().items, { "chicken-breast": { use_by: D(3) }, coriander: { use_by: D(5) }, milk: { use_by: D(6), frozen: true } });
 
   // sending what is already saved commits nothing
