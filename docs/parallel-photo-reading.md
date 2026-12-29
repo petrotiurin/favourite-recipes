@@ -502,6 +502,9 @@ Details decided while building:
   `photos` event for a message being sent; `photo_reads.n` uses the same numbers. `photo_from_attachment` takes these numbers too.
 - **What `read_recipe_photos` queues:** the photos of the user's latest message; when that message has none, any photo of the chat never queued.
   Each turn's note also lists attached photos that were never handed to the reader, so a model that forgot gets reminded.
+- **A model that never calls `read_recipe_photos`** (it says "I'll read it" and ends its turn): the site queues the message's photos itself at the end
+  of the turn (`readForgottenPhotos` in `lib/chat.ts`), and says so when the reply didn't. Not when the model asked a question first, the turn was cut
+  off, or the user wants the photo as a recipe's picture. No second model call: there is only one right call to make.
 - **Duplicates:** title words (stop words such as "easy", "best" dropped, plurals folded) shared ≥ 0.6 of the longer title, and ingredient names
   shared ≥ 0.6 of the shorter list (`TITLE_MATCH`, `INGREDIENT_MATCH`). A match in the book is refused too ("add it to next week instead"), not only
   one in the tray; `keep_both` overrides both. Two photos in one report that look alike are marked "looks like photo-2 in this lot".

@@ -938,3 +938,30 @@ test("chips that pair a photo with a recipe are dropped (the model can't see pho
   for (const yes of ["Use photo 5 for Caesar Salad", "Use my photo for it", "Make photo 2 the soup's photo", "Photo 5 as the stew's photo", "Set this picture"]) assert.ok(photoPairingChip(yes), yes);
   for (const no of ["Send a clearer photo", "Paste the recipe text", "Finalise list", "What's in the tray?", "Skip it", "Add more recipes"]) assert.ok(!photoPairingChip(no), no);
 });
+
+test("a model that says it will read the photo but never calls read_recipe_photos: the site sends it, and the recipe is staged", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  reads[await colourKey(RED)] = fakeRead("Miso Aubergine");
+  const { conversation_id, text } = await say("mock-forget-photos: add this to the dinner next week", { images: [asUrl(await solid(RED))] });
+  assert.equal(text, "I'll get that photo read now.", "its own promise is enough: nothing is said twice");
+  assert.equal(notes(conversation_id).length, 1);
+  assert.deepEqual(trayItems().map((i: any) => i.op.title), ["Miso Aubergine"]);
+});
+
+test("photos the model ignored are read and the user is told; not when it asked a question first or the photo is meant as the recipe's picture", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const photo = { images: [asUrl(await solid(RED))] };
+  assert.match((await say("mock-forget-photos silently", photo)).text, /^Here you go\.\n\nI'm reading your photo now and I'll come back when that's done\.$/);
+  assert.equal(supabase.tables.photo_reads.length, 1);
+  supabase.tables.photo_reads.length = 0;
+  await say("mock-forget-photos and ask", photo);
+  await say("mock-forget-photos: use this as the photo for the soup", photo);
+  assert.equal(supabase.tables.photo_reads.length, 0);
+});
+
+test("when the site can't start the read either, the user is told instead of being left waiting", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(console, "error", () => {});
+  config.chatVisionModel = "";
+  assert.match((await say("mock-forget-photos: add this", { images: [asUrl(await solid(RED))] })).text, /couldn't start reading your photo/);
+});

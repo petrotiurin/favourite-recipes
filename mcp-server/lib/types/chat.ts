@@ -110,6 +110,8 @@ export interface CompletionResult {
   servedModel?: string;
   /** Set when the first try gave no first token in time and the call was sent again: how long it waited, and who it was waiting on. */
   retried?: { afterMs: number; provider?: string };
+  /** A tool call the model wrote out as text instead of making it (createToolTextFilter): never shown to the user, kept for the trace. */
+  toolText?: string;
 }
 
 // --- the turn --------------------------------------------------------------------------------------------------------------

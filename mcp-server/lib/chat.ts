@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { config, COURSES } from "./config.ts";
-import { TOOLS, accessOf, toolDefinitions, dispatch } from "./tools.ts";
+import { TOOLS, accessOf, toolDefinitions, dispatch, asksToUsePhoto } from "./tools.ts";
 import { catalogue, catalogueText, getRecipe, isDraft, isThisWeek, isNextWeek } from "./recipes.ts";
 import { systemPrompt, SUGGEST_REPLIES_TOOL, EDITOR_SUGGEST_REPLIES_TOOL, SHOW_RECIPES_TOOL, OFFER_NAVIGATION_TOOL, ASK_USER_TOOL, REVIEW_DRAFTS_TOOL, REVIEW_OPTIONAL_TOOL, FIX_PHOTO_GROUPS_TOOL, PROMPT_VERSION } from "./chat-prompt.ts";
 import { correctionCard } from "./photo-groups.ts";
@@ -365,6 +365,7 @@ async function streamOnce({ messages, tools, model, apiKey, signal, onText, onTo
     let finishReason: string | undefined;
     let servedModel: string | undefined; // the model id OpenRouter reports, which can differ from the one asked for (a fallback, a variant)
     const thinking = createThinkFilter();
+    const toolText = createToolTextFilter();
     const calls: ModelToolCall[] = []; // by index
     if (!res.body) throw new TypeError("The model's answer has no body");
     try {
@@ -388,7 +389,7 @@ async function streamOnce({ messages, tools, model, apiKey, signal, onText, onTo
         }
         if (thought) reasoning += thought;
         if (typeof delta.content === "string" && delta.content) {
-          const visible = thinking.push(delta.content);
+          const visible = toolText.push(thinking.push(delta.content));
           if (visible) {
             text += visible;
             onText(visible);
@@ -406,17 +407,58 @@ async function streamOnce({ messages, tools, model, apiKey, signal, onText, onTo
       if (stalled()) throw stall.signal.reason;
       throw err;
     }
-    const tail = thinking.flush();
+    const tail = toolText.push(thinking.flush()) + toolText.flush();
     if (tail) {
       text += tail;
       onText(tail);
     }
     const toolCalls = calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}_${Math.random().toString(36).slice(2, 8)}` }));
     const cut = finishReason === "length" ? "length" : finishReason ? null : "dropped";
-    return { text, toolCalls, usage, finishReason, cut, ms: Date.now() - started, reasoning, firstTokenAt, provider, servedModel };
+    return { text, toolCalls, usage, finishReason, cut, ms: Date.now() - started, reasoning, firstTokenAt, provider, servedModel, ...(toolText.dropped() ? { toolText: toolText.dropped() } : {}) };
   } finally {
     clearTimeout(timer);
   }
+}
+
+// How models write a tool call when it comes out as text: DeepSeek (<｜DSML｜…, <｜tool▁calls▁begin｜>), Qwen / Hermes (<tool_call>), and the XML style.
+const TOOL_TEXT = ["<｜", "<|dsml", "<|tool", "<tool_call", "<function_calls", "<function="];
+
+/**
+ * Holds back a tool call written as text (a model whose tools were just taken away, or a provider that didn't parse it): everything from its opening
+ * marker on is dropped, even when the marker is split across chunks. `dropped()` is that text, "" when there was none.
+ */
+export function createToolTextFilter() {
+  let buf = "";
+  let dropped = "";
+  return {
+    push(chunk: string): string {
+      if (dropped) {
+        dropped += chunk;
+        return "";
+      }
+      buf += chunk;
+      const low = buf.toLowerCase();
+      const at = Math.min(...TOOL_TEXT.map((m) => low.indexOf(m)).filter((i) => i !== -1)); // Infinity when there is none
+      let out: string;
+      if (at !== Infinity) {
+        out = buf.slice(0, at);
+        dropped = buf.slice(at);
+        buf = "";
+        return out;
+      }
+      const lt = low.lastIndexOf("<");
+      const partial = lt !== -1 && TOOL_TEXT.some((m) => m.startsWith(low.slice(lt))); // maybe the start of a marker: wait for more
+      out = partial ? buf.slice(0, lt) : buf;
+      buf = partial ? buf.slice(lt) : "";
+      return out;
+    },
+    flush(): string {
+      const rest = buf;
+      buf = "";
+      return rest;
+    },
+    dropped: () => dropped,
+  };
 }
 
 /** One log line about a model call that was cut off or came back empty: enough to tell a timeout from the token cap. */
@@ -675,12 +717,36 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     }
     return out;
   };
+  // Photos on this message that the model never sent to the reader (it said "I'll read it" and made no call): the site sends them itself, so the
+  // promise is kept. Not when it asked something first (the next turn's note reminds it), nor when the photo is meant as a recipe's own picture.
+  const readForgottenPhotos = async () => {
+    if (caller.role !== "editor" || followUp || !conversation || !attachments.length || !offered.has("read_recipe_photos")) return;
+    if (askedPhotos || askedUser || stoppedLong || lastCut || asksToUsePhoto(userText)) return;
+    console.warn(`The model (${model}) never called read_recipe_photos for this message's photos: the site sends them`);
+    const span = trace.span({ name: "read_recipe_photos", type: observationType("read_recipe_photos"), input: {}, metadata: { calledBy: "site" } });
+    const out = await dispatch("read_recipe_photos", {}, caller, { origin, chat: { emit, trace, conversationTitle: conversation.title, conversationId: conversation.id, attachments, photos, userText, followUp } });
+    const content = resultText(out, MAX_TOOL_RESULT_CHARS);
+    span.end({ output: content, error: out.isError });
+    const it = attachments.length === 1 ? "photo" : "photos";
+    // not a tool call in the stored chat: the next turn's note says where the reading stands (progressNote)
+    const line = out.isError
+      ? `Sorry, I couldn't start reading your ${it} just now. Try again in a while, or paste the recipe's text.`
+      : /\bread(ing)?\b/i.test(reply) && /\b(photo|picture|screenshot|image)s?\b/i.test(reply) ? "" : `I'm reading your ${it} now and I'll come back when that's done.`;
+    if (!line) return;
+    const delta = reply.trim() ? `\n\n${line}` : line;
+    reply += delta;
+    emit({ type: "text", delta });
+    add({ role: "assistant", content: line });
+  };
+  let askedPhotos = false; // the model called read_recipe_photos itself this turn
   let finalRound = false;
   let lastStatus = "";
   const titles = new Map<string, string>([...book].map(([slug, r]): [string, string] => [slug, r.title]));
   let roundNote = ""; // told to the model on its next call, not stored
   const startedAt = Date.now();
   let stoppedLong = false;
+  let wroteToolText = false; // the turn's last model call wrote a tool call as text: what it was about to do was not done
+  let retriedToolText = false;
   let lastCut: CutReason | null = null; // "length" | "dropped": a model call of this turn was cut off (see streamCompletion)
   // The hard stop: the budget above is only checked between model calls, and one call (a thinking model writing the whole shopping list) can
   // run for minutes, past Vercel's maxDuration. Every model call of the turn is aborted at the deadline instead; `signal` is still the client's.
@@ -695,6 +761,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
       break;
     }
     finalRound = round === MAX_TOOL_ROUNDS; // out of rounds: one last call without tools, so the user always gets an answer
+    if (finalRound) roundNote += "\n\n[Note from the site, not a tool result: that was the last step of this turn, no tool can be called any more. Answer the user now in plain words: what is done, and what still needs fixing.]";
     const generation = trace.generation({
       name: "generate-response",
       model,
@@ -765,9 +832,19 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
     }
     if (guard === "check" && held && !repeats(held)) emitText(held);
     if (guard !== "pass" && !kept) result = { ...result, text: "" }; // what was swallowed isn't part of the turn's text
-    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, servedModel: result.servedModel, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, ...(result.retried ? { retried: result.retried } : {}) } });
+    generation.end({ output: assistantOutput(result), usage: result.usage, finishReason: result.finishReason, completionStartTime: result.firstTokenAt, servedModel: result.servedModel, metadata: { cut: result.cut, ms: result.ms, provider: result.provider, ...(result.retried ? { retried: result.retried } : {}), ...(result.toolText ? { toolCallAsText: result.toolText.slice(0, 2000) } : {}) } });
     if (result.cut) lastCut = result.cut;
     if (result.cut || (!result.text.trim() && !result.toolCalls.length)) logRound(`Chat round ${round + 1} ${result.cut ? "was cut off" : "came back empty"}`, model, maxTokens, result);
+
+    wroteToolText = !!result.toolText && (!result.toolCalls.length || finalRound);
+    if (wroteToolText) {
+      console.warn(`Chat round ${round + 1} wrote a tool call as text (model ${model}${result.provider ? ` via ${result.provider}` : ""}): not shown`);
+      // While there are rounds left and it said nothing else, the same call once more usually comes back as a real tool call.
+      if (!finalRound && !retriedToolText && !kept.trim()) {
+        retriedToolText = true;
+        continue;
+      }
+    }
 
     if (!result.toolCalls.length || finalRound) {
       add({ role: "assistant", content: kept || "" });
@@ -779,6 +856,7 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
       content: kept || null,
       tool_calls: result.toolCalls.map((c): ToolCall => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments || "{}" } })),
     });
+    if (result.toolCalls.some((c) => c.name === "read_recipe_photos")) askedPhotos = true;
     let roundCalls = 0;
     const work = result.toolCalls.filter((c) => !UI_TOOLS.has(c.name));
     const fromPhotoRound = work.length > 0 && work.every((c) => c.name === "stage_create_recipe" && /"from_photo"\s*:/.test(c.arguments || ""));
@@ -950,13 +1028,18 @@ export async function runChat({ caller, messages, page, emit: rawEmit, trace, si
   }
   // A turn that staged something but said nothing gets a fixed one-line confirmation built from what was staged (some models stop after the tool).
   // A card that still has a problem is never reported as simply added: it blocks Save.
-  if (!reply.trim() && stagedCards.size) {
+  // So is a turn whose last model call was a tool call written as text (out of rounds, usually): the fix it announced was not made.
+  if (stagedCards.size && (!reply.trim() || (wroteToolText && [...stagedCards.values()].some((c) => c.problem)))) {
+    const said = reply.trim() !== "";
     const labels = (problem: boolean) => [...new Set([...stagedCards.values()].filter((c) => c.problem === problem).map((c) => c.label))].join("; ");
     const [added, broken] = [labels(false), labels(true)];
-    reply = [added && `Added to the tray: ${added}.`, broken && `In the tray, but not ready to save: ${broken}. The card shows what still needs fixing.`].filter(Boolean).join(" ");
-    emit({ type: "text", delta: reply });
-    add({ role: "assistant", content: reply });
+    const line = [added && !said && `Added to the tray: ${added}.`, broken && `In the tray, but not ready to save: ${broken}. The card shows what still needs fixing.`].filter(Boolean).join(" ");
+    const delta = said ? `\n\n${line}` : line;
+    reply += delta;
+    emit({ type: "text", delta });
+    add({ role: "assistant", content: line });
   }
+  await readForgottenPhotos();
   // Chips on (almost) every answer (design 6.1): a model that forgot them gets ONE cheap nudge that offers nothing but suggest_replies; if even
   // that fails, safe chips from the page. No retries, and never after an error (errors leave runChat before this point).
   if (!suggestions && !askedUser && reply.trim() && !stoppedLong) {
