@@ -57,7 +57,8 @@
           "quantity": "1",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chestnut mushrooms",
@@ -71,35 +72,40 @@
           "quantity": "0.5 bunch",
           "recipes": [
             "smoked-salmon-and-cream-cheese-omelette"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Cucumbers",
           "quantity": "0.5",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Dill",
           "quantity": "0.5 bunch",
           "recipes": [
             "smoked-salmon-dill-bagel-prep-mix"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Fresh ginger",
           "quantity": "2.3g",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Fresh sage",
           "quantity": "0.5 bunch",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Garlic",
@@ -113,21 +119,24 @@
             "creamy-sausage-and-greens-broken-lasagne": 1,
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 2.5,
             "one-pot-hainanese-inspired-chicken-rice": 2.5
-          }
+          },
+          "have": true
         },
         {
           "name": "Green peppers",
           "quantity": "0.5",
           "recipes": [
             "smoked-salmon-dill-bagel-prep-mix"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Leeks",
           "quantity": "0.5",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Lemons",
@@ -139,14 +148,16 @@
           "amounts": {
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 0.5,
             "smoked-salmon-dill-bagel-prep-mix": 0.5
-          }
+          },
+          "have": true
         },
         {
           "name": "Limes",
           "quantity": "0.5",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Parsley",
@@ -160,7 +171,8 @@
           "quantity": "0.5",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Red onions",
@@ -172,7 +184,8 @@
           "amounts": {
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 1.38,
             "smoked-salmon-dill-bagel-prep-mix": 0.13
-          }
+          },
+          "have": true
         },
         {
           "name": "Red peppers",
@@ -200,7 +213,8 @@
             "50g-protein-toasties-the-bct-brie-cranberry-turkey": 40,
             "smoked-salmon-and-cream-cheese-omelette": 40,
             "smoked-salmon-dill-bagel-prep-mix": 10
-          }
+          },
+          "have": true
         },
         {
           "name": "Spring onions",
@@ -214,7 +228,8 @@
             "50g-protein-toasties-the-bct-brie-cranberry-turkey": 2,
             "detox-gyoza-soup": 2,
             "one-pot-hainanese-inspired-chicken-rice": 2.5
-          }
+          },
+          "have": true
         },
         {
           "name": "Tomatoes",
@@ -358,7 +373,8 @@
           "quantity": "25g",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -370,7 +386,8 @@
           "quantity": "4 slices",
           "recipes": [
             "50g-protein-toasties-the-bct-brie-cranberry-turkey"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -382,21 +399,24 @@
           "quantity": "12g",
           "recipes": [
             "50g-protein-toasties-the-bct-brie-cranberry-turkey"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Kalamata olives",
           "quantity": "48g",
           "recipes": [
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Tomato purée",
           "quantity": "16g",
           "recipes": [
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -408,7 +428,8 @@
           "quantity": "5ml",
           "recipes": [
             "almond-croissant-oats"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Black pepper",
@@ -418,70 +439,80 @@
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
             "smoked-salmon-and-cream-cheese-omelette",
             "smoked-salmon-dill-bagel-prep-mix"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chia seeds",
           "quantity": "6g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chicken stock",
           "quantity": "225ml",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chicken stock cubes",
           "quantity": "0.5",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Chilli oil",
           "quantity": "10ml",
           "recipes": [
             "detox-gyoza-soup"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Dijon mustard",
           "quantity": "2.5ml",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Dried lasagne sheets",
           "quantity": "3.5",
           "recipes": [
             "creamy-sausage-and-greens-broken-lasagne"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Flaked almonds",
           "quantity": "6g",
           "recipes": [
             "almond-croissant-oats"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Garlic granules",
           "quantity": "3g",
           "recipes": [
             "50g-protein-toasties-the-bct-brie-cranberry-turkey"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Ground almonds",
           "quantity": "14g",
           "recipes": [
             "almond-croissant-oats"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Honey",
@@ -495,41 +526,47 @@
             "almond-croissant-oats": 14,
             "big-batch-raspberry-ripple-bircher": 7,
             "one-pot-hainanese-inspired-chicken-rice": 11
-          }
+          },
+          "have": true
         },
         {
           "name": "Jasmine rice",
           "quantity": "125g",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Jumbo oats",
           "quantity": "80g",
           "recipes": [
             "almond-croissant-oats"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Miso soup sachets",
           "quantity": "2",
           "recipes": [
             "detox-gyoza-soup"
-          ]
+          ],
+          "have": 2
         },
         {
           "name": "Olive oil",
           "recipes": [
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Rolled oats",
           "quantity": "80g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Salt",
@@ -541,28 +578,32 @@
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
             "smoked-salmon-and-cream-cheese-omelette",
             "smoked-salmon-dill-bagel-prep-mix"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Sesame oil",
           "quantity": "10ml",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Sesame seeds",
           "quantity": "1.5g",
           "recipes": [
             "smoked-salmon-dill-bagel-prep-mix"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Smoked paprika",
           "quantity": "5g",
           "recipes": [
             "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Soy sauce",
@@ -574,14 +615,16 @@
           "amounts": {
             "detox-gyoza-soup": 30,
             "one-pot-hainanese-inspired-chicken-rice": 7.5
-          }
+          },
+          "have": true
         },
         {
           "name": "Sriracha",
           "quantity": "15ml",
           "recipes": [
             "one-pot-hainanese-inspired-chicken-rice"
-          ]
+          ],
+          "have": true
         }
       ]
     },
@@ -593,7 +636,8 @@
           "quantity": "75g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ]
+          ],
+          "have": true
         },
         {
           "name": "Gyoza",
@@ -604,5 +648,6 @@
         }
       ]
     }
-  ]
+  ],
+  "stocktake": "2026-12-30T22:57:28.286Z"
 }
