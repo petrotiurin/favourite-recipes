@@ -248,6 +248,14 @@
       "medium carrots"
     ]
   },
+  "cavolo-nero": {
+    "name": "Cavolo nero",
+    "section": "Fresh produce",
+    "unit": "g",
+    "per": {
+      "handful": 30
+    }
+  },
   "cayenne": {
     "name": "Cayenne pepper",
     "section": "Pantry",
@@ -327,7 +335,10 @@
   "chicken-leg-meat": {
     "name": "Chicken leg meat",
     "section": "Meat & fish",
-    "unit": "g"
+    "unit": "g",
+    "aliases": [
+      "boneless, skinless chicken thighs"
+    ]
   },
   "chicken-stock": {
     "name": "Chicken stock",
@@ -1384,6 +1395,14 @@
       "tbsp": 10
     }
   },
+  "pork-sausages": {
+    "name": "Low-fat pork sausages",
+    "section": "Meat & fish",
+    "unit": "g",
+    "aliases": [
+      "pork sausages"
+    ]
+  },
   "potato": {
     "name": "Potatoes",
     "section": "Fresh produce",
@@ -1516,6 +1535,17 @@
     "per": {
       "sprig": 0.1
     }
+  },
+  "sage": {
+    "name": "Fresh sage",
+    "section": "Fresh produce",
+    "unit": "bunch",
+    "per": {
+      "tbsp": 0.1
+    },
+    "aliases": [
+      "sage"
+    ]
   },
   "salad-potatoes": {
     "name": "Salad potatoes",

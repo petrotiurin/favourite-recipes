@@ -6,6 +6,7 @@ course: [Lunch]
 total_mins: 10
 serves: 4
 calories: 120
+next: true
 ingredients:
   - { amount: 150, unit: g, name: Greek yogurt, note: strained (0% or full-fat), item: greek-yogurt }
   - { amount: 100, unit: g, name: cream cheese, note: light, item: cream-cheese }

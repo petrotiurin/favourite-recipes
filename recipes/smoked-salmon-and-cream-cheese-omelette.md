@@ -7,6 +7,7 @@ tags: [High Protein]
 total_mins: 10
 serves: 1
 calories: 290
+next: true
 ingredients:
   - { amount: 2, name: eggs, note: "medium, free-range", item: eggs }
   - { amount: 1, unit: handful, name: baby spinach, note: "large, leaves", item: spinach }

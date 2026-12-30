@@ -7,6 +7,7 @@ tags: [Vegetarian]
 total_mins: 10
 serves: 1
 calories: 355
+next: true
 ingredients:
   - { amount: 1, unit: tsp, name: flaked almonds, note: slivered, item: flaked-almonds }
   - { amount: 1, unit: tbsp, name: ground almonds, item: ground-almonds }

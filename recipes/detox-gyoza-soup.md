@@ -7,6 +7,7 @@ tags: [High Protein]
 total_mins: 10
 serves: 1
 calories: 400
+next: true
 ingredients:
   - { amount: 300, unit: ml, name: water, item: water }
   - { amount: 1, unit: tbsp, name: light soy sauce, item: soy-sauce }

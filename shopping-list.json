@@ -1,149 +1,233 @@
 {
-  "updated": "2026-12-23",
+  "updated": "2026-12-30",
   "recipes": [
+    "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+    "almond-croissant-oats",
+    "avocado-toast",
     "big-batch-raspberry-ripple-bircher",
-    "blackened-fish-tacos-with-mango-salsa",
-    "breakfast-quesadillas",
-    "chicken-caesar-sweet-potato",
-    "chicken-tzatziki-salad",
-    "ultimate-healthy-toasties"
+    "creamy-sausage-and-greens-broken-lasagne",
+    "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+    "detox-gyoza-soup",
+    "one-pot-hainanese-inspired-chicken-rice",
+    "smoked-salmon-and-cream-cheese-omelette",
+    "smoked-salmon-dill-bagel-prep-mix"
   ],
   "servings": {
+    "50g-protein-toasties-the-bct-brie-cranberry-turkey": 4,
+    "almond-croissant-oats": 2,
+    "avocado-toast": 4,
     "big-batch-raspberry-ripple-bircher": 2,
-    "blackened-fish-tacos-with-mango-salsa": 4,
-    "breakfast-quesadillas": 2,
-    "chicken-caesar-sweet-potato": 2,
-    "chicken-tzatziki-salad": 4,
-    "ultimate-healthy-toasties": 4
+    "creamy-sausage-and-greens-broken-lasagne": 4,
+    "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 4,
+    "detox-gyoza-soup": 4,
+    "one-pot-hainanese-inspired-chicken-rice": 4,
+    "smoked-salmon-and-cream-cheese-omelette": 2,
+    "smoked-salmon-dill-bagel-prep-mix": 4
+  },
+  "optional": {
+    "protein-powder": "drop"
   },
   "sections": [
     {
       "name": "Fresh produce",
       "items": [
         {
-          "name": "Avocados",
-          "quantity": "2.5",
+          "name": "Bok choy",
+          "quantity": "2",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa",
-            "chicken-tzatziki-salad",
-            "ultimate-healthy-toasties"
-          ],
-          "amounts": {
-            "blackened-fish-tacos-with-mango-salsa": 0.67,
-            "chicken-tzatziki-salad": 0.67,
-            "ultimate-healthy-toasties": 1.16
-          }
+            "detox-gyoza-soup"
+          ]
         },
         {
-          "name": "Basil",
-          "quantity": "1 bunch",
+          "name": "Carrots",
+          "quantity": "2",
           "recipes": [
-            "ultimate-healthy-toasties"
+            "detox-gyoza-soup"
+          ]
+        },
+        {
+          "name": "Cavolo nero",
+          "quantity": "30g",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
+        },
+        {
+          "name": "Celery (sticks)",
+          "quantity": "1",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
+        },
+        {
+          "name": "Chestnut mushrooms",
+          "quantity": "75g",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
           ]
         },
         {
           "name": "Chives",
-          "quantity": "1 bunch",
-          "note": "optional",
-          "recipes": [
-            "chicken-caesar-sweet-potato"
-          ]
-        },
-        {
-          "name": "Coriander",
           "quantity": "0.5 bunch",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
+            "smoked-salmon-and-cream-cheese-omelette"
           ]
         },
         {
           "name": "Cucumbers",
-          "quantity": "1",
+          "quantity": "0.5",
           "recipes": [
-            "chicken-tzatziki-salad"
+            "one-pot-hainanese-inspired-chicken-rice"
           ]
         },
         {
           "name": "Dill",
           "quantity": "0.5 bunch",
           "recipes": [
-            "chicken-tzatziki-salad"
+            "smoked-salmon-dill-bagel-prep-mix"
+          ]
+        },
+        {
+          "name": "Fresh ginger",
+          "quantity": "2.3g",
+          "recipes": [
+            "one-pot-hainanese-inspired-chicken-rice"
+          ]
+        },
+        {
+          "name": "Fresh sage",
+          "quantity": "0.5 bunch",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
           ]
         },
         {
           "name": "Garlic",
-          "quantity": "0.5 clove",
+          "quantity": "6 cloves",
           "recipes": [
-            "chicken-tzatziki-salad"
-          ]
+            "creamy-sausage-and-greens-broken-lasagne",
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+            "one-pot-hainanese-inspired-chicken-rice"
+          ],
+          "amounts": {
+            "creamy-sausage-and-greens-broken-lasagne": 1,
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 2.5,
+            "one-pot-hainanese-inspired-chicken-rice": 2.5
+          }
         },
         {
           "name": "Green peppers",
-          "quantity": "1",
+          "quantity": "0.5",
           "recipes": [
-            "breakfast-quesadillas"
+            "smoked-salmon-dill-bagel-prep-mix"
+          ]
+        },
+        {
+          "name": "Leeks",
+          "quantity": "0.5",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
           ]
         },
         {
           "name": "Lemons",
-          "quantity": "1.25",
+          "quantity": "1",
           "recipes": [
-            "chicken-caesar-sweet-potato",
-            "chicken-tzatziki-salad"
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+            "smoked-salmon-dill-bagel-prep-mix"
           ],
           "amounts": {
-            "chicken-caesar-sweet-potato": 0.5,
-            "chicken-tzatziki-salad": 0.75
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 0.5,
+            "smoked-salmon-dill-bagel-prep-mix": 0.5
           }
         },
         {
           "name": "Limes",
-          "quantity": "1",
-          "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
-          ]
-        },
-        {
-          "name": "Mangoes",
           "quantity": "0.5",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
+            "one-pot-hainanese-inspired-chicken-rice"
           ]
         },
         {
-          "name": "Mint",
+          "name": "Parsley",
           "quantity": "0.5 bunch",
           "recipes": [
-            "chicken-tzatziki-salad"
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
           ]
         },
         {
           "name": "Red chillies",
           "quantity": "0.5",
-          "note": "optional",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
+            "one-pot-hainanese-inspired-chicken-rice"
           ]
         },
         {
           "name": "Red onions",
           "quantity": "1.5",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa",
-            "chicken-tzatziki-salad",
-            "ultimate-healthy-toasties"
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+            "smoked-salmon-dill-bagel-prep-mix"
           ],
           "amounts": {
-            "blackened-fish-tacos-with-mango-salsa": 0.83,
-            "chicken-tzatziki-salad": 0.17,
-            "ultimate-healthy-toasties": 0.5
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 1.38,
+            "smoked-salmon-dill-bagel-prep-mix": 0.13
           }
         },
         {
-          "name": "Sweet potatoes",
-          "quantity": "2",
+          "name": "Red peppers",
+          "quantity": "1",
           "recipes": [
-            "chicken-caesar-sweet-potato"
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
+        },
+        {
+          "name": "Salad potatoes",
+          "quantity": "400g",
+          "recipes": [
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
+        },
+        {
+          "name": "Spinach",
+          "quantity": "90g",
+          "recipes": [
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+            "smoked-salmon-and-cream-cheese-omelette",
+            "smoked-salmon-dill-bagel-prep-mix"
+          ],
+          "amounts": {
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey": 40,
+            "smoked-salmon-and-cream-cheese-omelette": 40,
+            "smoked-salmon-dill-bagel-prep-mix": 10
+          }
+        },
+        {
+          "name": "Spring onions",
+          "quantity": "6.5",
+          "recipes": [
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+            "detox-gyoza-soup",
+            "one-pot-hainanese-inspired-chicken-rice"
+          ],
+          "amounts": {
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey": 2,
+            "detox-gyoza-soup": 2,
+            "one-pot-hainanese-inspired-chicken-rice": 2.5
+          }
+        },
+        {
+          "name": "Tomatoes",
+          "quantity": "3",
+          "recipes": [
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
+        },
+        {
+          "name": "Yellow peppers",
+          "quantity": "1",
+          "recipes": [
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
           ]
         }
       ]
@@ -152,31 +236,45 @@
       "name": "Meat & fish",
       "items": [
         {
-          "name": "Bacon",
-          "quantity": "80g",
+          "name": "Chicken leg meat",
+          "quantity": "300g",
           "recipes": [
-            "breakfast-quesadillas"
-          ]
-        },
-        {
-          "name": "Chicken breasts",
-          "quantity": "2",
-          "recipes": [
-            "chicken-caesar-sweet-potato"
+            "one-pot-hainanese-inspired-chicken-rice"
           ]
         },
         {
           "name": "Cooked chicken",
-          "quantity": "160g",
+          "quantity": "200g",
           "recipes": [
-            "chicken-tzatziki-salad"
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
           ]
         },
         {
-          "name": "White fish fillets",
-          "quantity": "250g",
+          "name": "Hot smoked salmon",
+          "quantity": "50g",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
+            "smoked-salmon-dill-bagel-prep-mix"
+          ]
+        },
+        {
+          "name": "Low-fat pork sausages",
+          "quantity": "225g",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
+        },
+        {
+          "name": "Sea bass fillets",
+          "quantity": "2",
+          "recipes": [
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
+        },
+        {
+          "name": "Smoked salmon",
+          "quantity": "100g",
+          "recipes": [
+            "smoked-salmon-and-cream-cheese-omelette"
           ]
         }
       ]
@@ -185,75 +283,82 @@
       "name": "Dairy & eggs",
       "items": [
         {
-          "name": "Cheese",
-          "quantity": "75g",
+          "name": "Brie",
+          "quantity": "100g",
           "recipes": [
-            "breakfast-quesadillas"
-          ],
-          "have": true
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
+          ]
         },
         {
           "name": "Cottage cheese",
-          "quantity": "127g",
+          "quantity": "60g",
           "recipes": [
-            "chicken-tzatziki-salad",
-            "ultimate-healthy-toasties"
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
+          ]
+        },
+        {
+          "name": "Cream cheese",
+          "quantity": "57.5g",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne",
+            "smoked-salmon-dill-bagel-prep-mix"
           ],
           "amounts": {
-            "chicken-tzatziki-salad": 67,
-            "ultimate-healthy-toasties": 60
+            "creamy-sausage-and-greens-broken-lasagne": 7.5,
+            "smoked-salmon-dill-bagel-prep-mix": 50
           }
         },
         {
           "name": "Eggs",
-          "quantity": "4",
+          "quantity": "6",
           "recipes": [
-            "breakfast-quesadillas"
-          ]
+            "detox-gyoza-soup",
+            "smoked-salmon-and-cream-cheese-omelette"
+          ],
+          "amounts": {
+            "detox-gyoza-soup": 2,
+            "smoked-salmon-and-cream-cheese-omelette": 4
+          }
         },
         {
-          "name": "Feta cheese",
-          "note": "optional",
+          "name": "Garlic and herb cream cheese",
+          "quantity": "30g",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
+            "smoked-salmon-and-cream-cheese-omelette"
           ]
         },
         {
           "name": "Greek yogurt",
-          "quantity": "362g",
+          "quantity": "425g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher",
-            "blackened-fish-tacos-with-mango-salsa",
-            "chicken-caesar-sweet-potato",
-            "chicken-tzatziki-salad"
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+            "smoked-salmon-dill-bagel-prep-mix"
           ],
           "amounts": {
             "big-batch-raspberry-ripple-bircher": 250,
-            "blackened-fish-tacos-with-mango-salsa": null,
-            "chicken-caesar-sweet-potato": 45,
-            "chicken-tzatziki-salad": 67
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass": 100,
+            "smoked-salmon-dill-bagel-prep-mix": 75
           }
         },
         {
           "name": "Milk",
-          "quantity": "108ml",
+          "quantity": "358ml",
           "recipes": [
-            "big-batch-raspberry-ripple-bircher",
-            "breakfast-quesadillas"
+            "almond-croissant-oats",
+            "big-batch-raspberry-ripple-bircher"
           ],
           "amounts": {
-            "big-batch-raspberry-ripple-bircher": 58,
-            "breakfast-quesadillas": 50
-          },
-          "have": true
+            "almond-croissant-oats": 300,
+            "big-batch-raspberry-ripple-bircher": 58
+          }
         },
         {
           "name": "Parmesan cheese",
-          "quantity": "40g",
+          "quantity": "25g",
           "recipes": [
-            "chicken-caesar-sweet-potato"
-          ],
-          "have": true
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
         }
       ]
     },
@@ -264,21 +369,8 @@
           "name": "Bread",
           "quantity": "4 slices",
           "recipes": [
-            "ultimate-healthy-toasties"
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
           ]
-        },
-        {
-          "name": "Tortillas",
-          "quantity": "10",
-          "recipes": [
-            "blackened-fish-tacos-with-mango-salsa",
-            "breakfast-quesadillas"
-          ],
-          "amounts": {
-            "blackened-fish-tacos-with-mango-salsa": 6,
-            "breakfast-quesadillas": 4
-          },
-          "have": 2
         }
       ]
     },
@@ -286,19 +378,25 @@
       "name": "Tins & jars",
       "items": [
         {
-          "name": "Chickpeas",
-          "quantity": "100g",
+          "name": "Cranberry sauce",
+          "quantity": "12g",
           "recipes": [
-            "chicken-tzatziki-salad"
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
           ]
         },
         {
-          "name": "Sun-dried tomatoes",
-          "quantity": "80g",
+          "name": "Kalamata olives",
+          "quantity": "48g",
           "recipes": [
-            "ultimate-healthy-toasties"
-          ],
-          "have": true
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
+        },
+        {
+          "name": "Tomato purée",
+          "quantity": "16g",
+          "recipes": [
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
         }
       ]
     },
@@ -306,142 +404,184 @@
       "name": "Pantry",
       "items": [
         {
-          "name": "Black pepper",
+          "name": "Almond extract",
+          "quantity": "5ml",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa",
-            "chicken-tzatziki-salad",
-            "ultimate-healthy-toasties"
-          ],
-          "have": true
+            "almond-croissant-oats"
+          ]
         },
         {
-          "name": "Cayenne pepper",
-          "quantity": "0.5g",
-          "note": "optional",
+          "name": "Black pepper",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
-          ],
-          "have": true
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+            "creamy-sausage-and-greens-broken-lasagne",
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+            "smoked-salmon-and-cream-cheese-omelette",
+            "smoked-salmon-dill-bagel-prep-mix"
+          ]
         },
         {
           "name": "Chia seeds",
           "quantity": "6g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ],
-          "have": true
-        },
-        {
-          "name": "Chilli flakes",
-          "quantity": "0.6g",
-          "recipes": [
-            "ultimate-healthy-toasties"
-          ],
-          "have": true
-        },
-        {
-          "name": "Crisps",
-          "note": "optional",
-          "recipes": [
-            "chicken-tzatziki-salad"
           ]
         },
         {
-          "name": "Crispy onions",
-          "quantity": "40g",
-          "note": "optional",
+          "name": "Chicken stock",
+          "quantity": "225ml",
           "recipes": [
-            "chicken-caesar-sweet-potato"
+            "one-pot-hainanese-inspired-chicken-rice"
+          ]
+        },
+        {
+          "name": "Chicken stock cubes",
+          "quantity": "0.5",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
+        },
+        {
+          "name": "Chilli oil",
+          "quantity": "10ml",
+          "recipes": [
+            "detox-gyoza-soup"
+          ]
+        },
+        {
+          "name": "Dijon mustard",
+          "quantity": "2.5ml",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
+        },
+        {
+          "name": "Dried lasagne sheets",
+          "quantity": "3.5",
+          "recipes": [
+            "creamy-sausage-and-greens-broken-lasagne"
+          ]
+        },
+        {
+          "name": "Flaked almonds",
+          "quantity": "6g",
+          "recipes": [
+            "almond-croissant-oats"
           ]
         },
         {
           "name": "Garlic granules",
           "quantity": "3g",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
-          ],
-          "have": true
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey"
+          ]
         },
         {
-          "name": "Ground cumin",
-          "quantity": "1g",
+          "name": "Ground almonds",
+          "quantity": "14g",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
-          ],
-          "have": true
+            "almond-croissant-oats"
+          ]
         },
         {
           "name": "Honey",
-          "quantity": "28g",
+          "quantity": "32g",
           "recipes": [
+            "almond-croissant-oats",
             "big-batch-raspberry-ripple-bircher",
-            "blackened-fish-tacos-with-mango-salsa",
-            "ultimate-healthy-toasties"
+            "one-pot-hainanese-inspired-chicken-rice"
           ],
           "amounts": {
+            "almond-croissant-oats": 14,
             "big-batch-raspberry-ripple-bircher": 7,
-            "blackened-fish-tacos-with-mango-salsa": 7,
-            "ultimate-healthy-toasties": 14
-          },
-          "have": true
+            "one-pot-hainanese-inspired-chicken-rice": 11
+          }
+        },
+        {
+          "name": "Jasmine rice",
+          "quantity": "125g",
+          "recipes": [
+            "one-pot-hainanese-inspired-chicken-rice"
+          ]
+        },
+        {
+          "name": "Jumbo oats",
+          "quantity": "80g",
+          "recipes": [
+            "almond-croissant-oats"
+          ]
+        },
+        {
+          "name": "Miso soup sachets",
+          "quantity": "2",
+          "recipes": [
+            "detox-gyoza-soup"
+          ]
         },
         {
           "name": "Olive oil",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa",
-            "chicken-tzatziki-salad"
-          ],
-          "have": true
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
         },
         {
           "name": "Rolled oats",
           "quantity": "80g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ],
-          "have": true
+          ]
         },
         {
           "name": "Salt",
           "recipes": [
+            "50g-protein-toasties-the-bct-brie-cranberry-turkey",
+            "almond-croissant-oats",
             "big-batch-raspberry-ripple-bircher",
-            "blackened-fish-tacos-with-mango-salsa",
-            "chicken-caesar-sweet-potato",
-            "chicken-tzatziki-salad",
-            "ultimate-healthy-toasties"
-          ],
-          "have": true
+            "creamy-sausage-and-greens-broken-lasagne",
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass",
+            "smoked-salmon-and-cream-cheese-omelette",
+            "smoked-salmon-dill-bagel-prep-mix"
+          ]
+        },
+        {
+          "name": "Sesame oil",
+          "quantity": "10ml",
+          "recipes": [
+            "one-pot-hainanese-inspired-chicken-rice"
+          ]
+        },
+        {
+          "name": "Sesame seeds",
+          "quantity": "1.5g",
+          "recipes": [
+            "smoked-salmon-dill-bagel-prep-mix"
+          ]
         },
         {
           "name": "Smoked paprika",
-          "quantity": "2.5g",
+          "quantity": "5g",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
-          ],
-          "have": true
+            "crushed-piperade-potatoes-with-garlic-yogurt-and-sea-bass"
+          ]
         },
         {
-          "name": "Sugar",
-          "quantity": "2g",
+          "name": "Soy sauce",
+          "quantity": "37.5ml",
           "recipes": [
-            "blackened-fish-tacos-with-mango-salsa"
+            "detox-gyoza-soup",
+            "one-pot-hainanese-inspired-chicken-rice"
           ],
-          "have": true
+          "amounts": {
+            "detox-gyoza-soup": 30,
+            "one-pot-hainanese-inspired-chicken-rice": 7.5
+          }
         },
         {
-          "name": "Vegetable oil",
+          "name": "Sriracha",
+          "quantity": "15ml",
           "recipes": [
-            "chicken-caesar-sweet-potato"
-          ],
-          "have": true
-        },
-        {
-          "name": "Worcestershire sauce",
-          "quantity": "10ml",
-          "recipes": [
-            "chicken-caesar-sweet-potato"
-          ],
-          "have": true
+            "one-pot-hainanese-inspired-chicken-rice"
+          ]
         }
       ]
     },
@@ -453,11 +593,16 @@
           "quantity": "75g",
           "recipes": [
             "big-batch-raspberry-ripple-bircher"
-          ],
-          "have": true
+          ]
+        },
+        {
+          "name": "Gyoza",
+          "quantity": "12",
+          "recipes": [
+            "detox-gyoza-soup"
+          ]
         }
       ]
     }
-  ],
-  "stocktake": "2026-12-23T22:01:59.570Z"
+  ]
 }

@@ -7,6 +7,7 @@ total_mins: 5
 serves: 4
 calories: 300
 current: true
+next: true
 ingredients:
   - { amount: 160, unit: g, name: rolled oats, item: rolled-oats }
   - { amount: 500, unit: g, name: plain or vanilla Greek yogurt, note: 0% or full-fat, item: greek-yogurt }

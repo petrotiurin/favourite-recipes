@@ -7,6 +7,7 @@ tags: [High Protein]
 total_mins: 35
 serves: 2
 calories: 540
+next: true
 ingredients:
   - { amount: 1, unit: tbsp, name: olive oil, section: Piperade potatoes, item: olive-oil }
   - { amount: 400, unit: g, name: waxy baby potatoes, note: such as Jersey Royals (skin on), section: Piperade potatoes, item: salad-potatoes }
