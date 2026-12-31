@@ -36,6 +36,22 @@ export async function normalizeImage(buffer: Buffer, { aspect }: { aspect?: numb
   return { buffer: out.data, width: out.info.width, height: out.info.height, ext: "jpg" };
 }
 
+const ICON_SIZE = 192;
+/** An ingredient's icon: trimmed to what's drawn, centred on a transparent square, WebP. Throws when the background isn't transparent. */
+export async function normalizeIcon(buffer: Buffer): Promise<Buffer> {
+  const clear = { r: 0, g: 0, b: 0, alpha: 0 };
+  const img = sharp(buffer, { limitInputPixels: MAX_PIXELS }).ensureAlpha();
+  if ((await img.clone().stats()).isOpaque) throw new Error("the icon has no transparent background");
+  const trimmed = await img.trim({ background: clear, threshold: 24 }).png().toBuffer();
+  const inner = Math.round(ICON_SIZE * 0.96);
+  const edge = (ICON_SIZE - inner) / 2;
+  return sharp(trimmed)
+    .resize({ width: inner, height: inner, fit: "contain", background: clear })
+    .extend({ top: edge, bottom: edge, left: edge, right: edge, background: clear })
+    .webp({ quality: 82 })
+    .toBuffer();
+}
+
 export async function downloadImage(url: string) {
   let parsed;
   try {

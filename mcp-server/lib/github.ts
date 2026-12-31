@@ -1,6 +1,7 @@
 import { config } from "./config.ts";
 import { clearCache, registerClear } from "./cache.ts";
 import { errorMessage, errorStatus } from "./errors.ts";
+import { stageIcons } from "./ingredient-icons.ts";
 import type { Caller } from "./types/common.ts";
 
 // The ONLY paths this server is ever allowed to write or delete. Everything
@@ -8,6 +9,7 @@ import type { Caller } from "./types/common.ts";
 // workflows) is off limits. Every commit goes through assertAllowedPath.
 const ALLOWED_PATHS = [
   /^recipes\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/,
+  /^images\/ingredients\/[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/,
   /^images\/recipes\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp)$/,
   /^shopping-list\.json$/,
   /^use-by\.json$/,
@@ -21,7 +23,7 @@ export function isAllowedPath(path: string) {
 
 export function assertAllowedPath(path: string) {
   if (!isAllowedPath(path)) {
-    throw new Error(`Refusing to write "${path}": only recipes/<slug>.md, images/recipes/<slug>.<ext>, shopping-list.json, use-by.json, data/ingredients.json and data/at-home.json may be changed`);
+    throw new Error(`Refusing to write "${path}": only recipes/<slug>.md, images/recipes/<slug>.<ext>, images/ingredients/<id>.webp, shopping-list.json, use-by.json, data/ingredients.json and data/at-home.json may be changed`);
   }
 }
 
@@ -309,6 +311,11 @@ export class ChangeSet {
     });
   }
 
+  /** The file as it is on the branch, whatever is staged. */
+  readBranch(path: string): Promise<Buffer | null> {
+    return this.#fromBranch(path, () => readFile(path, this.ref));
+  }
+
   async list(dir: string): Promise<string[]> {
     const names = new Set(await this.#fromBranch(`dir:${dir}`, () => listDir(dir, this.ref)));
     for (const [path, content] of this.staged) {
@@ -336,6 +343,7 @@ export class ChangeSet {
 
   async commit(message: string, caller: Caller | null | undefined): Promise<CommitResult> {
     assertCanCommit(caller);
+    await stageIcons(this); // a new ingredient's icon lands in the same commit
     const changes: FileChange[] = [];
     for (const [path, content] of this.staged) {
       if (content !== null) changes.push({ path, content });

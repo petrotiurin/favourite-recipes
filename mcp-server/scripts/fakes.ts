@@ -826,10 +826,15 @@ export function createFakeImageApi() {
   const requests: any[] = [];
   async function fetch(url: any, init: any) {
     const { default: sharp } = await import("sharp");
-    const prompt = JSON.parse(init.body).prompt || "";
+    const { prompt = "", background } = JSON.parse(init.body);
     requests.push({ prompt, auth: init.headers?.Authorization });
     let h = 0;
     for (const c of prompt) h = (h * 31 + c.charCodeAt(0)) % 360;
+    if (background === "transparent") {
+      // an ingredient's icon: a plain round thing with nothing behind it
+      const icon = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><circle cx="512" cy="512" r="400" fill="hsl(${h},55%,55%)"/></svg>`)).png().toBuffer();
+      return Response.json({ data: [{ b64_json: icon.toString("base64") }] });
+    }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="hsl(${h},30%,85%)"/><circle cx="600" cy="450" r="300" fill="hsl(${h},45%,95%)"/><circle cx="600" cy="450" r="200" fill="hsl(${(h + 30) % 360},55%,60%)"/></svg>`;
     const jpeg = await sharp(Buffer.from(svg)).jpeg().toBuffer();
     return Response.json({ data: [{ b64_json: jpeg.toString("base64") }] });

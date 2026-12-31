@@ -44,7 +44,7 @@ Internally every write goes through a `ChangeSet` (`lib/github.ts`): reads see w
 ## What's enforced
 
 - **Deletion is limited to drafts.** `remove_draft` is the only way a recipe leaves the site, and it refuses anything without `draft: true` (promoted recipes are protected) and any draft with `next: true` (planned for next week). `assertAllowedPath` still applies to the deleted recipe and photo paths.
-- **Allowed paths.** Every commit goes through `assertAllowedPath` (`lib/github.ts`), which only accepts `recipes/<slug>.md`, `images/recipes/<slug>.{jpg,jpeg,png,webp}`, `shopping-list.json` and `data/ingredients.json` (the catalogue). The server can't change its own code, the site's code (`src/`, `astro.config.ts`, `shared/`) or the workflows. The agent never writes a path or raw file anyway: it passes structured fields and the server builds the file.
+- **Allowed paths.** Every commit goes through `assertAllowedPath` (`lib/github.ts`), which only accepts `recipes/<slug>.md`, `images/recipes/<slug>.{jpg,jpeg,png,webp}`, `images/ingredients/<id>.webp`, `shopping-list.json` and `data/ingredients.json` (the catalogue). The server can't change its own code, the site's code (`src/`, `astro.config.ts`, `shared/`) or the workflows. The agent never writes a path or raw file anyway: it passes structured fields and the server builds the file.
 - **Format.** The input schemas match the `add-recipe` skill:
   - `course` is an enum.
   - `total_mins`, `serves` and `calories` (kcal per serving) must be positive integers.
@@ -55,6 +55,7 @@ Internally every write goes through a `ChangeSet` (`lib/github.ts`): reads see w
   - New recipes are drafts (`draft: true`) by default, and the server's instructions tell the agent to keep it that way until the family has tried the dish, then call `promote_recipe`, or `remove_draft` if they didn't like it. The site marks a draft only by a line on its recipe page (tiles are labelled by week); being a draft says nothing about the week.
   - The slug is derived from the title.
   - Creating a recipe whose slug already exists is refused.
+- **Ingredient icons.** A commit that adds items to the catalogue first makes their icons (`lib/ingredient-icons.ts`: in parallel, at most 8 a commit, 45s each, under a cent each) and carries them, so there is no extra deploy; a removed item's icon goes with it. A failed icon never stops the commit, and the next catalogue change tries it again. Dry runs, never-bought items and a server without `OPENROUTER_API_KEY` make none.
 - **Photos are required and normalised.** Generated photos are centre-cropped to 4:3 (the index tile ratio) first. The server fixes EXIF rotation, downsizes to at most 1600px on the long edge, strips metadata and saves a JPEG at `images/recipes/<slug>.jpg`.
 - **Edits are minimal.** Existing recipes round-trip byte-for-byte (see the tests), so editing one field doesn't reformat the rest of the file.
 
@@ -117,6 +118,7 @@ Environment variables, set in Vercel → Project → Settings → Environment Va
 | `MCP_AUTH_TOKEN` | A long random string (`openssl rand -hex 32`). Clients must send it. It also signs upload links. |
 | `OPENROUTER_API_KEY` | OpenRouter key for generated photos. Set a credit limit on it. Without it, `image: {generate: true}` is refused and agents fall back to upload links |
 | `OPENROUTER_IMAGE_MODEL` | Optional; defaults to `meta/muse-image` |
+| `OPENROUTER_ICON_MODEL` | Optional; the ingredients' icons, defaults to `openai/gpt-image-2.5-flare`. It must be able to draw on a transparent background |
 | `PUBLIC_SITE_URL` | Optional; defaults to `https://petrotiurin.github.io/favourite-recipes`. Its origin is the only one allowed to call `/stocktake` (CORS) |
 | `SUPABASE_URL` | For `/stocktake`: the Supabase project URL (`https://<ref>.supabase.co`) |
 | `SUPABASE_ANON_KEY` | For `/stocktake`: the project's anon / publishable key (public; used to ask Supabase who a token belongs to) |

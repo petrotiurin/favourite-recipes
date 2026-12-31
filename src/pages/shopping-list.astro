@@ -9,7 +9,7 @@ import AccountButton from "../islands/SignIn.tsx";
 import { stocktakeAuth } from "../lib/env.ts";
 import { getRecipes, getWeek } from "../lib/site-data.ts";
 
-const { shopping, week, guess } = getWeek(await getRecipes());
+const { shopping, week, guess, icons } = getWeek(await getRecipes());
 const stocktakeApi = stocktakeAuth()?.api ?? null;
 ---
 <Layout title="Shopping list — Our Favourite Recipes" bodyClass="shopping-page" pageContext={{ page: "shopping" }}>
@@ -19,7 +19,7 @@ const stocktakeApi = stocktakeAuth()?.api ?? null;
       <div class="shop-account" id="shopping-account">{stocktakeApi && <AccountButton client:load />}</div>
     </div>
     {shopping && week ? (
-      <Shopping client:load sections={shopping.list.sections} week={week} guess={guess} stocktakeApi={stocktakeApi} />
+      <Shopping client:load sections={shopping.list.sections} week={week} guess={guess} icons={icons} stocktakeApi={stocktakeApi} />
     ) : (
       <Fragment>
         <h1 class="shopping-title">Shopping list</h1>

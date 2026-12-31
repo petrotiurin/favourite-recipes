@@ -42,7 +42,7 @@ A share is `null` for a recipe that gives no amount. `optional` (item id -> `kee
 
 ## The kitchen check (what's already at home)
 
-`Shopping.tsx` is the check (`KitchenCheck.tsx`) for a signed-in editor while the state is planned, or after "Change what's at home" (`#check`); otherwise a read-only list with what's at home taken off, and, once checked, the message for Muse with Claude as the backup. Keep it plain, as in the prototype: a count as the heading, one line, one button, hairline rows with no boxes, photos, ticks, tabs or servings.
+`Shopping.tsx` is the check (`KitchenCheck.tsx`) for a signed-in editor while the state is planned, or after "Change what's at home" (`#check`); otherwise a read-only list with what's at home taken off, and, once checked, the message for Muse with Claude as the backup. Keep it plain, as in the prototype: a count as the heading, one line, one button, hairline rows by place (Fridge & fresh, Cupboard, Freezer) and aisle with the ingredient's icon (`FoodIcon.tsx`, `images/ingredients/`), no boxes, ticks, tabs or servings.
 
 It opens from a **guess** (`guessHave` in `shared/at-home.ts`, worked out by the build): shelf aisles as they were last time, or at home if never asked; the rest needs buying, unless answered earlier in the same week. The memory is `data/at-home.json` (catalogue id -> `{ have, on }`), written in the commit that saves the answers. The guess is **never used** until Done: until then agents are told the kitchen isn't checked. Unsaved answers stay in the browser (`shopping-check:<version>`).
 

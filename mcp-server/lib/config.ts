@@ -19,6 +19,8 @@ export const config = {
   authToken: process.env.MCP_AUTH_TOKEN,
   openrouterKey: process.env.OPENROUTER_API_KEY, // only needed for image: { generate: true }
   imageModel: process.env.OPENROUTER_IMAGE_MODEL || "meta/muse-image",
+  // The ingredients' icons (lib/ingredient-icons.ts): a model that can draw on a transparent background.
+  iconModel: process.env.OPENROUTER_ICON_MODEL || "openai/gpt-image-2.5-flare",
   siteUrl: (process.env.PUBLIC_SITE_URL || "https://petrotiurin.github.io/favourite-recipes").replace(/\/$/, ""),
   // Stocktake saves from the shopping page: the editor signs in with Supabase Auth, and only these emails may save.
   supabaseUrl: (process.env.SUPABASE_URL || "").replace(/\/$/, ""),

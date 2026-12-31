@@ -8,12 +8,14 @@ interface Props {
   /** Left out: no undo button. */
   onUndo?: () => void;
   undoLabel?: string;
+  /** There is more of the page below the bar: it fades out above it. */
+  more?: boolean;
   children: ComponentChildren;
 }
 
-export default function SaveBar({ busy, onSave, onUndo, undoLabel = "Undo unsaved changes", children }: Props) {
+export default function SaveBar({ busy, onSave, onUndo, undoLabel = "Undo unsaved changes", more, children }: Props) {
   return (
-    <div class="save-bar" id="save-bar">
+    <div class={`save-bar${more === undefined ? "" : " fades"}${more ? " has-more" : ""}`} id="save-bar">
       {onUndo && !busy && (
         <button type="button" class="icon-button" data-act="undo" aria-label={undoLabel} onClick={onUndo}>
           <Icon name="undo" />
