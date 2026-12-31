@@ -1,6 +1,6 @@
 ---
 name: ocado-shop
-description: Fill the Ocado basket from the site's shopping list (or a list the user pastes/screenshots) using Claude in Chrome. Uses the family's "Actual favourites" list on Ocado first (not the default Favourites), then search, applies the family's star-rating cutoff and non-negotiable product preferences, and never checks out. Use whenever the user asks to "shop at Ocado", "order the shopping list" or "add the list to the basket".
+description: Fill the Ocado basket from the site's shopping list (or a list the user pastes/screenshots) using Claude in Chrome. Uses the family's "Actual Favourites" list on Ocado first (not the default Favourites), then search, applies the family's star-rating cutoff and non-negotiable product preferences, and never checks out. Use whenever the user asks to "shop at Ocado", "order the shopping list" or "add the list to the basket".
 ---
 
 # Ocado shop

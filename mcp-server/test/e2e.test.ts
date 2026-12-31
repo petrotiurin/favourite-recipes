@@ -146,7 +146,7 @@ test("the start-next-week workflow ships with the server: what the words mean, t
 });
 
 for (const [name, title, own] of [
-  ["ocado-shop", /^# Ocado shop/, /Actual favourites/],
+  ["ocado-shop", /^# Ocado shop/, /All Shopping Lists > Actual Favourites/],
   ["sainsburys-shop", /^# Sainsbury's shop/, /window\.S = \{/], // the helper ships inside the guide
 ]) {
   test(`the ${name} workflow ships with the server, with the shared shop rules`, async () => {
