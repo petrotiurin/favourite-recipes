@@ -15,6 +15,8 @@ export interface ShoppingProps {
   week: WeekProps;
   /** What the kitchen check opens with when nobody has checked yet: row id -> at home (shared/at-home.ts). */
   guess: Have;
+  /** Row id -> its ingredient icon's address; a row without one has none yet. */
+  icons?: Record<string, string>;
   /** The /stocktake endpoint, when this build lets an editor save the kitchen check. */
   stocktakeApi: string | null;
 }
@@ -42,6 +44,24 @@ export function buildAisles(sections: ShoppingProps["sections"]): Aisle[] {
       return { id: `${si}-${ii}`, item, ...(q ? { amount: q.amount } : {}), unit: q?.unit ?? "" };
     }),
   }));
+}
+
+/** Where things are kept, in the order you walk the kitchen. `short`: its jump button. An aisle named nowhere here is in the cupboard. */
+const PLACES = [
+  { name: "Fridge & fresh", short: "Fridge", aisles: ["Fresh produce", "Meat & fish", "Dairy & eggs"] },
+  { name: "Cupboard", short: "Cupboard", aisles: [] },
+  { name: "Freezer", short: "Freezer", aisles: ["Frozen"] },
+] as const;
+export interface Place {
+  name: string;
+  short: string;
+  aisles: Aisle[];
+}
+
+/** The aisles by where they're kept; places and aisles with no rows are left out. */
+export function placesOf(aisles: Aisle[]): Place[] {
+  const placeOf = (aisle: string) => PLACES.find((p) => (p.aisles as readonly string[]).includes(aisle)) ?? PLACES[1];
+  return PLACES.map((p) => ({ name: p.name, short: p.short, aisles: aisles.filter((a) => a.rows.length > 0 && placeOf(a.name) === p) })).filter((p) => p.aisles.length > 0);
 }
 
 // --- quantities ---

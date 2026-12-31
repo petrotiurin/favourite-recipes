@@ -37,6 +37,17 @@ export function guessFor(list: ShoppingList, memory: AtHome, catalogue: Catalogu
   return guess;
 }
 
+/** Row id -> the address of its ingredient's icon, for the rows that have one. `has`: whether there is an icon for a catalogue id. */
+export function iconsFor(list: ShoppingList, catalogue: Catalogue, has: (id: string) => boolean): Record<string, string> {
+  const ids = idsByName(catalogue);
+  const icons: Record<string, string> = {};
+  for (const row of buildAisles(list.sections).flatMap((a) => a.rows)) {
+    const id = ids.get(row.item.name.trim().toLowerCase());
+    if (id && has(id)) icons[row.id] = `images/ingredients/${id}.webp`;
+  }
+  return icons;
+}
+
 /** Where the week is, for the home card and the pages behind it (docs/guided-week.md). `nextSlugs`: the recipes planned for next week now. */
 export function weekProps(list: ShoppingList, guess: Have, useBy: UseByProps | null, nextSlugs: readonly string[]): WeekProps {
   const plan = planOf(list);

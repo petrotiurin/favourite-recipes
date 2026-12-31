@@ -1,7 +1,7 @@
 // The house icon language (design.md): one outline set on a 24px grid with round caps, as the path data, so the `.astro` components
 // (Icon.astro) and the Preact islands (islands/Icon.tsx) draw the same icons. Constants only: nothing here comes from a user or a model.
 export type IconName =
-  | "search" | "arrow" | "back" | "chevron" | "house-some" | "house-all" | "check" | "undo" | "person" | "close" | "minus" | "plus" | "sun" | "external"
+  | "search" | "arrow" | "back" | "chevron" | "house-none" | "house-some" | "house-all" | "check" | "undo" | "person" | "close" | "minus" | "plus" | "sun" | "external"
   | "snowflake" | "clock" | "expired" | "calendar";
 
 const HOUSE = '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>';
@@ -12,6 +12,7 @@ export const ICONS: Record<IconName, { stroke: number; paths: string; filled?: b
   arrow: { stroke: 2, paths: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>' },
   back: { stroke: 1.8, paths: '<path d="M15 5l-7 7 7 7"/>' },
   chevron: { stroke: 2, paths: '<path d="M6 9l6 6 6-6"/>' },
+  "house-none": { stroke: 2, paths: HOUSE },
   "house-some": { stroke: 2, paths: `${HOUSE}<rect x="5" y="14" width="14" height="6" fill="currentColor"/>` },
   "house-all": { stroke: 2, paths: '<path d="M3 11l9-7 9 7v9H3z"/>', filled: true },
   // The pages' controls and the sign-in sheet's.

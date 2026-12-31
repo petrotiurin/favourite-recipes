@@ -126,12 +126,16 @@ gets a line here.
 
 - **Tile**: the one recipe tile (see "One tile").
 - **Plain rows** (`.plain-group`, `.plain-rows`): a serif heading with its count, then rows straight on the page divided by `--line`: name left, one
-  muted fact right. No box around them, no photos. The list, the dates.
+  muted fact right. No box around them. The list (each row opens with its food icon), the dates.
 - **Card** (the chat's review cards): `--surface`, 1px `--border`, 14px radius, rows divided by `--line`.
 - **Toast** (`.toast`): a word that something worked, over the page, gone by itself. Errors stay on the page (Status line).
 - **Week card** (`.week-card`): `--current-soft`, 14px radius, a serif heading, one line, one primary button. `.is-quiet` is one row with an icon and an
   arrow, for something to know rather than do.
-- **Kitchen chip** (`.kc-chip`): a rounded button with its house and amount; tapping it says at home or not. The last one tapped has a stepper under it.
+- **Food icon** (`.food-icon`, `FoodIcon.tsx`): a realistic cut-out of the ingredient (`images/ingredients/<id>.webp`, transparent, one style for all) on a
+  50px soft tile (`--food`, `--food-home` when it's at home). Always beside the name, never instead of it; its first letter until there is an icon.
+- **Kitchen row** (`.kc-row`): a fixed 64px row, so nothing moves whatever is in it: food icon, name and what's needed, then "At home" / "Have 2" /
+  "To buy" with its house (solid, half, outline). To buy also fades the icon. A tap switches it; the last one tapped has a stepper in place of the words.
+- **More below** (`SaveBar`'s `more`): over a long list the save bar has no line; the list fades out above it, slightly blurred, until its end is in view.
 - **Segmented control** (`.seg`): buttons on a `--track` pill, the selected one `--raised` and bold. A small accent dot (`.unsaved-dot`) on a row
   means an unsaved change.
 - **Stepper** (`.stepper`): − count + on the same track; buttons at a limit are disabled.

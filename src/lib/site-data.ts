@@ -6,7 +6,7 @@ import type { RecipeFrontmatter } from "../../shared/recipe.ts";
 import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
 import { firstUseBy, loadUseBy, recipeUseBy, type UseByFile } from "../../shared/use-by.ts";
 import { loadAtHome } from "../../shared/at-home.ts";
-import { guessFor, useByProps, weekProps } from "./shopping.ts";
+import { guessFor, iconsFor, useByProps, weekProps } from "./shopping.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
 import { byStatusThenTitle, isNextWeek, isThisWeek } from "./status.ts";
 
@@ -15,6 +15,7 @@ const SHOPPING_LIST_FILE = path.join(ROOT, "shopping-list.json");
 const USE_BY_FILE = path.join(ROOT, "use-by.json");
 const AT_HOME_FILE = path.join(ROOT, "data", "at-home.json");
 const CATALOGUE_FILE = path.join(ROOT, "data", "ingredients.json");
+const ICONS_DIR = path.join(ROOT, "images", "ingredients");
 
 /** A recipe as the pages read it: its frontmatter (validated by the recipes collection, src/content.config.ts) plus `body` (the Markdown), `file` and the collection `entry` (what Astro renders the Markdown from). */
 export type Recipe = RecipeFrontmatter & { body: string; file: string; entry: CollectionEntry<"recipes"> };
@@ -84,8 +85,9 @@ export function getCatalogue(): Catalogue {
 export function getWeek(allRecipes: Recipe[]) {
   const useBy = useByProps(getUseBy(), getCatalogue());
   const shopping = getShoppingList(allRecipes);
-  if (!shopping) return { useBy, shopping: null, week: null, guess: {} };
+  if (!shopping) return { useBy, shopping: null, week: null, guess: {}, icons: {} };
   const memory = loadAtHome(fs.existsSync(AT_HOME_FILE) ? fs.readFileSync(AT_HOME_FILE, "utf8") : null, (message) => console.warn(message));
   const guess = guessFor(shopping.list, memory, getCatalogue(), useBy?.delivered ?? null);
-  return { useBy, shopping, guess, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
+  const icons = iconsFor(shopping.list, getCatalogue(), (id) => fs.existsSync(path.join(ICONS_DIR, `${id}.webp`)));
+  return { useBy, shopping, guess, icons, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
 }

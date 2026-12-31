@@ -65,7 +65,8 @@ const click = (el: Element | null | undefined) => act(async () => {
   (el as HTMLElement).click();
   await new Promise((r) => setTimeout(r, 0));
 });
-const chip = (name: string) => qa(".kc-chip").find((c) => c.querySelector("span")!.textContent === name);
+const row = (name: string) => qa(".kc-item").find((c) => c.querySelector(".kc-name > span")!.textContent === name);
+const rowsOf = (place: string) => texts(`[data-place="${place}"] .kc-name > span`);
 const pick = (el: Element | null, value: string) => act(() => {
   (el as HTMLInputElement).value = value;
   el!.dispatchEvent(new Event("change", { bubbles: true }));
@@ -119,7 +120,7 @@ describe("the shopping page", () => {
     root.innerHTML = renderToString(<Shopping {...checked()} />);
     expect(q("h1")!.textContent).toBe("3 items to buy");
     expect(q(".shop-status")!.textContent).toBe("Muse orders from this list.");
-    expect(texts(".plain-group h2")).toEqual(["Fresh produce2", "Pantry1"]);
+    expect(texts(".plain-group h2")).toEqual(["Fridge & fresh2", "Cupboard1"]);
     expect(texts(".plain-name")).toEqual(["Garlic", "Spinachbaby", "RiceYou have 200g"]);
     expect(texts(".plain-qty")).toEqual(["8", "400g", "400g"]);
     const before = root.innerHTML;
@@ -131,36 +132,72 @@ describe("the shopping page", () => {
     signIn();
     mount(<Shopping {...props()} />);
     expect(q("h1")!.textContent).toBe("Check the kitchen");
-    expect(texts('[data-group="home"] .kc-chip span')).toEqual(["Rice", "Oil"]);
-    expect(texts('[data-group="need"] .kc-chip span')).toEqual(["Garlic", "Spinach"]);
+    expect(rowsOf("Fridge")).toEqual(["Garlic", "Spinach"]);
+    expect(rowsOf("Cupboard")).toEqual(["Rice", "Oil"]);
+    expect(texts("h2")).toEqual(["Fridge & fresh0 of 2 at home", "Cupboard2 of 2 at home"]);
+    expect(row("Garlic")!.textContent).toBe("GGarlicNeed 8To buy"); // G: no icon yet
+    expect(row("Oil")!.textContent).toBe("OOilTo tasteAt home");
     expect(q('[data-act="save"]')!.textContent).toBe("Done, 2 to buy");
     expect(q('[data-act="undo"]')).toBeNull();
   });
-  it("a tap switches a chip where it stands; + and − say how much; undo goes back to the guess", async () => {
+  it("a tap switches a row where it stands; + and − say how much; undo goes back to the guess", async () => {
     signIn();
     mount(<Shopping {...props()} />);
-    await click(chip("Rice"));
-    expect(chip("Rice")!.getAttribute("aria-pressed")).toBe("false");
-    expect(texts('[data-group="home"] .kc-chip span')).toEqual(["Rice", "Oil"]);
+    await click(row("Rice"));
+    expect(row("Rice")!.getAttribute("aria-pressed")).toBe("false");
+    expect(rowsOf("Cupboard")).toEqual(["Rice", "Oil"]);
+    expect(row("Rice")!.querySelector(".kc-status")).toBeNull(); // the stepper is there instead
     await click(q('[data-step="1"]'));
-    expect(chip("Rice")!.getAttribute("aria-pressed")).toBe("mixed");
-    expect(chip("Rice")!.textContent).toBe("Rice50g");
+    expect(row("Rice")!.getAttribute("aria-pressed")).toBe("mixed");
+    expect(q(".step-count")!.textContent).toBe("50g");
     expect((q('[data-step="-1"]') as HTMLButtonElement).disabled).toBe(false);
-    await click(chip("Oil"));
-    expect(q(".kc-some")).toBeNull(); // no amount to say
+    await click(row("Oil"));
+    expect(q(".stepper")).toBeNull(); // no amount to say
+    expect(row("Rice")!.querySelector(".kc-status")!.textContent).toBe("Have 50g");
     expect(q('[data-act="save"]')!.textContent).toBe("Done, 4 to buy");
     act(() => render(null, root));
     mount(<Shopping {...props()} />);
-    expect(chip("Rice")!.getAttribute("aria-pressed")).toBe("mixed"); // kept in this browser
+    expect(row("Rice")!.getAttribute("aria-pressed")).toBe("mixed"); // kept in this browser
     await click(q('[data-act="undo"]'));
     expect(q('[data-act="save"]')!.textContent).toBe("Done, 2 to buy");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("draws an item's icon, or its first letter until it has one, in the check and on the list", () => {
+    signIn();
+    const icons = { "0-0": "images/ingredients/garlic.webp" };
+    mount(<Shopping {...props({ icons })} />);
+    const tile = (name: string) => row(name)!.querySelector(".food-icon")!;
+    expect(tile("Garlic").querySelector("img")!.getAttribute("src")).toBe("images/ingredients/garlic.webp");
+    expect(tile("Spinach").textContent).toBe("S");
+    expect(tile("Spinach").getAttribute("aria-hidden")).toBe("true");
+    act(() => render(null, root));
+    mount(<Shopping {...checked()} icons={icons} />);
+    expect(qa(".plain-rows .food-icon").map((t) => t.querySelector("img")?.getAttribute("src") ?? t.textContent)).toEqual(["images/ingredients/garlic.webp", "S", "R"]);
+  });
+  it("starts each aisle with what's at home, and leaves the order alone while you tap", async () => {
+    signIn();
+    mount(<Shopping {...props({ guess: { "0-1": true } })} />);
+    expect(rowsOf("Fridge")).toEqual(["Spinach", "Garlic"]);
+    await click(row("Spinach"));
+    await click(row("Garlic"));
+    expect(rowsOf("Fridge")).toEqual(["Spinach", "Garlic"]);
+  });
+  it("fades the list out above Done only while there is more below", () => {
+    signIn();
+    let see: (entries: unknown[]) => void = () => {};
+    vi.stubGlobal("IntersectionObserver", class { constructor(cb: typeof see) { see = cb; } observe() {} disconnect() {} });
+    mount(<Shopping {...props()} />);
+    const fades = () => q(".save-bar")!.classList.contains("has-more");
+    act(() => see([{ isIntersecting: false, boundingClientRect: { top: 900 } }]));
+    expect(fades()).toBe(true);
+    act(() => see([{ isIntersecting: true, boundingClientRect: { top: 600 } }]));
+    expect(fades()).toBe(false);
   });
   it("Done sends every item once and shows the list with the message for Muse, on the next visit too", async () => {
     signIn();
     answer({ ok: true, stocktake: "2026-12-06T12:00:00.000Z" });
     mount(<Shopping {...props()} />);
-    await click(chip("Garlic"));
+    await click(row("Garlic"));
     await click(q('[data-act="save"]'));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sent()).toEqual({ url: `${API}stocktake`, auth: "Bearer tok", body: { items: [{ name: "Garlic", quantity: "4", have: true }, { name: "Spinach", quantity: "200g" }, { name: "Rice", quantity: "400g", have: true }, { name: "Oil", have: true }] } });
@@ -177,14 +214,14 @@ describe("the shopping page", () => {
   it("keeps the answers and says why when it can't save", async () => {
     signIn();
     mount(<Shopping {...props()} />);
-    await click(chip("Garlic"));
+    await click(row("Garlic"));
     answer({ error: "The shopping list has changed since this page was loaded." }, 409);
     await click(q('[data-act="save"]'));
     expect(q(".is-error")!.textContent).toBe("The shopping list has changed since this page was loaded.");
     fetchMock.mockRejectedValue(new TypeError("offline"));
     await click(q('[data-act="save"]'));
     expect(q(".is-error")!.textContent).toMatch(/Couldn't reach the server/);
-    expect(chip("Garlic")!.getAttribute("aria-pressed")).toBe("true");
+    expect(row("Garlic")!.getAttribute("aria-pressed")).toBe("true");
     answer({}, 401);
     await click(q('[data-act="save"]'));
     expect(auth.sheet.value).toBe("email");
@@ -195,9 +232,9 @@ describe("the shopping page", () => {
     history.replaceState(null, "", "/#check");
     mount(<Shopping {...checked()} />);
     expect(q(".kc-lede")!.textContent).toBe("Tap anything that has changed.");
-    expect(chip("Rice")!.getAttribute("aria-pressed")).toBe("mixed");
+    expect(row("Rice")!.getAttribute("aria-pressed")).toBe("mixed");
     answer({ ok: true, stocktake: "2026-12-06T12:00:00.000Z" });
-    await click(chip("Rice"));
+    await click(row("Rice"));
     await click(q('[data-act="save"]'));
     expect(q(".kitchen-check")).toBeNull();
     expect(location.hash).toBe("");

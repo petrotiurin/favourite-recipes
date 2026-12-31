@@ -51,10 +51,15 @@ Against the last four stocktakes it matched 48 of 67 rows (8 Nov), 72 of 93 (21 
 
 - **Memory:** a new file `data/at-home.json`, catalogue id to the last answer and its day (`{ "have": true, "on": "2026-12-23" }`), updated in the commit that saves a stocktake. List items carry only
   names, so the server finds the id by catalogue name.
-- **The risk** is a wrong "at home": it isn't bought. So "Probably at home" is listed first, and the guess is **never used until the editor
+- **The risk** is a wrong "at home": it isn't bought. So what we think is at home opens each aisle, and the guess is **never used until the editor
   presses Done**. Until then `get_shopping_list` treats everything as to buy and says the kitchen isn't checked.
-- **The page:** two groups of chips, "Probably at home" and "Probably need" (by aisle). A tap switches one. An item with an amount then shows a
-  − / + stepper for "some". This replaces the sliding bars.
+- **The page:** one list in the order you walk the kitchen: Fridge & fresh, Cupboard, Freezer (`placesOf` in `src/lib/shopping-state.ts`), with buttons to
+  jump between them, then by aisle. Every ingredient is a row with its icon, in colour at home and faded to buy. A tap switches a row where it stands
+  (inside an aisle, what was at home when the page opened comes first, and the order never changes while you tap). An item with an amount then shows
+  a − / + for "some" in place of its words, so no row ever moves. "Done, n to buy" stays at the bottom of the screen, and the list fades out above it
+  while there is more below. The list to buy has the same places and icons.
+- **The icons** are `images/ingredients/<catalogue id>.webp`. The server makes one for every new catalogue item, in the same commit
+  (`mcp-server/lib/ingredient-icons.ts`, under a cent each); without one the row shows the item's first letter, and the build doesn't mind.
 - A list rebuilt in the same week keeps the answers already given, fresh food included: those from since the last delivery and at most five days
   before the list was made (`guessHave` in `shared/at-home.ts`).
 

@@ -8,9 +8,10 @@ import { homeDay } from "../../shared/week-state.ts";
 import { SHOPS, claudeMessage, museMessage } from "../lib/agent-messages.ts";
 import { auth } from "../lib/auth.ts";
 import { saveTo } from "../lib/save.ts";
-import { amountText, buildAisles, counts, forgetOtherLists, keysFor, listedHave, load, needText, remaining, save, startingHave, type Aisle, type Have, type ShoppingProps } from "../lib/shopping-state.ts";
+import { amountText, buildAisles, counts, forgetOtherLists, keysFor, listedHave, load, needText, placesOf, remaining, save, startingHave, type Aisle, type Have, type Row, type ShoppingProps } from "../lib/shopping-state.ts";
 import { currentPlan, localWeek, savedCheck, type LocalWeek, type SavedCheck } from "../lib/week-local.ts";
 import CopyButton from "./CopyButton.tsx";
+import FoodIcon from "./FoodIcon.tsx";
 import KitchenCheck from "./KitchenCheck.tsx";
 import { StatusLine } from "./SaveBar.tsx";
 import Toast from "./Toast.tsx";
@@ -29,7 +30,7 @@ interface State {
 }
 
 export default function Shopping(props: ShoppingProps) {
-  const { week, stocktakeApi } = props;
+  const { week, stocktakeApi, icons = {} } = props;
   const aisles = useRef<Aisle[]>(null as unknown as Aisle[]);
   if (!aisles.current) aisles.current = buildAisles(props.sections);
   const rows = aisles.current.flatMap((a) => a.rows);
@@ -92,7 +93,7 @@ export default function Shopping(props: ShoppingProps) {
         <h1 class="shopping-title">Check the kitchen</h1>
         <StatusLine text={state.error} error />
         <KitchenCheck
-          aisles={aisles.current} plan={plan} start={start} have={answers} guessing={planned} changed={!!state.draft} busy={state.busy} onChange={onAnswer} onDone={() => void onDone()}
+          aisles={aisles.current} plan={plan} start={start} have={answers} icons={icons} guessing={planned} changed={!!state.draft} busy={state.busy} onChange={onAnswer} onDone={() => void onDone()}
           onUndo={() => {
             save(keys.draft, undefined);
             update({ draft: null });
@@ -114,31 +115,36 @@ export default function Shopping(props: ShoppingProps) {
         ordered: `Ordered ${shortDay(homeDay(week.ordered))}.`,
         dates: week.state === "dates" && week.delivered ? `Delivered ${shortDay(week.delivered)}.` : "Delivered.",
       }[at];
+  const line = (row: Row) => {
+    const { status, left } = remaining(row, have, plan);
+    return (
+      <li key={row.id}>
+        <FoodIcon name={row.item.name} src={icons[row.id]} />
+        <span class="plain-name">
+          {row.item.name}
+          {row.item.note && <small>{row.item.note}</small>}
+          {status === "partial" && <small>{`You have ${amountText(row, have[row.id] as number)}`}</small>}
+        </span>
+        <span class="plain-qty">{status === "partial" ? amountText(row, left as number) : needText(row, plan)}</span>
+      </li>
+    );
+  };
   return (
     <div id="shopping-app" data-state={at}>
       <h1 class="shopping-title">{at === "ordered" || at === "dates" ? `${items} ordered` : `${items} to buy`}</h1>
       <p class="shop-status">{lede}</p>
       {editor && at === "checked" && !outdated && buy > 0 && <TellAgent buy={buy} />}
-      {aisles.current.map((aisle) => {
-        const list = aisle.rows.map((row) => ({ row, ...remaining(row, have, plan) })).filter((r) => r.status !== "home");
-        return list.length > 0 && (
-          <section class="plain-group" key={aisle.name}>
-            <h2>{aisle.name}<small>{list.length}</small></h2>
-            <ul class="plain-rows">
-              {list.map(({ row, status, left }) => (
-                <li key={row.id}>
-                  <span class="plain-name">
-                    {row.item.name}
-                    {row.item.note && <small>{row.item.note}</small>}
-                    {status === "partial" && <small>{`You have ${amountText(row, have[row.id] as number)}`}</small>}
-                  </span>
-                  <span class="plain-qty">{status === "partial" ? amountText(row, left as number) : needText(row, plan)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      {placesOf(aisles.current.map((aisle) => ({ ...aisle, rows: aisle.rows.filter((row) => remaining(row, have, plan).status !== "home") }))).map((place) => (
+        <section class="plain-group" key={place.name}>
+          <h2>{place.name}<small>{place.aisles.flatMap((a) => a.rows).length}</small></h2>
+          {place.aisles.map((aisle) => (
+            <div key={aisle.name}>
+              {place.aisles.length > 1 && <h3>{aisle.name}</h3>}
+              <ul class="plain-rows">{aisle.rows.map(line)}</ul>
+            </div>
+          ))}
+        </section>
+      ))}
       <Toast text={state.toast} onDone={() => update({ toast: null })} />
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerFor, buildAisles, counts, forgetOtherLists, keysFor, listedHave, need, needText, remaining, startingHave, stepFor, stepHave, type Have } from "./shopping-state.ts";
+import { answerFor, buildAisles, counts, forgetOtherLists, keysFor, listedHave, need, needText, placesOf, remaining, startingHave, stepFor, stepHave, type Have } from "./shopping-state.ts";
 
 const props = {
   plan: { a: 4, b: 2 },
@@ -11,6 +11,13 @@ const props = {
 const aisles = buildAisles(props.sections);
 const rows = aisles.flatMap((a) => a.rows);
 const row = (name: string) => rows.find((r) => r.item.name === name)!;
+
+describe("where things are kept", () => {
+  it("groups the aisles by place, in walking order; an aisle nobody placed is in the cupboard", () => {
+    const list = buildAisles(["Frozen", "Fresh produce", "Pantry", "Meat & fish", "Party", "Bakery"].map((name) => ({ name, items: name === "Bakery" ? [] : [{ name: `${name} thing` }] })));
+    expect(placesOf(list).map((p) => [p.name, p.aisles.map((a) => a.name)])).toEqual([["Fridge & fresh", ["Fresh produce", "Meat & fish"]], ["Cupboard", ["Pantry", "Party"]], ["Freezer", ["Frozen"]]]);
+  });
+});
 
 describe("the shopping page's numbers", () => {
   it("gives every item an id and splits its quantity", () => {

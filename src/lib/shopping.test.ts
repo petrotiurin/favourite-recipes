@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ShoppingList } from "../../shared/shopping-list.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
-import { datableItems, guessFor, listVersion, planOf, useByProps, weekProps } from "./shopping.ts";
+import { datableItems, guessFor, iconsFor, listVersion, planOf, useByProps, weekProps } from "./shopping.ts";
 
 const list: ShoppingList = {
   updated: "2026-11-20T10:00:00Z",
@@ -42,6 +42,12 @@ describe("the week", () => {
     const guess = guessFor(planned, { rice: { have: false, on: "2026-10-01" }, garlic: { have: true, on: "2026-10-01" } }, catalogue, null);
     expect(guess).toEqual({ "1-1": true }); // oil: never asked; rice: ran out last time; garlic is fresh, so last month's doesn't count
     expect(weekProps(planned, guess, null, [])).toMatchObject({ state: "planned", guessed: 1, buy: 5 });
+  });
+
+  it("finds each row's icon by catalogue id, and leaves out a row that has none", () => {
+    expect(iconsFor(list, catalogue, (id) => id !== "rice")).toMatchObject({ "0-0": "images/ingredients/garlic.webp" });
+    expect(iconsFor(list, catalogue, (id) => id !== "rice")).not.toHaveProperty("1-0");
+    expect(iconsFor(list, catalogue, () => false)).toEqual({});
   });
 
   it("asks for dates of what was bought and goes off", () => {

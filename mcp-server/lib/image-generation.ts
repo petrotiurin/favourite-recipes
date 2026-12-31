@@ -5,8 +5,10 @@ import { asRecord } from "./narrow.ts";
 import type { DishPromptInput, ReaderUsage } from "./types/photos.ts";
 import type { DishSubject } from "./types/recipe.ts";
 import type { TraceLink } from "./types/chat.ts";
+import type { CatalogueEntry } from "../../shared/catalogue.ts";
 
 const GENERATION_TIMEOUT_MS = 120_000; // Muse usually answers in 10-20s; leave room for slow runs
+const ICON_TIMEOUT_MS = 45_000; // Flare answers in about 10s, and a commit waits for it
 const MAX_PROMPT_INGREDIENTS = 20;
 const MAX_TRACED_IMAGE = 4 * 1024 * 1024; // a larger photo is described in the trace, not uploaded to it
 
@@ -50,7 +52,7 @@ export async function generateDishImage(recipe: DishSubject, { link, source }: {
   });
   const gen = trace.generation({ name: "generate-image", model: config.imageModel, input: prompt });
   try {
-    const { bytes, usage, servedModel, provider } = await requestImage(prompt);
+    const { bytes, usage, servedModel, provider } = await requestImage({ model: config.imageModel, prompt });
     gen.end({ output: tracedImage(bytes), usage, servedModel, metadata: { provider, bytes: bytes.length } });
     trace.finish(`photo generated (${bytes.length} bytes)`);
     return bytes;
@@ -61,6 +63,47 @@ export async function generateDishImage(recipe: DishSubject, { link, source }: {
   }
 }
 
+/** The icon prompt: one fixed style for every ingredient, the one the first set was made with, so a new icon matches it. */
+export function iconPrompt({ name, section }: Pick<CatalogueEntry, "name" | "section">) {
+  return (
+    `Realistic studio product photograph of ${name}, a cooking ingredient${section ? ` (${section})` : ""}, shown the way it is easiest to recognise: ` +
+    "fresh food as it is bought, powders and grains heaped in a small plain bowl, sauces and liquids in a plain unlabelled bottle or jar. " +
+    "One single subject, centred, filling about 85% of a square frame, seen from slightly above, soft even daylight, natural true-to-life colour, " +
+    "crisp edges, recognisable at very small size. No text, no lettering, no brand, no labels, no props, no hands. " +
+    "Isolated cut-out on a fully transparent background, no shadow."
+  );
+}
+
+/** Generates an ingredient's icon (lib/ingredient-icons.ts) and returns the raw image bytes. */
+export async function generateIngredientIcon(entry: Pick<CatalogueEntry, "name" | "section">): Promise<Buffer> {
+  if (!config.openrouterKey) throw new Error("image generation isn't set up on the server (OPENROUTER_API_KEY is missing)");
+  const prompt = iconPrompt(entry);
+  const trace = startTrace({ name: "generate-ingredient-icon", model: config.iconModel, tags: ["image"], input: entry.name });
+  const gen = trace.generation({ name: "generate-image", model: config.iconModel, input: prompt });
+  try {
+    const { bytes, usage, servedModel, provider } = await requestImage(
+      { model: config.iconModel, prompt, background: "transparent", quality: "low", size: "1024x1024", output_format: "png" },
+      ICON_TIMEOUT_MS
+    );
+    gen.end({ output: tracedImage(bytes), usage, servedModel, metadata: { provider, bytes: bytes.length } });
+    trace.finish(`icon generated (${bytes.length} bytes)`);
+    return bytes;
+  } catch (err) {
+    gen.end({ error: errorMessage(err) });
+    trace.finish(`failed: ${errorMessage(err)}`.slice(0, 200));
+    throw err;
+  }
+}
+
+interface ImageRequest {
+  model: string;
+  prompt: string;
+  background?: "transparent";
+  quality?: "low";
+  size?: string;
+  output_format?: "png";
+}
+
 interface GeneratedImage {
   bytes: Buffer;
   usage: ReaderUsage | undefined;
@@ -68,17 +111,17 @@ interface GeneratedImage {
   provider?: string;
 }
 
-async function requestImage(prompt: string): Promise<GeneratedImage> {
+async function requestImage(request: ImageRequest, timeoutMs = GENERATION_TIMEOUT_MS): Promise<GeneratedImage> {
   let res;
   try {
     res = await fetch("https://openrouter.ai/api/v1/images", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.openrouterKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: config.imageModel, prompt }),
-      signal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    throw new Error(asRecord(err)?.name === "TimeoutError" ? `${config.imageModel} took longer than ${GENERATION_TIMEOUT_MS / 1000}s` : errorMessage(err));
+    throw new Error(asRecord(err)?.name === "TimeoutError" ? `${request.model} took longer than ${timeoutMs / 1000}s` : errorMessage(err));
   }
   const body = asRecord(await res.json().catch((): unknown => null));
   const message = asRecord(body?.error)?.message;

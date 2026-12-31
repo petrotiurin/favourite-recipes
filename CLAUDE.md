@@ -54,6 +54,7 @@ symptoms mapped to their causes (`references/symptoms.md`). Add a symptom there 
 ```
 recipes/            source of truth: one .md file per recipe (frontmatter + body)
 images/recipes/     source of truth: one hero image per recipe
+images/ingredients/ one icon per catalogue item (<id>.webp, 192px, transparent), for the kitchen check and the list; the MCP server makes a new item's in the commit that adds it
 data/ingredients.json the ingredient catalogue: one entry per thing we buy (list name, aisle, shopping unit, conversions, aliases); written by the MCP server
 use-by.json         the last delivery's use-by dates and what's frozen, per catalogue item; written by the MCP server (.claude/rules/use-by.md)
 data/at-home.json   the last kitchen check's answer per catalogue item, for the next one's guess; written by the MCP server (docs/guided-week.md)
