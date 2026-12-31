@@ -9,6 +9,7 @@ import { keysFor, load, save } from "../lib/shopping-state.ts";
 import { afterSave, changedIds, loadUseByLocal, savePayload, saveUseByLocal, shownEntry, tabRows, withEdit, type UseByLocal, type UseByProps } from "../lib/use-by-tab.ts";
 import { currentUseBy, localWeek, type SavedDelivery, type WeekProps } from "../lib/week-local.ts";
 import DateSheet, { openPicker } from "./DateSheet.tsx";
+import FoodIcon from "./FoodIcon.tsx";
 import Icon from "./Icon.tsx";
 import SaveBar, { StatusLine } from "./SaveBar.tsx";
 import Toast from "./Toast.tsx";
@@ -18,13 +19,15 @@ export interface UseByPageProps {
   useBy: UseByProps | null;
   /** The ordered items that go off (datableItems). */
   ordered: { id: string; name: string }[];
+  /** Catalogue id -> its icon's address; an item without one shows its first letter. */
+  icons?: Record<string, string>;
   api: string | null;
 }
 
 type Notice = { text: string; error?: boolean } | null;
 const none: UseByLocal = { saved: {}, draft: {} };
 
-export default function UseBy({ week, useBy: built, ordered, api }: UseByPageProps) {
+export default function UseBy({ week, useBy: built, ordered, icons = {}, api }: UseByPageProps) {
   const [ready, setReady] = useState(false);
   const [today, setToday] = useState("");
   const [useBy, setUseBy] = useState<UseByProps | null>(built);
@@ -66,7 +69,7 @@ export default function UseBy({ week, useBy: built, ordered, api }: UseByPagePro
   if (adding && canAdd && week) {
     return (
       <AddDates
-        items={missing} today={today} api={api} draftKey={`use-by-typed:${week.version}`} first={state !== "dates"}
+        items={missing} icons={icons} today={today} api={api} draftKey={`use-by-typed:${week.version}`} first={state !== "dates"}
         onCancel={useBy ? () => setAdding(false) : undefined}
         onSaved={(delivered, rows) => {
           const kept = current?.rows.map((r) => ({ id: r.id, name: r.name, ...shownEntry(r, { ...local, draft: {} }) })) ?? [];
@@ -89,7 +92,7 @@ export default function UseBy({ week, useBy: built, ordered, api }: UseByPagePro
       {notice?.error && <StatusLine {...notice} />}
       <Toast text={notice && !notice.error ? notice.text : null} onDone={() => setNotice(null)} />
       {useBy ? (
-        <Dates useBy={useBy} today={today} api={api} local={local} onLocal={(l) => { setLocal(l); saveUseByLocal(useBy.version, l); }} onNotice={setNotice} />
+        <Dates useBy={useBy} icons={icons} today={today} api={api} local={local} onLocal={(l) => { setLocal(l); saveUseByLocal(useBy.version, l); }} onNotice={setNotice} />
       ) : (
         <p class="shopping-empty">No dates yet. They appear here after a delivery.</p>
       )}
@@ -102,13 +105,14 @@ export default function UseBy({ week, useBy: built, ordered, api }: UseByPagePro
 
 interface DatesProps {
   useBy: UseByProps;
+  icons: Record<string, string>;
   today: string;
   api: string;
   local: UseByLocal;
   onLocal: (local: UseByLocal) => void;
   onNotice: (notice: Notice) => void;
 }
-function Dates({ useBy, today, api, local, onLocal, onNotice }: DatesProps) {
+function Dates({ useBy, icons, today, api, local, onLocal, onNotice }: DatesProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const rows = tabRows(useBy.rows, local, today);
@@ -142,12 +146,12 @@ function Dates({ useBy, today, api, local, onLocal, onNotice }: DatesProps) {
             {g.list.map(({ row, entry, changed: dirty, state }) => (
               <li class={`ub-row${dirty ? " is-changed" : ""}`} key={row.id} data-item={row.id}>
                 <button type="button" class="ub-open" onClick={() => setOpen(row.id)}>
-                  <span class={`ub-mark${state === "soon" || state === "expired" ? ` is-${state}` : ""}`} title={useByLabel(entry, today) ?? undefined}>
-                    <Icon name={state === "expired" ? "expired" : state === "soon" ? "clock" : state === "frozen" ? "snowflake" : "calendar"} />
-                  </span>
-                  <span class="ub-name">{row.name}</span>
+                  <FoodIcon name={row.name} src={icons[row.id]} />
+                  <span class="ub-name"><span>{row.name}</span>{dirty && <span class="unsaved-dot" aria-label="not saved yet" role="img" />}</span>
+                  {(state === "soon" || state === "expired") && (
+                    <span class={`ub-mark is-${state}`} title={useByLabel(entry, today) ?? undefined}><Icon name={state === "soon" ? "clock" : "expired"} /></span>
+                  )}
                   <span class="ub-day">{state === "frozen" ? "" : dayLabel(entry.use_by, today)}</span>
-                  {dirty && <span class="unsaved-dot" aria-label="not saved yet" role="img" />}
                 </button>
                 <button type="button" class="ub-freeze" data-freeze={row.id} aria-pressed={entry.frozen ? "true" : "false"} aria-label={`${row.name}, frozen`} onClick={() => edit(row.id, { use_by: entry.use_by, ...(entry.frozen ? {} : { frozen: true as const }) })}>
                   <Icon name="snowflake" />
@@ -167,6 +171,7 @@ function Dates({ useBy, today, api, local, onLocal, onNotice }: DatesProps) {
 
 interface AddDatesProps {
   items: { id: string; name: string }[];
+  icons: Record<string, string>;
   today: string;
   api: string;
   draftKey: string;
@@ -175,7 +180,7 @@ interface AddDatesProps {
   onCancel?: () => void;
   onSaved: (delivered: string, rows: UseByProps["rows"]) => void;
 }
-function AddDates({ items, today, api, draftKey, first, onCancel, onSaved }: AddDatesProps) {
+function AddDates({ items, icons, today, api, draftKey, first, onCancel, onSaved }: AddDatesProps) {
   const [dates, setDates] = useState<Record<string, string>>(() => load(draftKey, {}));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,6 +209,7 @@ function AddDates({ items, today, api, draftKey, first, onCancel, onSaved }: Add
       <ul class="ub-rows">
         {items.map((i) => (
           <li class="ub-row" key={i.id} data-item={i.id}>
+            <FoodIcon name={i.name} src={icons[i.id]} />
             <span class="ub-name">{i.name}</span>
             <label class={`ub-date${dates[i.id] ? " is-set" : ""}`}>
               <span class="ub-date-face" aria-hidden="true"><Icon name="calendar" />{dates[i.id] ? dayLabel(dates[i.id], today) : "Add date"}</span>

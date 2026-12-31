@@ -104,7 +104,7 @@ The **house** tells how much of an item is at home:
 Others: **arrow out of a box** (opens in another app or site), **arrow** (goes to another page), **check** (done, saved), **− / +** (fewer / more), **undo arrow** (drop unsaved changes), **person** (sign in),
 **×** (close or drop), **thumbs** (feedback).
 
-**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week and on the use-by page, each with
+**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week, and before the date on the use-by page (only soon and expired there; the row opens with its food icon), each with
 its label as `title` and `aria-label`; no new hues, only these tokens:
 
 | Icon | Meaning |
@@ -126,7 +126,7 @@ gets a line here.
 
 - **Tile**: the one recipe tile (see "One tile").
 - **Plain rows** (`.plain-group`, `.plain-rows`): a serif heading with its count, then rows straight on the page divided by `--line`: name left, one
-  muted fact right. No box around them. The list (each row opens with its food icon), the dates.
+  muted fact right. No box around them. The list and the dates; each row opens with its food icon.
 - **Card** (the chat's review cards): `--surface`, 1px `--border`, 14px radius, rows divided by `--line`.
 - **Toast** (`.toast`): a word that something worked, over the page, gone by itself. Errors stay on the page (Status line).
 - **Week card** (`.week-card`): `--current-soft`, 14px radius, a serif heading, one line, one primary button. `.is-quiet` is one row with an icon and an
