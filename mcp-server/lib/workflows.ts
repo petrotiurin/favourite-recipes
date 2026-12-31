@@ -57,7 +57,7 @@ export const WORKFLOWS: Record<WorkflowName, Workflow> = {
   "ocado-shop": {
     title: "Fill the Ocado basket",
     description:
-      "Fill the Ocado basket from the shopping list's \"To buy\" items with Claude in Chrome: favourites first, then search with " +
+      "Fill the Ocado basket from the shopping list's \"To buy\" items with Claude in Chrome: the family's \"Actual Favourites\" list first, then search with " +
       "the star cutoff and the family's product rules (free range chicken, lactose-free yoghurt…), never checks out.",
     request: "Anything on top of the shopping list (\"also 2 more avocados\", \"skip the pecans\"), or a pasted list instead of it.",
     text: read("ocado-shop"),

@@ -14,7 +14,7 @@ Use this when the user asks you to order the shopping ("the kitchen check is don
    - `READY TO ORDER`: go on.
    - `NOT READY`: don't order. Tell the user why (the line says) and wait. If they say to order anyway, do, from "To buy".
    - `ALREADY ORDERED` or `DELIVERED`: don't order again. Say so.
-2. **Fill the basket** with exactly what is under "To buy", at the shop the user names (Ocado if they don't), by the rules below. For the shop's own favourites and products, read `get_workflow_guide({ name: "ocado-shop" })` or `"sainsburys-shop"`: the product choices there apply to you too, the browser tips may not.
+2. **Fill the basket** with exactly what is under "To buy", at the shop the user names (Ocado if they don't), by the rules below. For the shop's own favourites (at Ocado: the "Actual Favourites" list, never the default Favourites) and products, read `get_workflow_guide({ name: "ocado-shop" })` or `"sainsburys-shop"`: the product choices there apply to you too, the browser tips may not.
 3. **Stop and report** (the last section). Never go to checkout.
 4. **After the confirmation email** ("your order is confirmed" or similar; the user has checked the basket and paid): call `mark_ordered({ ordered_on: "YYYY-MM-DD" })` with the day of that email. This is what tells the site the order is placed, so don't call it when only the basket is filled. If it refuses the date, the email is about an older order: leave it.
 5. **The day after the delivery**: follow `get_workflow_guide({ name: "use-by" })` to record the use-by dates from the delivery emails. Those dates close the week on the site.

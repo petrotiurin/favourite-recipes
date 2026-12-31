@@ -14,11 +14,15 @@ Browser flow with **Claude in Chrome** (`mcp__claude-in-chrome__*`; load the too
 
 ## Favourites first (always start here, and it is enforced)
 
-Navigate **straight to https://www.ocado.com/favorites** (not search) and match list items against the favourites before searching anything. A favourite that fits the item is bought as-is (no price/rating comparison), unless it breaks a non-negotiable below. Past mistake: picks made from a half-read favourites list (cod, strawberries, panko were favourites but got bought from search). So the inventory below is a hard gate, not a tip.
+**"Favourites" in this guide always means the shopping list the family made in their Ocado account, called "Actual Favourites"**, never Ocado's default Favourites page (https://www.ocado.com/favorites). Ocado adds everything we buy to the default page after each shop, so it is full of things we didn't like: being on it, or carrying its "In your Favourites" label, says nothing about whether we want a product.
 
-**Before step 1: close any popup.** The favourites page can open with a modal/popup over it (it throws the scrape off: the list behind it may not load or scroll). Take a screenshot first; if there is a popup, click its close button (X / "Close" / "No thanks"), then confirm it is gone and the product cards are visible before scraping. Same for the trolley and search pages. Choose the least-committal option on cookie/consent banners (decline non-essential).
+Open "Actual Favourites" first (not search): find it by name under "All Shopping Lists" in the account. Check that the breadcrumb says "All Shopping Lists > Actual Favourites" before reading any products. If you can't find it or it is empty, stop and ask the user; don't fall back to the default Favourites. **Never click "Add all"** in the "List summary" box: it puts the whole list in the basket.
 
-**Step 1: load the whole favourites list into `window.favs`.** The page is a long virtualised list, so scroll it in steps and collect every card's name until the count stops growing for several steps (this helper runs un-awaited; poll `window.favDone`):
+Match list items against the favourites before searching anything. A favourite that fits the item is bought as-is (no price/rating comparison), unless it breaks a non-negotiable below. Past mistake: picks made from a half-read favourites list (cod, strawberries, panko were favourites but got bought from search). So the inventory below is a hard gate, not a tip.
+
+**Before step 1: close any popup.** The page can open with a modal/popup over it (it throws the scrape off: the list behind it may not load or scroll). Take a screenshot first; if there is a popup, click its close button (X / "Close" / "No thanks"), then confirm it is gone and the product cards are visible before scraping. Same for the trolley and search pages. Choose the least-committal option on cookie/consent banners (decline non-essential).
+
+**Step 1: load the whole "Actual Favourites" list into `window.favs`.** The page can be a long virtualised list, so scroll it in steps and collect every card's name until the count stops growing for several steps (this helper runs un-awaited; poll `window.favDone`). If it collects nothing although products are visible, the cards' selectors differ on this page: adapt them, and make sure you don't collect products from recommendation rows outside the list:
 
 ```js
 window.favs = {}; window.favDone = false;
@@ -32,15 +36,15 @@ window.favs = {}; window.favDone = false;
   window.favDone = true; })();
 ```
 
-Scroll back to the top and run it a second time: the two counts must match. Tool output is cut at ~800 characters and the page may block some strings, so never print the whole list: read it back in slices (`Object.keys(window.favs).slice(0, 40).join(' ; ')`, then 40-80, ...) until you have seen **every** name, and say the count (e.g. "188 favourites loaded").
+Scroll back to the top and run it a second time: the two counts must match each other and the "N items" in the "List summary" box (if that number is higher, find out why before going on: products not loaded yet, or a product on the list more than once). Tool output is cut at ~800 characters and the page may block some strings, so never print the whole list: read it back in slices (`Object.keys(window.favs).slice(0, 40).join(' ; ')`, then 40-80, ...) until you have seen **every** name, and say the count (e.g. "90 favourites loaded").
 
 **Step 2: a decision table before anything is added.** For EVERY "To buy" item, search the full inventory by keyword (e.g. `Object.keys(window.favs).filter(n => /cod|haddock|fish/i.test(n))`, with the item's synonyms: strawberr, panko|breadcrumb, chia, cheddar...) and write down one line per item: `item → favourite "X"` or `item → no favourite (keywords tried: ...)`. Only items with "no favourite" may go to search. Do the table in your reply to yourself before the first Add; never decide a favourite doesn't exist from a truncated or partly seen list.
 
-**Step 3: favourites cards win on search too.** If a search result card carries "In your Favourites", it is a favourite: buy it as-is, as above.
+**Step 3: ignore the "In your Favourites" label on search.** It comes from Ocado's default Favourites. A search result is a favourite only if its name is in `window.favs` (then buy it as-is, as above); any other goes through the picking rules like the rest.
 
-**Step 4: the report must show the gate was passed**: first line "Favourites checked: N loaded, every list item matched against them", and name which items came from favourites vs search only when the user needs to know (unavailable favourites, as below).
+**Step 4: the report must show the gate was passed**: first line "Actual Favourites checked: N loaded, every list item matched against them", and name which items came from favourites vs search only when the user needs to know (unavailable favourites, as below).
 
-Add items on the favourites page with the Add button, then the "+" stepper for quantities.
+Add items on the "Actual Favourites" page with each product's own Add button (not "Add all"), then the "+" stepper for quantities.
 
 **Unavailable favourites:** a favourite can be out of stock or unavailable for the selected delivery date (the card shows "Out of stock" / "Show alternatives" instead of Add). Then the item falls back to search and the picking rules, and it **must be highlighted in the report** as "favourite unavailable, replaced by X". The non-negotiables still apply: if one of those favourites is unavailable, don't substitute, ask the user.
 
