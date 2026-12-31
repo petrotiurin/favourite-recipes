@@ -78,6 +78,11 @@ gets it; `<` is escaped). The chat (`src/lib/chat/app.ts`) reads it to tell `/ch
 `styles/style.css` is the one stylesheet, imported by `Layout.astro` so Astro bundles it (minified, hashed name, in the same order). Nothing may link
 it by name. The build (`astro build`) runs in GitHub Actions before deploy; whatever it adds must still produce static files for Pages.
 
+**Ingredient icons.** Any list of ingredients outside a recipe opens each row with `FoodIcon.tsx` (`design.md`, "Ingredients come with their icon"); never in a
+recipe's ingredient list or steps. The page passes the addresses as a prop, from `iconsById(ids)` or `getWeek`'s `icons` (`src/lib/site-data.ts`), so the browser
+never asks for a missing file; an item with no icon yet shows its first letter. The files are `images/ingredients/<catalogue id>.webp`, made by the server
+(`mcp-server/lib/ingredient-icons.ts`): don't add another icon set or generate them by hand.
+
 **Photos.** Pages never point at `images/recipes/` directly: `Photo.astro` (`src/lib/photos.ts` finds the file from `image:`) makes sized WebP copies with `srcset`
 (docs/typescript-migration.md 4.13); a missing photo fails the build. The originals are still published for the chat's cards and outside links.
 The CI image cache is `node_modules/.astro/assets` (`ASTRO_CACHE_DIR` moves it; tests that build the site set it).

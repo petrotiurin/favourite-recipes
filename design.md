@@ -21,6 +21,9 @@ to cook next.
 - **One tile.** A recipe looks the same wherever it's listed (home grid, next week, chat cards): square photo, kicker, serif
   name, "20 min · 412 kcal". No feature slots or special layouts. The one mark a tile carries is its first use-by (this week's and
   next week's recipes): a small square tab on the photo's corner, an icon and "Mon 7".
+- **Ingredients come with their icon, except in a recipe.** Wherever ingredients are listed as things you have, buy or keep (the kitchen check, the
+  shopping list, the use-by dates, anything new like them), each row opens with its **food icon**. A recipe's ingredient list and steps stay plain
+  text: there you read amounts while cooking. An ingredient named inside a sentence stays text too.
 - **Icons over words, but never a puzzle.** Prefer an icon plus a number to a sentence. Keep one short hint where a gesture
   isn't obvious, and give every icon-only control an `aria-label`.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.
