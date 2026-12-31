@@ -17,6 +17,10 @@ const AT_HOME_FILE = path.join(ROOT, "data", "at-home.json");
 const CATALOGUE_FILE = path.join(ROOT, "data", "ingredients.json");
 const ICONS_DIR = path.join(ROOT, "images", "ingredients");
 
+const hasIcon = (id: string) => fs.existsSync(path.join(ICONS_DIR, `${id}.webp`));
+/** Catalogue id -> the address of its icon, for the ids that have one. */
+export const iconsById = (ids: string[]): Record<string, string> => Object.fromEntries(ids.filter(hasIcon).map((id) => [id, `images/ingredients/${id}.webp`]));
+
 /** A recipe as the pages read it: its frontmatter (validated by the recipes collection, src/content.config.ts) plus `body` (the Markdown), `file` and the collection `entry` (what Astro renders the Markdown from). */
 export type Recipe = RecipeFrontmatter & { body: string; file: string; entry: CollectionEntry<"recipes"> };
 
@@ -88,6 +92,6 @@ export function getWeek(allRecipes: Recipe[]) {
   if (!shopping) return { useBy, shopping: null, week: null, guess: {}, icons: {} };
   const memory = loadAtHome(fs.existsSync(AT_HOME_FILE) ? fs.readFileSync(AT_HOME_FILE, "utf8") : null, (message) => console.warn(message));
   const guess = guessFor(shopping.list, memory, getCatalogue(), useBy?.delivered ?? null);
-  const icons = iconsFor(shopping.list, getCatalogue(), (id) => fs.existsSync(path.join(ICONS_DIR, `${id}.webp`)));
+  const icons = iconsFor(shopping.list, getCatalogue(), hasIcon);
   return { useBy, shopping, guess, icons, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
 }

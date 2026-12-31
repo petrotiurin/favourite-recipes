@@ -21,6 +21,9 @@ to cook next.
 - **One tile.** A recipe looks the same wherever it's listed (home grid, next week, chat cards): square photo, kicker, serif
   name, "20 min · 412 kcal". No feature slots or special layouts. The one mark a tile carries is its first use-by (this week's and
   next week's recipes): a small square tab on the photo's corner, an icon and "Mon 7".
+- **Ingredients come with their icon, except in a recipe.** Wherever ingredients are listed as things you have, buy or keep (the kitchen check, the
+  shopping list, the use-by dates, anything new like them), each row opens with its **food icon**. A recipe's ingredient list and steps stay plain
+  text: there you read amounts while cooking. An ingredient named inside a sentence stays text too.
 - **Icons over words, but never a puzzle.** Prefer an icon plus a number to a sentence. Keep one short hint where a gesture
   isn't obvious, and give every icon-only control an `aria-label`.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.
@@ -104,7 +107,7 @@ The **house** tells how much of an item is at home:
 Others: **arrow out of a box** (opens in another app or site), **arrow** (goes to another page), **check** (done, saved), **− / +** (fewer / more), **undo arrow** (drop unsaved changes), **person** (sign in),
 **×** (close or drop), **thumbs** (feedback).
 
-**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week and on the use-by page, each with
+**Use-by marks** (`docs/use-by.md`), before an ingredient on recipes in this week or next week, and before the date on the use-by page (only soon and expired there; the row opens with its food icon), each with
 its label as `title` and `aria-label`; no new hues, only these tokens:
 
 | Icon | Meaning |
@@ -126,7 +129,7 @@ gets a line here.
 
 - **Tile**: the one recipe tile (see "One tile").
 - **Plain rows** (`.plain-group`, `.plain-rows`): a serif heading with its count, then rows straight on the page divided by `--line`: name left, one
-  muted fact right. No box around them. The list (each row opens with its food icon), the dates.
+  muted fact right. No box around them. The list and the dates; each row opens with its food icon.
 - **Card** (the chat's review cards): `--surface`, 1px `--border`, 14px radius, rows divided by `--line`.
 - **Toast** (`.toast`): a word that something worked, over the page, gone by itself. Errors stay on the page (Status line).
 - **Week card** (`.week-card`): `--current-soft`, 14px radius, a serif heading, one line, one primary button. `.is-quiet` is one row with an icon and an

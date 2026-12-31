@@ -259,6 +259,19 @@ describe("the shopping page", () => {
 });
 
 describe("the use-by page", () => {
+  it("draws each item's icon, or its first letter, and marks only the dates that need it", () => {
+    signIn();
+    const icons = { milk: "images/ingredients/milk.webp" };
+    mount(page({ icons }));
+    const tile = (id: string) => q(`[data-item="${id}"] .food-icon`)!;
+    expect(tile("milk").querySelector("img")!.getAttribute("src")).toBe("images/ingredients/milk.webp");
+    expect(tile("chicken").textContent).toBe("C");
+    expect(qa(".ub-mark").map((m) => m.closest("li")!.dataset.item)).toEqual(["spinach"]);
+    act(() => render(null, root));
+    history.replaceState(null, "", "/#add");
+    mount(page({ icons: { eggs: "images/ingredients/eggs.webp" } }));
+    expect(tile("eggs").querySelector("img")!.getAttribute("src")).toBe("images/ingredients/eggs.webp");
+  });
   const page = (over: Partial<Parameters<typeof UseBy>[0]> = {}) => <UseBy week={week({ state: "dates" })} useBy={useBy} ordered={[{ id: "milk", name: "Milk" }, { id: "eggs", name: "Eggs" }]} api={`${API}use-by`} {...over} />;
   it("asks a visitor to sign in", () => {
     mount(page());

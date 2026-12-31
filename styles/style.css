@@ -4123,7 +4123,7 @@ a.text-button {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-height: 2.9rem;
+  min-height: 50px;
   padding: 0;
   border: 0;
   background: none;
@@ -4131,10 +4131,6 @@ a.text-button {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.ub-open .ub-mark {
-  color: var(--text-muted);
 }
 
 .ub-open .ub-mark.is-soon {

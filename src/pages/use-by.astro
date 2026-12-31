@@ -7,9 +7,11 @@ import AccountButton from "../islands/SignIn.tsx";
 import UseBy from "../islands/UseBy.tsx";
 import { useByApi } from "../lib/env.ts";
 import { datableItems } from "../lib/shopping.ts";
-import { getCatalogue, getRecipes, getWeek } from "../lib/site-data.ts";
+import { getCatalogue, getRecipes, getWeek, iconsById } from "../lib/site-data.ts";
 
 const { shopping, week, useBy } = getWeek(await getRecipes());
+const ordered = shopping ? datableItems(shopping.list, getCatalogue()) : [];
+const icons = iconsById([...(useBy?.rows ?? []), ...ordered].map((i) => i.id));
 const api = useByApi();
 ---
 <Layout title="Use-by dates — Our Favourite Recipes" bodyClass="shopping-page" pageContext={{ page: "use-by" }}>
@@ -18,6 +20,6 @@ const api = useByApi();
       <a class="back-link" href="index.html"><Icon name="back" />All recipes</a>
       <div class="shop-account">{api && <AccountButton client:load />}</div>
     </div>
-    <UseBy client:load week={week} useBy={useBy} ordered={shopping ? datableItems(shopping.list, getCatalogue()) : []} api={api} />
+    <UseBy client:load week={week} useBy={useBy} ordered={ordered} icons={icons} api={api} />
   </main>
 </Layout>
