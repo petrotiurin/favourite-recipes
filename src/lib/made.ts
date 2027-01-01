@@ -20,7 +20,7 @@ export function itemsMade(uses: readonly RecipeUse[], week: WeekProps | null): S
   return madeItems(uses, (slug) => madeNow(slug, built.get(slug) ?? false), !!week && localWeek(week).state === "dates");
 }
 
-/** Shows what was saved from here on this week's tiles (Tile.astro writes the rest). Their order waits for the build. */
+/** Shows what was saved from here on this week's tiles (Tile.astro writes the rest): paler, and after everything still to cook, as the build orders them (indexOrder). */
 export function markMade(root: ParentNode, uses: readonly RecipeUse[]): void {
   for (const u of uses) {
     if (u.next) continue;
@@ -30,4 +30,9 @@ export function markMade(root: ParentNode, uses: readonly RecipeUse[]): void {
     tile.classList.toggle("is-made", made);
     tile.querySelector<HTMLElement>(".tile-made")!.hidden = !made;
   }
+  const tiles = [...root.querySelectorAll<HTMLElement>(".tile.is-current")];
+  const isMade = (t: HTMLElement) => t.classList.contains("is-made");
+  const ordered = [...tiles.filter((t) => !isMade(t)), ...tiles.filter(isMade)];
+  if (ordered.every((t, i) => t === tiles[i])) return;
+  tiles.at(-1)!.after(...ordered); // still before the rest of the book
 }
