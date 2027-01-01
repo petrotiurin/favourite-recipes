@@ -3,7 +3,7 @@
 // build writes nothing for it (who is signed in is only known in the browser).
 import { useLayoutEffect, useState } from "preact/hooks";
 import { localToday, type RecipeUse } from "../../shared/use-by-state.ts";
-import { itemsMade } from "../lib/made.ts";
+import { itemsMade, markMade } from "../lib/made.ts";
 import { museMessage } from "../lib/agent-messages.ts";
 import { auth } from "../lib/auth.ts";
 import { useHydrated } from "../lib/hydrated.ts";
@@ -35,6 +35,10 @@ export default function WeekCard({ week, useBy, uses = [] }: WeekCardProps) {
       }),
     [],
   );
+  // what was saved as made from here shows on the tiles before the site has it
+  useLayoutEffect(() => {
+    if (editor) markMade(document, uses);
+  }, [editor]);
   const message = notice && <StatusLine text={notice.text} error={notice.error} />;
   if (!editor) return <div class="week-cards">{message}</div>;
   const dates = currentUseBy(useBy, week);

@@ -161,15 +161,15 @@ optional lines don't count; when no line counts, nothing is shown.
 
 ## Made already
 
-An editor ticks **Made** under this week's tiles on the home page (`src/islands/Made.tsx`, one Save, `POST /made`): `made: true` in the recipe's
-frontmatter, so the whole family sees it. Leaving this week, or the week switch, drops it.
+An editor taps **We've made this** after the last step of a recipe of this week (`src/islands/Made.tsx`, `POST /made`; one tap is one save, with Undo in the
+same place): `made: true` in the recipe's frontmatter, so the whole family sees it. Ticks under the tiles were tried first: too much clutter on the home page. Leaving this week, or the week switch, drops it.
 
-- **A made recipe** has no first use-by (tile and calories line) and goes after everything still to cook. Its ingredient lines keep their marks: they are
+- **A made recipe** is paler on the home page (photo faded, words in muted ink, no extra mark; a screen reader hears "made this week"), has no first use-by (tile and calories line) and goes after everything still to cook. Its ingredient lines keep their marks: they are
   about the food, not the recipe.
 - **An item** leaves "Use first" (home line, use-by page) once every recipe of this week that uses it is made (`madeItems` in `shared/use-by-state.ts`);
   the use-by page lists it under "In recipes you've made". An item no recipe uses stays: nothing says it is gone. Optional lines don't count.
 - **Next week's recipes** keep an item only when the delivery was for their list; before that, theirs is still to be bought.
-- Still no "used up": a tick is about a recipe, and says nothing about leftovers.
+- Still no "used up": it is about a recipe, and says nothing about leftovers.
 
 ## Site: changing the dates
 

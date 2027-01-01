@@ -55,7 +55,7 @@ const imagePathFor = (slug: string, ext = "jpg") => `images/recipes/${slug}.${ex
 export const pageUrl = (slug: string) => `${config.siteUrl}/recipes/${slug}.html`;
 
 export class UserError extends Error {}
-/** Ticks the home page can't save: bad JSON (400), or a page from before this week changed (409). */
+/** A "made" the site can't save: bad JSON (400), or a page from before this week changed (409). */
 export class MadeError extends UserError {
   declare status: number;
   constructor(message: string, status: number) {
@@ -478,7 +478,7 @@ export async function setWeekRecipes(slugs: string[], week: Week, add: boolean, 
 }
 
 /**
- * The ticks on the home page (api/made.ts): which of this week's recipes have been cooked ({ slug: true | false }), in one commit. All or nothing: a slug
+ * "We've made this" on a recipe page (api/made.ts): which of this week's recipes have been cooked ({ slug: true | false }), in one commit. All or nothing: a slug
  * that isn't in this week (any more) refuses the lot with a 409.
  */
 export async function setMadeFromPage(input: unknown, caller: Caller | null | undefined): Promise<SetMadeResult> {
@@ -488,7 +488,7 @@ export async function setMadeFromPage(input: unknown, caller: Caller | null | un
   const cs = new ChangeSet();
   const week = new Map((await listRecipes(cs)).filter((r) => r.current).map((r) => [r.slug, r]));
   const gone = entries.filter(([slug]) => !week.has(slug)).map(([slug]) => slug);
-  if (gone.length) throw new MadeError(`${gone.join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in this week any more. Reload the page and tick again.`, 409);
+  if (gone.length) throw new MadeError(`${gone.join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in this week any more. Reload the page.`, 409);
   const changed: string[] = [];
   for (const [slug, made] of entries) {
     if (!!week.get(slug)!.made === made) continue;
@@ -499,7 +499,7 @@ export async function setMadeFromPage(input: unknown, caller: Caller | null | un
     changed.push(slug);
   }
   const words = changed.map((slug) => `${week.get(slug)!.title} (${(input as Record<string, boolean>)[slug] ? "made" : "not made"})`);
-  const commit = changed.length ? await cs.commit(`This week: ${changed.length > 2 ? `${changed.length} recipes ticked or unticked` : words.join(", ")}\n\nSaved from the home page.\n\n${words.join("\n")}`, caller) : null;
+  const commit = changed.length ? await cs.commit(`This week: ${changed.length > 2 ? `${changed.length} recipes made or not` : words.join(", ")}\n\nSaved from the site.\n\n${words.join("\n")}`, caller) : null;
   return { changed, made: Object.fromEntries(entries) as Record<string, boolean>, commit };
 }
 

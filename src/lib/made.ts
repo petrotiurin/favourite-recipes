@@ -1,51 +1,33 @@
-// The "Made" ticks under this week's tiles (islands/Made.tsx): one per recipe, one Save for all of them. A recipe that is made no longer counts for what to
-// use first (madeItems in shared/use-by-state.ts). The store belongs to the page: it is emptied when another page is swapped in (as next-servings.ts is).
-import { signal } from "@preact/signals";
+// "We've made this" on a recipe of this week (islands/Made.tsx). A made recipe is paler on the home page and no longer counts for what to use first
+// (madeItems in shared/use-by-state.ts). What was saved from this browser shows at once, until the site has it (a deploy takes a minute or so).
 import { madeItems, type RecipeUse } from "../../shared/use-by-state.ts";
 import { load, save } from "./shopping-state.ts";
 import { isFresh, localWeek, type WeekProps } from "./week-local.ts";
 
-/** slug -> made, for every recipe of this week. */
-export type Made = Record<string, boolean>;
-
 const KEY = "made-saved";
-/** Ticked or unticked, not saved yet. */
-export const ticked = signal<Made>({});
-/** The ticks as saved, once saved from this page. */
-export const savedMade = signal<Made | null>(null);
+type Saved = Record<string, { saved: string; made: boolean }>;
 
-export const resetMade = (): void => {
-  ticked.value = {};
-  savedMade.value = null;
-};
-if (typeof document !== "undefined") document.addEventListener("astro:before-swap", resetMade);
+const fresh = (): Saved => Object.fromEntries(Object.entries(load<Saved | null>(KEY, null) ?? {}).filter(([, s]) => typeof s?.made === "boolean" && isFresh(s.saved)));
 
-/** What the build knows: this week's recipes. */
-export const builtMade = (uses: readonly RecipeUse[]): Made => Object.fromEntries(uses.filter((u) => !u.next).map((u) => [u.slug, !!u.made]));
+/** Is the recipe made: as saved from here a moment ago, else as the build has it. */
+export const madeNow = (slug: string, built: boolean): boolean => fresh()[slug]?.made ?? built;
 
-/** The ticks as saved: from this browser until the site has them (or this week changed since), else the build's. */
-export function currentMade(built: Made): Made {
-  if (savedMade.value) return savedMade.value;
-  const s = load<{ saved: string; base: Made; made: Made } | null>(KEY, null);
-  if (s && isFresh(s.saved) && s.made && JSON.stringify(s.base) === JSON.stringify(built)) return s.made;
-  save(KEY, undefined);
-  return built;
-}
+export const keepMade = (slug: string, made: boolean): void => save(KEY, { ...fresh(), [slug]: { saved: new Date().toISOString(), made } });
 
-export function keepMade(built: Made, made: Made): void {
-  save(KEY, { saved: new Date().toISOString(), base: built, made });
-  savedMade.value = made;
-}
-
-/** One tap: back to what is saved is no change. */
-export function tick(saved: Made, slug: string): void {
-  const next = !(ticked.value[slug] ?? saved[slug]);
-  const { [slug]: _old, ...rest } = ticked.value;
-  ticked.value = next === saved[slug] ? rest : { ...rest, [slug]: next };
-}
-
-/** The delivered items only recipes made already needed, as saved. */
+/** The delivered items only recipes made already needed. */
 export function itemsMade(uses: readonly RecipeUse[], week: WeekProps | null): Set<string> {
-  const made = currentMade(builtMade(uses));
-  return madeItems(uses, (slug) => made[slug] === true, !!week && localWeek(week).state === "dates");
+  const built = new Map(uses.filter((u) => !u.next).map((u) => [u.slug, !!u.made]));
+  return madeItems(uses, (slug) => madeNow(slug, built.get(slug) ?? false), !!week && localWeek(week).state === "dates");
+}
+
+/** Shows what was saved from here on this week's tiles (Tile.astro writes the rest). Their order waits for the build. */
+export function markMade(root: ParentNode, uses: readonly RecipeUse[]): void {
+  for (const u of uses) {
+    if (u.next) continue;
+    const tile = root.querySelector<HTMLElement>(`.tile.is-current[data-slug="${u.slug}"]`);
+    if (!tile) continue;
+    const made = madeNow(u.slug, !!u.made);
+    tile.classList.toggle("is-made", made);
+    tile.querySelector<HTMLElement>(".tile-made")!.hidden = !made;
+  }
 }

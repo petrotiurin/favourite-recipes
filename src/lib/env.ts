@@ -26,7 +26,7 @@ export function stocktakeAuth(env: NodeJS.ProcessEnv = process.env): { supabaseU
 }
 
 /**
- * The backend's other page endpoints, next to /stocktake: /use-by (docs/use-by.md), /servings (the Next week page) and /made (the home page's ticks). Their URLs are derived from
+ * The backend's other page endpoints, next to /stocktake: /use-by (docs/use-by.md), /servings (the Next week page) and /made (a recipe of this week, cooked). Their URLs are derived from
  * STOCKTAKE_API_URL, so no new Actions variable. null on builds without the stocktake: they are for signed-in editors only, so there is none then.
  */
 function besideStocktake(name: string, env: NodeJS.ProcessEnv): string | null {

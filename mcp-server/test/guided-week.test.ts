@@ -193,7 +193,7 @@ test("/servings refuses strangers, nonsense and recipes that aren't on the list"
   assert.equal(github.commitLog.length, 0);
 });
 
-test("/made ticks this week's recipes in one commit; the dates know; a new week starts unticked", async () => {
+test("/made marks this week's recipes in one commit; the dates know; a new week starts with nothing made", async () => {
   for (const [slug, item] of [["tacos", "milk"], ["stew", "spinach"]]) {
     github.files.set(`recipes/${slug}.md`, Buffer.from(recipe(slug, slug).replace("next: true", "current: true").replace("name: milk, item: milk", `name: ${item}, item: ${item}`)));
   }

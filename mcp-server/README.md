@@ -99,7 +99,7 @@ Ranked by how well each one works in practice:
 
 ## Made endpoint
 
-`POST /made` is called by the home page. The signed-in editor sends `{ made: { slug: true | false } }` with the same token: which of this week's recipes have been cooked. One commit sets or drops `made: true` in those recipes' frontmatter. A slug that isn't in this week (any more) is a 409 and nothing is saved.
+`POST /made` is called by a recipe page of this week. The signed-in editor sends `{ made: { slug: true | false } }` with the same token: which of this week's recipes have been cooked. One commit sets or drops `made: true` in those recipes' frontmatter. A slug that isn't in this week (any more) is a 409 and nothing is saved.
 
 ## Use-by endpoint
 

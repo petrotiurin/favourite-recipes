@@ -5,7 +5,7 @@ import { MadeError, setMadeFromPage } from "../lib/recipes.ts";
 import { makeCaller } from "../lib/tools.ts";
 import { errorMessage } from "../lib/errors.ts";
 
-// The home page (on GitHub Pages) posts here: which of this week's recipes have been made ({ made: { slug: true | false } }). The editor is signed in
+// A recipe page of this week (on GitHub Pages) posts here: which of this week's recipes have been made ({ made: { slug: true | false } }). The editor is signed in
 // with Supabase Auth on the page; only EDITORS may save. One commit of those recipes' files (`made: true`).
 
 export function OPTIONS(request: Request) {

@@ -5,19 +5,14 @@ import Tile from "../components/Tile.astro";
 import WeekHead from "../components/WeekHead.astro";
 import Search from "../islands/Search.tsx";
 import WeekCard from "../islands/WeekCard.tsx";
-import MadeSave, { TileMade } from "../islands/Made.tsx";
-import { madeApi, stocktakeAuth } from "../lib/env.ts";
-import { builtMade } from "../lib/made.ts";
+import { stocktakeAuth } from "../lib/env.ts";
 import { getRecipes, getWeek, recipeFirstUseBy } from "../lib/site-data.ts";
-import { isThisWeek, isNextWeek } from "../lib/status.ts";
+import { isMade, isThisWeek, isNextWeek } from "../lib/status.ts";
 import { FILTER_COURSES, courseClasses, courseLabel, indexOrder } from "../lib/week.ts";
 
 const recipes = await getRecipes();
 const { shown, restStart } = indexOrder(recipes, recipeFirstUseBy);
 const { week, useBy, uses } = getWeek(recipes);
-// An editor ticks off what has been made this week.
-const api = madeApi();
-const made = builtMade(uses);
 ---
 <Layout title="Our Favourite Recipes" pageContext={{ page: "index", next_count: recipes.filter(isNextWeek).length }}>
   <SiteBar />
@@ -42,18 +37,9 @@ const made = builtMade(uses);
           {/* A divider marks where the rest of the book begins (hidden while filtering or searching). */}
           {i === restStart && i > 0 && <p class="tile-divider">The rest of the book</p>}
           {/* The "This week" heading names the section, so this week's kickers name the meal, in the accent ink. */}
-          {api && isThisWeek(r) ? (
-            <div class="tile-cell">
-              <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} useBy={recipeFirstUseBy(r)} />
-              <TileMade client:load slug={r.slug} title={r.title} built={made} />
-            </div>
-          ) : (
-            <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} useBy={recipeFirstUseBy(r)} />
-          )}
+          <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} made={isMade(r)} useBy={recipeFirstUseBy(r)} />
         </Fragment>
       ))}
     </div>
-    {/* After the grid: the bar sticks to the bottom of the screen while the grid scrolls. */}
-    {api && <MadeSave client:load built={made} api={api} />}
   </main>
 </Layout>
