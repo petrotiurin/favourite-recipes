@@ -16,7 +16,7 @@ export default function Servings({ serves }: { serves: number }) {
   // In the same frame as the pressed button, so the amounts never lag a tap.
   useLayoutEffect(() => rescale(document, serves, picked), [serves, picked]);
   return (
-    <div class="servings-picker" data-base={serves}>
+    <div class="servings-picker" data-base={serves} style={{ "--n": options.length }}>
       <span class="servings-label" id="servings-label">Serves</span>
       <div class="seg" role="group" aria-labelledby="servings-label">
         {options.map((n) => (

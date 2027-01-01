@@ -679,8 +679,9 @@ draft kickers, calm states.
   with the page), but on the same page it gets the ring and the dot too.
 - **Panel:** on a phone, a full-height bottom sheet (reusing `.sheet`); from 720px, a 400×640
   floating panel anchored to the bubble. Header: chat title, Chats list, New chat, close.
-- **Collisions:** the shopping page has a sticky Save bar and its own bottom sheets; the recipe
-  page has the cook bar. The bubble moves up above sticky bars and hides while another sheet is
+  Back closes an enlarged photo first, then (on a phone, where it covers the page) the panel.
+- **Collisions:** the shopping page has a sticky Save bar and its own bottom sheets. The
+  bubble moves up above the Save bar (the recipe page's cook bar is at the top) and hides while another sheet is
   open. The recipe page's two scroll panes from 720px must not be covered.
 - **Mobile keyboard:** size the panel with `visualViewport`, so the input stays above the keyboard.
 - **Streaming:** text streams in; tool activity shows as one quiet status line ("Looking through

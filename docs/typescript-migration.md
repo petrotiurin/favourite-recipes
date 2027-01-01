@@ -47,7 +47,7 @@ astro.config.ts       output "static", site + base, build.format "file", the Pre
 src/content.config.ts the recipes collection: recipes/*.md, validated by the recipe schema from shared/ + every ingredient `item` in the catalogue
 src/pages/            index.astro, next-week.astro, shopping-list.astro, recipes/[slug].astro: one file per page (URL), plain HTML out
 src/components/       the static pieces, .astro: Layout, SiteBar, Tile, WeekHead, IngredientList, Photo, Icon. No JS in the browser
-src/islands/          the interactive pieces, Preact .tsx: Search, Servings, CookActions (WakeLock, CookClaude), Shopping, SignIn, chat/ (the chat)
+src/islands/          the interactive pieces, Preact .tsx: Search, ListResult, Servings, IngredientsButton, WakeLock, CookClaude, Shopping, SignIn, chat/ (the chat)
 src/lib/              site-only helpers and stores (week rules, status, shopping numbers, the sign-in store, servings store, reload guard, photos, env) and
                       src/lib/chat/, the chat's logic (no Preact), each with Vitest tests next to it
 src/integrations/     static-files.ts: copies the original photos (and nothing else now) into dist/

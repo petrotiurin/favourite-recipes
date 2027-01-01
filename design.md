@@ -14,10 +14,14 @@ to cook next.
 
 ## Principles
 
-- **Phone first.** Most use is on a phone, in the kitchen or the shop. Lay out for a 390px screen with a 16px gutter, then let
-  wider screens breathe (one breakpoint, 720px, where two-column layouts and floating panels start).
+- **Phone first.** Most use is on a phone, in the kitchen or the shop. Lay out for a 390px screen with a 20px gutter (16px on the
+  shopping and use-by pages), then let wider screens breathe (one width breakpoint, 720px, where two-column layouts and floating panels start).
+- **Space decides the layout.** Height counts as well as width: a phone on its side (at most 500px high) keeps the photo on the left and the phone's slim
+  controls. On a laptop the photo sits beside the words, so what you came for is on the first screen.
 - **Photos first, chrome quiet.** No boxes, borders or shadows around recipes: a photo, a small-caps kicker, the name, one
   short meta line. Status lives in words (kickers, headings), not tinted cards or dashed borders.
+- **The task comes before the photo.** Photos lead lists, where we pick what to cook. On a recipe the job is cooking: the photo takes about a third
+  of a phone's screen, and the ingredients start on the first one.
 - **One tile.** A recipe looks the same wherever it's listed (home grid, next week, chat cards): square photo, kicker, serif
   name, "20 min · 412 kcal". No feature slots or special layouts. The one mark a tile carries is its first use-by (this week's and
   next week's recipes): a small square tab on the photo's corner, an icon and "Mon 7". One that is made already this week is the same tile, paler (`.is-made`).
@@ -44,13 +48,23 @@ to cook next.
   fade and are disabled (or stay as plain links).
 - **Say what's happening in plain words.** While something works, one quiet line ("Looking through the recipes…"), never tool
   names, ids or internals. When the user can't see why something is missing (a locked chat, an empty week), say so in one line.
-- **Keep the cooking controls in reach.** On a recipe page, what you need with messy hands (servings, keep screen on) stays one
-  tap away while you scroll.
+- **Keep the cooking controls in reach**, on a phone most of all. On a recipe page, what you need with messy hands (servings, the ingredients, keep
+  screen on) stays one tap away while you scroll, and looking at the ingredients never loses your step.
+- **Back undoes the last thing.** An open sheet, panel or enlarged photo closes first and the page stays (`src/lib/back.ts`); a list comes back as you
+  left it: search, filter and place. The chat's floating panel on a wide screen isn't over the page, so there Back is the page's.
+- **Overlays behave the same.** Everything that opens over the page closes with its button, Escape and Back, keeps focus inside
+  while it is open, and gives it back to what opened it (`src/lib/use-layer.ts`).
+- **No dead ends.** An empty result says what was looked for and offers the next step (clear it, another course, ask the chat). Search looks where the
+  answer may be: a recipe is found by its ingredients too.
+- **The chat's bubble is always there**, in its corner: never hidden while you scroll, shrunk or moved into another bar. Only a save bar lifts it, and a sheet covers it.
+- **Text can grow.** With the browser's text at 200% nothing is cut off or scrolls sideways: controls wrap, two columns become one. Steps are at most
+  about 75 letters wide.
+- **The first photo loads first.** The photos of the first screen load at once (the top one or two with high priority), the rest when they come near.
 - **Local is local.** Things only you care about (folded sections, servings picks on a recipe) stay in your browser
   and never write to the site.
 - **Safe rendering.** Model text never goes through `innerHTML`, and a link is only a link when it points at the site's own
   origin.
-- **Touch targets ≥ 44px**, visible focus rings (`:focus-visible`, 2px accent outline), and motion that still makes sense with
+- **Touch targets ≥ 44px**, no text under 13px, fields at 16px or more (an iPhone zooms in on smaller ones), visible focus rings (`:focus-visible`, 2px accent outline), and motion that still makes sense with
   `prefers-reduced-motion`.
 
 ## Colour tokens
@@ -72,7 +86,7 @@ tokens, never raw hex values in rules.
 | `--accent-ink` | `#a44617` | Accent-coloured text (this week, step numbers, active states) |
 | `--accent-strong` | `#a8491b` | Filled primary buttons, with `--on-accent` text |
 | `--current-soft` | `#fbf1ea` | Soft accent panels: saved state, picked options, the user's chat bubble |
-| `--icon-muted` | `#a39a90` | Inactive icons and disabled steppers |
+| `--icon-muted` | `#a19d97` | Inactive icons and disabled steppers |
 | `--draft` / `--draft-soft` | plum `#6e4d96` | Drafts only |
 | `--next` | teal `#2b6c6e` (dark `#7fc4c1`) | Next week only |
 | `--group-1` … `--group-6` | blue, green, rose, ochre, slate, brown | The chat's photo groups only, as a photo's outline |
@@ -85,7 +99,7 @@ reads if they don't load:
 - **Newsreader** (`--serif`), weight 400, for names and headings: the brand (italic), page and recipe titles, tile names, section
   headings (aisles in small caps, like a cookbook index). Tight tracking.
 - **Public Sans** (`--sans`) for everything else: ingredients, steps, controls, meta.
-- **Kicker** (`.kicker`): small uppercase sans with wide letter-spacing, `--text-muted` by default; in accent ink for this week,
+- **Kicker** (`.kicker`): small uppercase sans (13px) with wide letter-spacing, `--text-muted` by default; in accent ink for this week,
   teal for next week. Kickers never name the draft status: a draft is marked only by one italic plum line on its own page.
 
 Numbers use `font-variant-numeric: tabular-nums` so quantities line up.
@@ -145,7 +159,11 @@ gets a line here.
 - **Text button** (`.text-button`): accent-ink text, no border; `.is-quiet` for low-priority actions.
 - **Icon button** (`.icon-button`): square or round, outline, icon only, `aria-label`.
 - **Bottom sheet** (`.sheet`): slides up over a dimmed backdrop for short tasks; Escape or a tap on the backdrop closes it,
-  focus moves into it.
+  focus moves into it and stays there; Back closes it too.
+- **Cook bar** (`.cook-bar`): sticks to the top of a recipe. On a phone one slim row: servings, **Ingredients** (the page's own list as a panel under the bar, over
+  the steps) and the screen's icon alone. Wide screens have the list beside the steps, and the words.
+- **List count and empty list** (`.list-count`, `.list-empty`): what a search or filter came to, in the week heading's place; and when it is nothing, a serif
+  line that says so with the next steps as pills.
 - **Status line**: one quiet line for progress; a muted red box for errors.
 - **Photo groups card** (`.chat-groups`, chat only): which of the user's photos make which recipe. Unsure pairs one at a time
   (both photos side by side, *Same recipe* / *Two recipes*), then every recipe with its photos (outlined in its hue) as a live preview,

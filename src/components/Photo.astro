@@ -11,8 +11,10 @@ interface Props {
   alt?: string;
   class?: string;
   loading?: "lazy" | "eager";
+  /** "high" only for the one or two photos that matter most on the first screen. */
+  priority?: "high";
 }
-const { image, slug, kind, alt = "", class: cls, loading } = Astro.props;
+const { image, slug, kind, alt = "", class: cls, loading, priority } = Astro.props;
 const photo = await photoFor(image, slug);
 const { widths, sizes, square } = PHOTO_SIZES[kind];
 const top = widths[widths.length - 1];
@@ -22,4 +24,4 @@ const use = usable.length ? usable : [Math.min(square ? Math.min(photo.width, ph
 const w = use[use.length - 1];
 const h = square ? w : Math.round((photo.height / photo.width) * w);
 ---
-<Image src={photo} widths={use} sizes={sizes} width={w} height={h} fit="cover" format="webp" quality={80} alt={alt} class={cls} loading={loading} decoding="async" />
+<Image src={photo} widths={use} sizes={sizes} width={w} height={h} fit="cover" format="webp" quality={80} alt={alt} class={cls} loading={loading} fetchpriority={priority} decoding="async" />

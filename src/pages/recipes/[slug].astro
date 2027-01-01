@@ -5,8 +5,10 @@ import Photo from "../../components/Photo.astro";
 import Icon from "../../components/Icon.astro";
 import IngredientList from "../../components/IngredientList.astro";
 import FirstUseBy from "../../components/FirstUseBy.astro";
-import CookActions from "../../islands/CookActions.tsx";
+import CookClaude from "../../islands/CookClaude.tsx";
+import IngredientsButton from "../../islands/IngredientsButton.tsx";
 import Servings from "../../islands/Servings.tsx";
+import WakeLock from "../../islands/WakeLock.tsx";
 import { hasAmounts } from "../../../shared/ingredient-line.ts";
 import Made from "../../islands/Made.tsx";
 import RecipeDates from "../../islands/RecipeDates.tsx";
@@ -49,27 +51,33 @@ const firstUseBy = recipeFirstUseBy(recipe);
 <Layout title={`${recipe.title} — Our Favourite Recipes`} bodyClass="recipe-page" pageContext={{ page: "recipe", slug: recipe.slug, title: recipe.title }}>
   <main>
     <a class="back-link" href="../index.html"><Icon name="back" />All recipes</a>
+    {/* The title, the photo and the facts: one under the other on a phone, the photo beside the words where there is room. */}
+    <div class="recipe-top">
     <header class="recipe-head">
       <p class="kicker">{kicker.map((k, i) => <Fragment>{i > 0 && " · "}{k.cls ? <span class={k.cls}>{k.text}</span> : k.text}</Fragment>)}</p>
       <h1 class="recipe-title">{recipe.title}</h1>
       {recipe.draft === true && <p class="recipe-lede">A draft: we haven't tried it enough yet to call it a favourite.</p>}
     </header>
-    <Photo class="recipe-hero" image={recipe.image} slug={recipe.slug} kind="hero" alt={recipe.title} loading="eager" />
+    <Photo class="recipe-hero" image={recipe.image} slug={recipe.slug} kind="hero" alt={recipe.title} loading="eager" priority="high" />
     <div class="recipe-meta">
       <span><b>{recipe.total_mins}</b> min</span>
       {/* With the servings picker on the page, it says how many the recipe serves. */}
       {!scalable && <span class="serves-chip">Serves <b>{recipe.serves}</b></span>}
       <span><b>{recipe.calories}</b> kcal each</span>
       {firstUseBy && <FirstUseBy date={firstUseBy} variant="fact" />}
+      <CookClaude client:visible {...cook} />
     </div>
+    </div>
+    {/* What cooking needs, on top of the screen all the way down the steps. */}
     <div class="cook-bar">
       {scalable && <Servings client:visible serves={recipe.serves} />}
-      <div class="cook-actions"><CookActions client:visible {...cook} /></div>
+      <IngredientsButton client:load />
+      <WakeLock client:visible />
     </div>
     {/* The ingredients (rendered from the data) beside the rest of the body, so wide screens can show them side by side: the ingredients as
         a sticky pane with its own scroll, the instructions in the page's scroll (see `.recipe-body` in style.css). Narrow screens stack them. */}
     <div class="recipe-body">
-      <section class="recipe-ingredients">
+      <section class="recipe-ingredients" id="ingredients">
         <h2>Ingredients</h2>
         <IngredientList ingredients={recipe.ingredients} scalable={scalable} useBy={useBy} />
         {dates && datesApi && <RecipeDates client:load useBy={dates} api={datesApi} />}

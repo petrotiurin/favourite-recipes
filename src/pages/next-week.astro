@@ -26,9 +26,9 @@ const n = recipes.length;
       <h1 class="page-title">Next week</h1>
     </header>
     {n > 0
-      ? <div class="tile-grid">{recipes.map((r) => (
+      ? <div class="tile-grid">{recipes.map((r, i) => (
         <div class="tile-cell">
-          <Tile recipe={r} kicker={{ cls: "kicker-next", label: "Next week" }} useBy={recipeFirstUseBy(r)} />
+          <Tile recipe={r} kicker={{ cls: "kicker-next", label: "Next week" }} useBy={recipeFirstUseBy(r)} place={i} />
           {week && api && <TileServings client:load slug={r.slug} title={r.title} week={week} />}
         </div>
       ))}</div>

@@ -1,7 +1,7 @@
 // On a recipe of this week or next week (`client:load`), for a signed-in editor: each ingredient with a use-by date gets a small button with its day, which
 // opens the same sheet as the use-by page. Saving there is one change, one commit. The ingredient lines are the build's (IngredientList.astro, `data-item`);
 // this island only adds the buttons, and shows this browser's saved changes on the lines until the site has them (src/lib/use-by-marks.ts).
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { localToday, tabDay, type UseByEntry } from "../../shared/use-by-state.ts";
 import { auth } from "../lib/auth.ts";
 import { useHydrated } from "../lib/hydrated.ts";
@@ -18,6 +18,7 @@ export default function RecipeDates({ useBy, api }: { useBy: UseByProps; api: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saves, setSaves] = useState(0);
+  const focused = useRef<string | null>(null);
   const rowOf = (id: string) => useBy.rows.find((r) => r.id === id)!;
 
   useEffect(() => {
@@ -38,9 +39,14 @@ export default function RecipeDates({ useBy, api }: { useBy: UseByProps; api: st
         setOpen({ id: row.id, entry });
       });
       li.append(button);
+      if (focused.current === row.id) button.focus({ preventScroll: true }); // drawn again under the one who pressed it
       return [button];
     });
-    return () => buttons.forEach((b) => b.remove());
+    focused.current = null;
+    return () => {
+      focused.current = document.activeElement?.closest?.(".ub-line") ? document.activeElement.closest("li")!.dataset.item! : null;
+      buttons.forEach((b) => b.remove());
+    };
   }, [editor, saves]);
 
   if (!editor || !open) return null;
@@ -58,5 +64,5 @@ export default function RecipeDates({ useBy, api }: { useBy: UseByProps; api: st
     setOpen(null);
     setSaves(saves + 1);
   }
-  return <DateSheet name={row.name} entry={open.entry} today={localToday()} button="Save" busy={busy} error={error} onChange={(entry) => setOpen({ ...open, entry })} onButton={() => void onSave()} onClose={() => setOpen(null)} />;
+  return <DateSheet name={row.name} entry={open.entry} today={localToday()} button="Save" busy={busy} error={error} onChange={(entry) => setOpen({ ...open, entry })} onButton={() => void onSave()} onClose={() => setOpen(null)} returnTo={() => document.querySelector(`.recipe-ingredients li[data-item="${row.id}"] .ub-line`)} />;
 }

@@ -35,17 +35,19 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
 - `src/lib/`: site-only helpers (`status.ts` for the week and draft rules, `week.ts` for the home page's order (this week by first use-by, then meal), `shopping.ts` for the
   shopping page's numbers and data, `recipe-text.ts` for the "Cook with Claude" text, `env.ts` for the build's public variables,
   `json.ts`, `site-data.ts` for the recipes and the shopping list, and what the islands use: `icons.ts`, `servings.ts` (the store), `rescale.ts`,
-  `tile-filter.ts`, `cook-prompt.ts`, `reload-guard.ts`, `shopping-state.ts` (the shopping list's numbers and what the browser keeps for it), `auth.ts`
+  `tile-filter.ts`, `recipe-list.ts` (the home list's search and course, kept in the history entry, never in the address: analytics records addresses), `back.ts`, `use-layer.ts`, `cook-prompt.ts`, `reload-guard.ts`, `shopping-state.ts` (the shopping list's numbers and what the browser keeps for it), `auth.ts`
   (the sign-in store), `hydrated.ts`), most with a Vitest test next to them (`*.test.ts`).
 - `src/islands/`: Preact (`.tsx`, strict). The page is written to HTML with the island's markup in it at build time and the island takes it over in the
   browser (`<astro-island>`; data comes in as props). Each has a test in `islands.test.tsx`, `guided-week.test.tsx`, `signin.test.tsx` or `chat/*.test.tsx` (happy-dom). An island that only fills in the page's own
   markup (servings rescales the `.qty` amounts, search hides tiles) does it with the same ids and classes as before, which the chat reads too.
-  - `Search.tsx` (`client:load`): title filtering over the home page's tiles.
+  - `Search.tsx` (`client:load`): the search box over the home page's tiles, by title, else by ingredient (`data-uses`, written by `Tile.astro`). `ListResult.tsx`: the count in the week
+    heading's place and the empty list. All on `src/lib/recipe-list.ts`; "Ask the chat" sends the event `recipes:ask-chat`, which `src/lib/chat/start.ts` hears.
   - `Servings.tsx` (`client:visible`): the 1/2/4-servings selector on recipe pages. Written with the recipe's own number pressed; opens at 4 once
     loaded, rescaling the amounts `IngredientList.astro` writes as `data-qty` (`src/lib/rescale.ts`, `formatQuantity` from `shared/quantity.ts`).
     The recipe's "Serves n" chip is only written when there is no selector.
-  - `CookActions.tsx` (`client:visible`): "Keep screen on" (`WakeLock.tsx`, Screen Wake Lock API; no button without the API) and "Cook with Claude"
-    (`CookClaude.tsx`): a plain link to a new claude.ai chat whose prompt carries the whole recipe at the servings picked (`recipePlainText` in
+  - `IngredientsButton.tsx` (`client:load`): on a phone, the page's own ingredient list as a panel under the cook bar (`.is-over`), the steps staying where they are.
+  - `WakeLock.tsx` (`client:visible`): "Keep screen on" in the cook bar (Screen Wake Lock API; no button without the API).
+  - `CookClaude.tsx` (`client:visible`), beside the facts: "Cook with Claude", a plain link to a new claude.ai chat whose prompt carries the whole recipe at the servings picked (`recipePlainText` in
     `src/lib/recipe-text.ts`, passed as props; `cook-prompt.ts`); a link the user taps, not a network call. It follows the picker through the
     store `src/lib/servings.ts` (`@preact/signals`).
   - The week's shopping (`docs/guided-week.md`, `.claude/rules/shopping-list.md`): `WeekCard.tsx` (home), `Shopping.tsx` with `KitchenCheck.tsx`, `UseBy.tsx` (`use-by.html`), `RecipeDates.tsx`
@@ -58,6 +60,9 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
     `SUPABASE_URL` + `SUPABASE_ANON_KEY` (`#auth-config`, JSON, read by the boot script); the week's cards, the kitchen check and the dates need `STOCKTAKE_API_URL` too.
   - `chat/` (`Chat.tsx`, `client:idle`, the last thing in every page's body, only on builds with `CHAT_API_URL`; `.claude/rules/chat.md`): the chat's bubble and
     panel. The build writes nothing for it (the bubble depends on who is signed in); it draws once awake. Its state and logic are `src/lib/chat/`.
+  - Anything that opens over the page uses `useLayer` (sheets) or `useChatLayer` (the chat's) from `src/lib/use-layer.ts`, or `openLayer` from `src/lib/back.ts` alone: Back closes it
+    (an entry of its own in the history for the same page), focus stays in and goes back. `back.ts` has to hear `popstate` before the ClientRouter, so the Layout's
+    script that starts it stands before `<ClientRouter>`: keep that order, or Back reloads the page under the sheet.
   - Shared state between islands goes in a small store in `src/lib/` with `@preact/signals` (as `servings.ts` and `auth.ts`), not in globals or the DOM.
 - **Analytics** (`src/lib/analytics.ts`): PostHog page views, autocapture and session replay, on builds with `POSTHOG_KEY` (`posthogConfig` in
   `src/lib/env.ts`; the Layout writes `#posthog-config` and imports the module, which runs once per tab). Page swaps are history changes, recorded
@@ -69,7 +74,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
   per page, and not while the chat's message box (`.chat-input`) has unsent text.
 
 The chat reads parts of the page the other components and islands write (`#page-context`, the picker's `.servings-picker [aria-pressed]` and `data-serves`,
-`#recipe-search`, `.filter-input:checked` and its label, `.cook-bar`, `.save-bar`, `body.sheet-open`), so change both together.
+`#recipe-search`, `.filter-input:checked` and its label, `.save-bar`, `body.sheet-open`), so change both together.
 
 Every page embeds a page-context literal, `<script type="application/json" id="page-context">` (`{ "page": "recipe", "slug",
 "title" }`, `{ "page": "index" }`, `{ "page": "next-week" }`, `{ "page": "shopping" }`, `{ "page": "use-by" }`), written by `src/components/Layout.astro` (every page

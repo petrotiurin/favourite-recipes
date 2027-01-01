@@ -12,17 +12,22 @@ interface Props {
   useBy?: string | null;
   /** Cooked already this week: paler, in words only for a screen reader (the home page). */
   made?: boolean;
+  /** What the recipe uses, for the home page's search (`ingredientNames` in src/lib/site-data.ts). */
+  uses?: readonly string[];
+  /** Its place in the grid: the first photos load at once, the rest as they come near the screen. */
+  place?: number;
 }
-const { recipe, kicker, cls, useBy, made = false } = Astro.props;
+const { recipe, kicker, cls, useBy, made = false, uses, place = Infinity } = Astro.props;
+const photo = { loading: place < 4 ? "eager" : "lazy", priority: place < 2 ? "high" : undefined } as const;
 ---
-<a class:list={["tile", cls, { "is-made": made }]} data-slug={recipe.slug} href={`recipes/${recipe.slug}.html`}>
+<a class:list={["tile", cls, { "is-made": made }]} data-slug={recipe.slug} data-uses={uses?.join("|")} href={`recipes/${recipe.slug}.html`}>
   {useBy ? (
     <span class="tile-photo">
-      <Photo class="tile-image" image={recipe.image} slug={recipe.slug} kind="tile" loading="lazy" />
+      <Photo class="tile-image" image={recipe.image} slug={recipe.slug} kind="tile" {...photo} />
       <FirstUseBy date={useBy} variant="tab" />
     </span>
   ) : (
-    <Photo class="tile-image" image={recipe.image} slug={recipe.slug} kind="tile" loading="lazy" />
+    <Photo class="tile-image" image={recipe.image} slug={recipe.slug} kind="tile" {...photo} />
   )}
   <p class:list={["kicker", kicker.cls]}>{kicker.label}</p>
   <h2 class="tile-title">{recipe.title}</h2>

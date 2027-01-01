@@ -1,6 +1,6 @@
 // The chat on the page (docs/chatbot-design.md 9): starting up (the panel as it was on the last page of this tab, the server asked who is
 // signed in; links swap pages in place and keep this island, so that is only for a real page load), the page swapped under it, the phone's keyboard (the panel is as tall as the visual viewport; the tray folds while the keyboard is up), and the bubble lifted
-// above the page's sticky bars (the shopping page's Save bar, the recipe page's cook bar).
+// above the page's sticky bars (the shopping page's Save bar).
 import type { ChatApp } from "./app.ts";
 import { onAuthChange, refreshMe } from "./session.ts";
 import { closeViewer } from "./photos.ts";
@@ -83,7 +83,7 @@ function lift(app: ChatApp): void {
   const bubble = app.els.bubble;
   if (!bubble) return;
   let px = 0;
-  doc.querySelectorAll<HTMLElement>(".save-bar, .cook-bar").forEach((bar) => {
+  doc.querySelectorAll<HTMLElement>(".save-bar").forEach((bar) => {
     if (bar.hidden) return;
     const pos = win.getComputedStyle(bar).position;
     if (pos !== "sticky" && pos !== "fixed") return;
@@ -116,6 +116,16 @@ export function start(app: ChatApp): () => void {
       else if (app.groupViewer) closeGroupViewer(app, true);
       else if (app.viewer) closeViewer(app, true); // an enlarged photo goes back to the chat first
       else app.close();
+    },
+    { signal },
+  );
+
+  // "Ask the chat" where a search found nothing (src/islands/ListResult.tsx): the question waits in the box, a draft already there stays.
+  doc.addEventListener(
+    "recipes:ask-chat",
+    (e) => {
+      if (!app.els.input?.value.trim()) app.setInput(String((e as CustomEvent).detail).slice(0, 2000));
+      app.open();
     },
     { signal },
   );
