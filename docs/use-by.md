@@ -191,7 +191,7 @@ Three icons mark an ingredient's state and two serve the tab: stroke SVGs on the
 | Solid dot with "!" | Past its date | Recipe lines, tab rows | `--accent-ink`, white mark |
 | Calendar | Opens the date picker | Inside the date button | The button's text colour |
 
-The colours follow `design.md`: colour means something (orange this week, plum drafts, teal next week) and there is no
+The colours follow `design.md`: colour means something (cherry this week, plum drafts, teal next week) and there is no
 blue, red or green for state. So the snowflake is muted ink rather than icy blue, and both time icons use the accent.
 The past-its-date dot is solid so it is the loudest mark on the list.
 

@@ -8,7 +8,7 @@ paths:
 
 # The site's pages and islands
 
-`design.md` holds the UI principles: colour tokens (the orange accent for this week, purple only for drafts, teal only for next
+`design.md` holds the UI principles: colour tokens (the cherry accent for this week, purple only for drafts, teal only for next
 week, no other hues such as green), the house icon language and the shared components. Read it before changing any page's look or
 behaviour. Update it only when a principle, a token or a shared component changes; page-specific details (copy, sizes, flows,
 states) belong in the code, not there.

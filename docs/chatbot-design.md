@@ -645,7 +645,7 @@ it went wrong, and so the model trial (Q9) has real numbers.
 
 ## 9. UI
 
-Follow `design.md`: stroke icons (a speech-bubble icon, no emoji), orange accent, purple only for
+Follow `design.md`: stroke icons (a speech-bubble icon, no emoji), cherry accent, purple only for
 draft kickers, calm states.
 
 **Feedback controls** (editors only; 8.1, [sketch](https://claude.ai/artifact/LRzwSs6zavKTLxNeqzahCv)):

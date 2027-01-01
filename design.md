@@ -28,9 +28,9 @@ to cook next.
 - **Icons over words, but never a puzzle.** Prefer an icon plus a number to a sentence. Keep one short hint where a gesture
   isn't obvious, and give every icon-only control an `aria-label`.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.
-- **One accent, and colour means something.** Orange is the only accent and also this week's colour. Two reserved hues besides
-  it: purple only for drafts, teal only for next week. No other colours for state (no green, red or blue); error messages are
-  the one exception (a muted red box). The second exception is the chat's photo groups card: each recipe made from the
+- **One accent, and colour means something.** Cherry (a deep fruit red) is the only accent and also this week's colour. Two reserved hues besides
+  it: purple only for drafts, teal only for next week. No other colours for state (no green, blue or second red); error messages are
+  the one exception (a brighter, tomato-red box, always with words, never the accent). The second exception is the chat's photo groups card: each recipe made from the
   user's photos gets a group hue (`--group-1` … `--group-6`), drawn **only as an outline** round its photos (on the card, the
   photos in the user's message and the enlarged view), so the same recipe is recognisable at a glance. Badges, rows and chips
   stay neutral, and the hue means only "these photos are one recipe"; the recipe's name is always written beside it.
@@ -84,10 +84,10 @@ tokens, never raw hex values in rules.
 | `--border` | `#e7e5e1` | Rules and card borders |
 | `--line` | `#efedea` | Dividers between rows inside a card |
 | `--track` | `#f3f2ef` | Background of segmented controls, tabs and small pills; image placeholder |
-| `--accent` | `#bc5422` | Icons, focus rings, small marks (not small text) |
-| `--accent-ink` | `#a44617` | Accent-coloured text (this week, step numbers, active states) |
-| `--accent-strong` | `#a8491b` | Filled primary buttons, with `--on-accent` text |
-| `--current-soft` | `#fbf1ea` | Soft accent panels: saved state, picked options, the user's chat bubble |
+| `--accent` | `#a8213f` | Icons, focus rings, small marks (not small text) |
+| `--accent-ink` | `#8c1832` | Accent-coloured text (this week, step numbers, active states) |
+| `--accent-strong` | `#8c1832` | Filled primary buttons, with `--on-accent` text |
+| `--current-soft` | `#faf0f1` | Soft accent panels: saved state, picked options, the user's chat bubble |
 | `--icon-muted` | `#a19d97` | Inactive icons and disabled steppers |
 | `--draft` / `--draft-soft` | plum `#6e4d96` | Drafts only |
 | `--next` | teal `#2b6c6e` (dark `#7fc4c1`) | Next week only |
