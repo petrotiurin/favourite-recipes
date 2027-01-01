@@ -9,16 +9,16 @@
   --text: #161514;
   --text-muted: #6f6c68;
   --border: #e7e5e1;
-  --accent: #bc5422;
+  --accent: #a8213f;
   --shadow: 0 1px 3px rgba(22, 21, 20, 0.08), 0 1px 2px rgba(22, 21, 20, 0.05);
   --shadow-hover: 0 8px 22px rgba(22, 21, 20, 0.12);
   --draft: #6e4d96;
   --draft-soft: #f4f0f8;
-  --next: #2b6c6e; /* next week only: the home page's next-week link, the Next week page, the kicker (this week is the orange accent) */
-  --current-soft: #fbf1ea;
+  --next: #2b6c6e; /* next week only: the home page's next-week link, the Next week page, the kicker (this week is the cherry accent) */
+  --current-soft: #faf0f1;
   /* See design.md: accent-ink is the accent for small text, accent-strong a filled button with on-accent text. */
-  --accent-ink: #a44617;
-  --accent-strong: #a8491b;
+  --accent-ink: #8c1832;
+  --accent-strong: #8c1832;
   --on-accent: #ffffff;
   --track: #f3f2ef;
   --line: #efedea;
@@ -26,7 +26,7 @@
   --backdrop: rgba(22, 21, 20, 0.42);
   --raised: #ffffff;
   --food: #f3f2ef; /* the tile behind an ingredient's icon: to buy, and at home */
-  --food-home: #fbf1ea;
+  --food-home: #f7e8ea;
   /* The photo groups card only (design.md): which recipe a read photo went into. Identity, never state; always shown with the recipe's letter. */
   --group-1: #3b67ad;
   --group-2: #4a7a37;
@@ -43,23 +43,23 @@
     --text: #f1eee9;
     --text-muted: #a39f99;
     --border: #2b2926;
-    --accent: #e0804c;
+    --accent: #ef8b9b;
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-hover: 0 8px 22px rgba(0, 0, 0, 0.5);
     --draft: #b49ae0;
     --draft-soft: #251f2e;
     --next: #7fc4c1;
-    --current-soft: #2e221a;
-    --accent-ink: #eb9a6c;
-    --accent-strong: #e0804c;
-    --on-accent: #1d140c;
+    --current-soft: #311e22;
+    --accent-ink: #f3a0ad;
+    --accent-strong: #ef8b9b;
+    --on-accent: #2a0d13;
     --track: #262421;
     --line: #24221f;
     --icon-muted: #77726b;
     --backdrop: rgba(0, 0, 0, 0.55);
     --raised: #36332f;
     --food: #3a3733;
-    --food-home: #4b3a2e;
+    --food-home: #54373c;
     --group-1: #8fb1ea;
     --group-2: #9bcb84;
     --group-3: #ef94b6;

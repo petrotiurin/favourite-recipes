@@ -28,9 +28,9 @@ to cook next.
 - **Icons over words, but never a puzzle.** Prefer an icon plus a number to a sentence. Keep one short hint where a gesture
   isn't obvious, and give every icon-only control an `aria-label`.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.
-- **One accent, and colour means something.** Orange is the only accent and also this week's colour. Two reserved hues besides
-  it: purple only for drafts, teal only for next week. No other colours for state (no green, red or blue); error messages are
-  the one exception (a muted red box). The second exception is the chat's photo groups card: each recipe made from the
+- **One accent, and colour means something.** Cherry (a deep fruit red) is the only accent and also this week's colour. Two reserved hues besides
+  it: purple only for drafts, teal only for next week. No other colours for state (no green, blue or second red); error messages are
+  the one exception (a brighter, tomato-red box, always with words, never the accent). The second exception is the chat's photo groups card: each recipe made from the
   user's photos gets a group hue (`--group-1` … `--group-6`), drawn **only as an outline** round its photos (on the card, the
   photos in the user's message and the enlarged view), so the same recipe is recognisable at a glance. Badges, rows and chips
   stay neutral, and the hue means only "these photos are one recipe"; the recipe's name is always written beside it.
@@ -74,24 +74,37 @@ to cook next.
 Defined on `:root` in `styles/style.css`, with dark-mode values under `@media (prefers-color-scheme: dark)`. Always use the
 tokens, never raw hex values in rules.
 
-| Token | Light | Role |
-| --- | --- | --- |
-| `--bg` | `#ffffff` | Page background |
-| `--surface` | `#ffffff` | Cards, lists, sheets |
-| `--raised` | `#ffffff` | The selected segment or tab sitting on a `--track` |
-| `--text` | `#161514` | Body text |
-| `--text-muted` | `#6f6c68` | Secondary text, kickers, meta lines |
-| `--border` | `#e7e5e1` | Rules and card borders |
-| `--line` | `#efedea` | Dividers between rows inside a card |
-| `--track` | `#f3f2ef` | Background of segmented controls, tabs and small pills; image placeholder |
-| `--accent` | `#bc5422` | Icons, focus rings, small marks (not small text) |
-| `--accent-ink` | `#a44617` | Accent-coloured text (this week, step numbers, active states) |
-| `--accent-strong` | `#a8491b` | Filled primary buttons, with `--on-accent` text |
-| `--current-soft` | `#fbf1ea` | Soft accent panels: saved state, picked options, the user's chat bubble |
-| `--icon-muted` | `#a19d97` | Inactive icons and disabled steppers |
-| `--draft` / `--draft-soft` | plum `#6e4d96` | Drafts only |
-| `--next` | teal `#2b6c6e` (dark `#7fc4c1`) | Next week only |
-| `--group-1` … `--group-6` | blue, green, rose, ochre, slate, brown | The chat's photo groups only, as a photo's outline |
+| Token | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `--bg` | `#ffffff` | `#12110f` | Page background |
+| `--surface` | `#ffffff` | `#1b1a18` | Cards, lists, sheets |
+| `--raised` | `#ffffff` | `#36332f` | The selected segment or tab sitting on a `--track` |
+| `--text` | `#161514` | `#f1eee9` | Body text |
+| `--text-muted` | `#6f6c68` | `#a39f99` | Secondary text, kickers, meta lines |
+| `--border` | `#e7e5e1` | `#2b2926` | Rules and card borders |
+| `--line` | `#efedea` | `#24221f` | Dividers between rows inside a card |
+| `--track` | `#f3f2ef` | `#262421` | Background of segmented controls, tabs and small pills; image placeholder |
+| `--accent` | `#a8213f` | `#ef8b9b` | Cherry. Icons, focus rings, small marks (not small text) |
+| `--accent-ink` | `#8c1832` | `#f3a0ad` | Accent-coloured text (this week, step numbers, active states) |
+| `--accent-strong` | `#8c1832` | `#ef8b9b` | Filled primary buttons, with `--on-accent` text |
+| `--on-accent` | `#ffffff` | `#2a0d13` | Text and icons on a filled accent button |
+| `--current-soft` | `#faf0f1` | `#311e22` | Soft accent panels: saved state, picked options, the user's chat bubble |
+| `--food` | `#f3f2ef` | `#3a3733` | The tile behind an ingredient's icon |
+| `--food-home` | `#f7e8ea` | `#54373c` | The same tile when the ingredient is at home |
+| `--icon-muted` | `#a19d97` | `#77726b` | Inactive icons and disabled steppers |
+| `--draft` | `#6e4d96` | `#b49ae0` | Plum. Drafts only |
+| `--draft-soft` | `#f4f0f8` | `#251f2e` | Soft plum panels, drafts only |
+| `--next` | `#2b6c6e` | `#7fc4c1` | Teal. Next week only |
+| `--group-1` … `--group-6` | blue, green, rose, ochre, slate, brown | lighter shades of the same | The chat's photo groups only, as a photo's outline |
+
+**Why cherry.** The accent was a burnt orange (terracotta). Together with a serif that is the default look of AI-made sites, and close to Claude's own
+orange, so we changed it in January 2027. Cherry still feels like food and a family cookbook, and as a filled button or accent text it has at least
+7.5:1 contrast in both modes (4.5:1 is the minimum for any replacement). When you add or change a colour:
+
+- Don't go back to orange, terracotta or rust for the accent, and keep the page background white (near-black in dark mode), never cream or beige.
+- Don't bring in a new hue to make something stand out; use the accent, or weight and space.
+- Keep the accent clearly apart from plum, teal and the error red, and check it in dark mode too.
+- Newsreader stays: we compared nine other heading fonts and kept it, because it is minimal and unobtrusive.
 
 ## Type
 
