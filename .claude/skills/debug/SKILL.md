@@ -70,7 +70,7 @@ approvals few. If the user declines, carry on without it and say what you couldn
   ```
   and REST through the proxy (`-H "Authorization: Bearer placeholder"`) for deployments and env var names, e.g.
   `GET https://api.vercel.com/v6/deployments?projectId=prj_Eg7iseeYZuDJstVm8eJji8Z8uAuL&teamId=team_cJOCw55fNK7z4m2MvkiZvol3&target=production&limit=5`.
-- **Site deploys**: the GitHub MCP (`actions_list` / `get_job_logs`) on `petrotiurin/favourite-recipes`.
+- **Site deploys**: find the "deploy" workflow run for the commit on `main` in `petrotiurin/favourite-recipes`, check whether it passed, and read the failed job's logs if it didn't.
 - **The code**: when a log line or tool error is the clue, grep for it in `mcp-server/lib` and `mcp-server/api`;
   `references/symptoms.md` maps the common ones to their cause.
 
