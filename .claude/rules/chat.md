@@ -30,8 +30,8 @@ catalogue helper `catalogue()` in `lib/recipes.ts` among them) plus the UI tool 
 sends it from the `#page-context` JSON every page has), and per-IP rate limits (hashed IP, counters in Supabase:
 `supabase/migrations/`, needs `SUPABASE_SERVICE_ROLE_KEY`) and optional Langfuse tracing apply (`lib/langfuse.ts`, Langfuse JS SDK v6
 over OpenTelemetry: one `agent` trace per turn with a generation per model call and a `retriever` / `tool` observation per tool
-call; see design 8.1; change tracing with the `langfuse` skill, `.claude/skills/langfuse/`, installed from github.com/langfuse/skills;
-`npx skills update` refreshes it). The widget is one Preact island, `src/islands/chat/Chat.tsx` (`client:idle`, `transition:persist="chat"`, written by `Layout.astro` with the build's
+call; see design 8.1; change tracing with the `langfuse` skill, which comes from the Langfuse plugin (github.com/langfuse/skills),
+not from this repo). The widget is one Preact island, `src/islands/chat/Chat.tsx` (`client:idle`, `transition:persist="chat"`, written by `Layout.astro` with the build's
 `CHAT_API_URL`, `CHAT_PUBLIC` and `SUPABASE_URL` as props), with its state and logic in `src/lib/chat/` (below). Links swap pages in place
 (Astro's `ClientRouter`, `.claude/rules/site.md`) and keep the island: the panel, a reply still streaming and the cards stay; on `astro:after-swap`
 it reads the new page's context and redraws only what belongs to the page (`pageSwapped()` in `app.ts`, wired in `start.ts`). What is kept in storage
@@ -160,7 +160,7 @@ fake reader reads every photo as one of a few recipes).
 
 ## Turns, limits and failures
 
-Every turn holds the conversation's turn lock (409 `{ busy }` otherwise). The chat loop caps tool calls (4 per reply, 10 per turn,
+Every turn holds the conversation's turn lock (409 `{ busy }` otherwise). The chat loop caps tool calls (4 per reply, 8 when all are `stage_create_recipe({ from_photo })`, 10 per turn,
 80k result characters) and sets `max_tokens`; read tools are served from the cached recipe index (`listRecipes()` / `getRecipe()` /
 `getShoppingList()` without a ChangeSet are reads; with one they read fresh), and the rate limit falls back to an in-memory limiter
 instead of failing open. A turn over `CHAT_TURN_BUDGET_MS` (200s) stops with a clear line, and a model call still running at

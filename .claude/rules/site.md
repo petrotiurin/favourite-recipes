@@ -27,7 +27,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
     `astro:page-load` (fires on the first load too) or `astro:after-swap` (as `use-by-marks.ts` does);
   - module state lives on across pages: a store that belongs to one page is reset on `astro:before-swap` (as `servings.ts` does);
   - the other islands are unmounted on a swap (Astro's `astro:unmount`) and the new page's hydrate: their effects' cleanups must release what they
-    hold (as `WakeLock.tsx` does), since there is no page unload any more;
+    hold (as `WakeLock.tsx` does), since a swap never unloads the page;
   - `<body>` is replaced: a class a kept part sets on it is set again after the swap (`chat-open`, `sheet-open`).
 - `src/components/`: `Layout.astro` (the shell, the `#page-context` JSON, the bundled stylesheet, the reload-once guard and the ClientRouter), `SiteBar`, `Tile`,
   `WeekHead`, `IngredientList` (the ingredient lines from `shared/ingredient-line.ts`, with their `data-qty`; with `useBy`, given only for recipes in this week or next week, each line gets a `.ub-mark`: the snowflake drawn at build time, the clock or the past-its-date dot by `src/lib/use-by-marks.ts` in the browser, which knows today), `FirstUseBy` (a recipe's first use-by: the tab on a tile's photo, the entry beside the calories; redrawn for today by the same script), `Icon`. Their tests
@@ -39,7 +39,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
   (the sign-in store), `hydrated.ts`), most with a Vitest test next to them (`*.test.ts`).
 - `src/islands/`: Preact (`.tsx`, strict). The page is written to HTML with the island's markup in it at build time and the island takes it over in the
   browser (`<astro-island>`; data comes in as props). Each has a test in `islands.test.tsx`, `guided-week.test.tsx`, `signin.test.tsx` or `chat/*.test.tsx` (happy-dom). An island that only fills in the page's own
-  markup (servings rescales the `.qty` amounts, search hides tiles) does it with the same ids and classes as before, which the chat reads too.
+  markup (servings rescales the `.qty` amounts, search hides tiles) does it through fixed ids and classes, which the chat reads too.
   - `Search.tsx` (`client:load`): the search box over the home page's tiles, by title, else by ingredient (`data-uses`, written by `Tile.astro`). `ListResult.tsx`: the count in the week
     heading's place and the empty list. All on `src/lib/recipe-list.ts`; "Ask the chat" sends the event `recipes:ask-chat`, which `src/lib/chat/start.ts` hears.
   - `Servings.tsx` (`client:visible`): the 1/2/4-servings selector on recipe pages. Written with the recipe's own number pressed; opens at 4 once
