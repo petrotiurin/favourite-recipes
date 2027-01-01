@@ -7,6 +7,7 @@ total_mins: 30
 serves: 3
 calories: 345
 current: true
+made: true
 draft: true
 ingredients:
   - { amount: 1, unit: piece, name: medium cucumber, item: cucumber }
