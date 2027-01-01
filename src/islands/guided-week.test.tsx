@@ -377,6 +377,19 @@ describe("a recipe made this week", () => {
     expect(faded()).toEqual(["b"]);
     expect(q("small")!.textContent).toBe("Spinach tomorrow");
   });
+  it("goes after everything still to cook at once, before the rest of the book", async () => {
+    const tile = (slug: string, cls: string) => `<a class="tile ${cls}" data-slug="${slug}"><span class="tile-made" hidden></span></a>`;
+    document.body.insertAdjacentHTML("afterbegin", `<div class="tile-grid">${tile("a", "is-current")}${tile("c", "is-current")}${tile("b", "is-current is-made")}<p class="tile-divider"></p>${tile("d", "")}</div>`);
+    const order = () => [...document.querySelector(".tile-grid")!.children].map((t) => (t as HTMLElement).dataset.slug ?? "-").join("");
+    signIn();
+    answer({ ok: true });
+    mount(<WeekCard week={null} useBy={useBy} uses={uses} />);
+    expect(order()).toBe("acb-d");
+    mount(recipe());
+    await click(button());
+    mount(<WeekCard week={null} useBy={useBy} uses={uses} />);
+    expect(order()).toBe("cab-d");
+  });
   it("stays as it was when saving is refused", async () => {
     signIn();
     answer({ error: "a isn't in this week any more." }, 409);
