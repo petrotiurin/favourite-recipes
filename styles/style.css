@@ -951,8 +951,8 @@ body.sheet-open .recipe-ingredients {
     top: 0;
     left: 0;
     width: calc(var(--photo-left) + var(--photo-w));
+    /* vh, not dvh: as tall as the screen without the browser's bars. With dvh the photo zoomed in and out each time a scroll hid or showed them. */
     height: 100vh;
-    height: 100dvh;
     margin: 0;
   }
 }

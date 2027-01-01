@@ -59,6 +59,8 @@ to cook next.
 - **The chat's bubble is always there**, in its corner: never hidden while you scroll, shrunk or moved into another bar. Only a save bar lifts it, and a sheet covers it.
 - **Text can grow.** With the browser's text at 200% nothing is cut off or scrolls sideways: controls wrap, two columns become one. Steps are at most
   about 75 letters wide.
+- **Scrolling only scrolls.** A phone's browser hides and shows its bars while you scroll, so nothing in view may be sized by the height left between them
+  (`dvh`): photos use `vh`. Keep `dvh` for the limit of something with its own scroll.
 - **The first photo loads first.** The photos of the first screen load at once (the top one or two with high priority), the rest when they come near.
 - **Local is local.** Things only you care about (folded sections, servings picks on a recipe) stay in your browser
   and never write to the site.
