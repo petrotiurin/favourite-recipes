@@ -20,7 +20,7 @@ to cook next.
   short meta line. Status lives in words (kickers, headings), not tinted cards or dashed borders.
 - **One tile.** A recipe looks the same wherever it's listed (home grid, next week, chat cards): square photo, kicker, serif
   name, "20 min · 412 kcal". No feature slots or special layouts. The one mark a tile carries is its first use-by (this week's and
-  next week's recipes): a small square tab on the photo's corner, an icon and "Mon 7".
+  next week's recipes): a small square tab on the photo's corner, an icon and "Mon 7". One that is made already this week is the same tile, paler (`.is-made`).
 - **Icons over words, but never a puzzle.** Prefer an icon plus a number to a sentence. Keep one short hint where a gesture
   isn't obvious, and give every icon-only control an `aria-label`.
 - **No emoji in the UI.** Meta reads as plain words; icons are the stroke SVGs below.

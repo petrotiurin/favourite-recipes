@@ -368,6 +368,20 @@ main:has(.tile-grid.is-searching) .week-label {
   opacity: 0.9;
 }
 
+/* Cooked already this week: paler, still readable. No date to hurry for. */
+.tile.is-made .tile-image {
+  opacity: 0.38;
+}
+
+.tile.is-made :is(.kicker, .tile-title) {
+  color: var(--text-muted);
+}
+
+.tile.is-made .ub-tab,
+.ub-fact.is-made {
+  display: none;
+}
+
 .tile-title {
   margin: 0;
   font-family: var(--serif);
@@ -4257,6 +4271,49 @@ label.ub-date {
 
 .tile-servings.is-changed .step-count {
   color: var(--accent-ink);
+}
+
+/* A recipe of this week, after its last step: "Done", for an editor */
+.made {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.made-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 3.25rem;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.made-button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--current-soft);
+}
+
+.made-button .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* At the edge, out of the flow: "Done" stays put when it comes and goes. */
+.made-button small {
+  position: absolute;
+  right: 1.1rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 /* Plain groups and rows: a serif heading with its count, then hairline rows straight on the page. The list, the kitchen check and the dates. */

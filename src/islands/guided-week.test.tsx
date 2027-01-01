@@ -9,6 +9,7 @@ import { resetServings } from "../lib/next-servings.ts";
 import { keysFor, type ShoppingProps } from "../lib/shopping-state.ts";
 import type { UseByProps } from "../lib/use-by-tab.ts";
 import type { WeekProps } from "../lib/week-local.ts";
+import Made from "./Made.tsx";
 import NextServings, { TileServings } from "./NextServings.tsx";
 import RecipeDates from "./RecipeDates.tsx";
 import Shopping from "./Shopping.tsx";
@@ -345,6 +346,52 @@ describe("servings on the Next week page", () => {
     signIn();
     mount(both(week({ state: "ordered" })));
     expect(q(".stepper")).toBeNull();
+  });
+});
+
+describe("a recipe made this week", () => {
+  const uses = [{ slug: "a", items: ["spinach"] }, { slug: "b", items: ["milk"], made: true as const }];
+  const button = () => q(".made-button");
+  const recipe = (built = false) => <Made slug="a" built={built} api={`${API}made`} />;
+  it("is saved with one tap, shows on the home page at once, and can be undone", async () => {
+    document.body.insertAdjacentHTML("afterbegin", '<span class="ub-fact"></span>' + ["a", "b"].map((s) => `<a class="tile is-current${s === "b" ? " is-made" : ""}" data-slug="${s}"><span class="tile-made"${s === "a" ? " hidden" : ""}></span></a>`).join(""));
+    const faded = () => [...document.querySelectorAll<HTMLElement>(".tile.is-made")].filter((t) => !t.querySelector<HTMLElement>(".tile-made")!.hidden).map((t) => t.dataset.slug).sort();
+    signIn();
+    answer({ ok: true });
+    mount(recipe());
+    expect(button()!.textContent).toBe("Done");
+    await click(button());
+    expect(sent()).toMatchObject({ url: `${API}made`, body: { made: { a: true } } });
+    expect(button()!.textContent).toBe("DoneUndo");
+    expect(document.querySelector(".ub-fact")!.classList.contains("is-made")).toBe(true);
+    mount(<WeekCard week={null} useBy={useBy} uses={uses} />);
+    expect(faded()).toEqual(["a", "b"]);
+    expect(q("small")!.textContent).toBe("Nothing left: it's all in recipes you've made");
+    mount(<UseBy week={null} useBy={useBy} uses={uses} ordered={[]} api={`${API}use-by`} />);
+    expect(texts(".plain-group h2")).toEqual(["In recipes you've made2", "Frozen1"]);
+    mount(recipe());
+    await click(button());
+    expect(sent(1).body).toEqual({ made: { a: false } });
+    expect(button()!.getAttribute("aria-pressed")).toBe("false");
+    mount(<WeekCard week={null} useBy={useBy} uses={uses} />);
+    expect(faded()).toEqual(["b"]);
+    expect(q("small")!.textContent).toBe("Spinach tomorrow");
+  });
+  it("stays as it was when saving is refused", async () => {
+    signIn();
+    answer({ error: "a isn't in this week any more." }, 409);
+    mount(recipe());
+    await click(button());
+    expect(q(".is-error")!.textContent).toMatch(/^a isn't in this week/);
+    expect(button()!.getAttribute("aria-pressed")).toBe("false");
+  });
+  it("trusts the build again after half an hour, and is an editor's only", () => {
+    mount(recipe());
+    expect(button()).toBeNull();
+    signIn();
+    localStorage.setItem("made-saved", JSON.stringify({ a: { saved: "2026-12-06T11:00:00.000Z", made: true } }));
+    mount(<div>{recipe()}</div>);
+    expect(button()!.getAttribute("aria-pressed")).toBe("false");
   });
 });
 

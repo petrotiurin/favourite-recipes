@@ -8,12 +8,13 @@ import FirstUseBy from "../../components/FirstUseBy.astro";
 import CookActions from "../../islands/CookActions.tsx";
 import Servings from "../../islands/Servings.tsx";
 import { hasAmounts } from "../../../shared/ingredient-line.ts";
+import Made from "../../islands/Made.tsx";
 import RecipeDates from "../../islands/RecipeDates.tsx";
-import { useByApi } from "../../lib/env.ts";
+import { madeApi, useByApi } from "../../lib/env.ts";
 import { useByProps } from "../../lib/shopping.ts";
 import { getCatalogue, getRecipes, getUseBy, recipeFirstUseBy } from "../../lib/site-data.ts";
 import { recipeUseBy } from "../../../shared/use-by.ts";
-import { isThisWeek, isNextWeek } from "../../lib/status.ts";
+import { isMade, isThisWeek, isNextWeek } from "../../lib/status.ts";
 import { cookRecipe } from "../../lib/recipe-text.ts";
 
 export async function getStaticPaths() {
@@ -40,6 +41,8 @@ const useBy = isThisWeek(recipe) || isNextWeek(recipe) ? recipeUseBy(recipe.ingr
 // An editor can freeze or re-date an ingredient from here.
 const dates = useBy.some(Boolean) ? useByProps(getUseBy(), getCatalogue()) : null;
 const datesApi = useByApi();
+// Once it is cooked, an editor says so after the last step.
+const made = isThisWeek(recipe) ? madeApi() : null;
 // Its first use-by, beside the calories (the same date as on its tile).
 const firstUseBy = recipeFirstUseBy(recipe);
 ---
@@ -73,6 +76,7 @@ const firstUseBy = recipeFirstUseBy(recipe);
       </section>
       <div class="recipe-steps">
         <Content />
+        {made && <Made client:load slug={recipe.slug} built={isMade(recipe)} api={made} />}
       </div>
     </div>
   </main>

@@ -50,9 +50,11 @@ export function tabRows(rows: readonly UseByRow[], local: UseByLocal, today: str
   }));
 }
 
-/** The home page's "Use first" line, as saved: the three that go off soonest, then how many are past their date ("Milk today, Eggs Sat 2 Jan. 3 past their date"). */
-export function useFirstWords(rows: readonly UseByRow[], local: UseByLocal, today: string): string {
-  const dated = useByOrder(rows.map((row) => ({ name: row.name, entry: savedEntry(row, local) }))).filter((r) => !r.entry.frozen);
+/** The home page's "Use first" line, as saved, without what only recipes made already needed (`made`, madeItems): the three that go off soonest, then how many are past their date ("Milk today, Eggs Sat 2 Jan. 3 past their date"). */
+export function useFirstWords(rows: readonly UseByRow[], local: UseByLocal, today: string, made: ReadonlySet<string> = new Set()): string {
+  const fresh = useByOrder(rows.map((row) => ({ id: row.id, name: row.name, entry: savedEntry(row, local) }))).filter((r) => !r.entry.frozen);
+  const dated = fresh.filter((r) => !made.has(r.id));
+  if (!dated.length && fresh.length) return "Nothing left: it's all in recipes you've made";
   if (!dated.length) return "Everything with a date is in the freezer";
   const past = dated.filter((r) => r.entry.use_by < today).length;
   const next = dated.slice(past, past + 3).map((r) => `${r.name} ${dayLabel(r.entry.use_by, today).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}`);

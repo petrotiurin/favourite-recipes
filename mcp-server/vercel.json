@@ -11,6 +11,7 @@
     { "source": "/upload", "destination": "/api/upload" },
     { "source": "/stocktake", "destination": "/api/stocktake" },
     { "source": "/servings", "destination": "/api/servings" },
+    { "source": "/made", "destination": "/api/made" },
     { "source": "/use-by", "destination": "/api/use-by" },
     { "source": "/chat", "destination": "/api/chat" },
     { "source": "/chat/:route*", "destination": "/api/chat?route=:route*" }

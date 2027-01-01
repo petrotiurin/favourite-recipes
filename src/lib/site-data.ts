@@ -4,11 +4,11 @@ import path from "node:path";
 import { getCollection, type CollectionEntry } from "astro:content";
 import type { RecipeFrontmatter } from "../../shared/recipe.ts";
 import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
-import { firstUseBy, loadUseBy, recipeUseBy, type UseByFile } from "../../shared/use-by.ts";
+import { firstUseBy, loadUseBy, recipeUseBy, recipeUses, type UseByFile } from "../../shared/use-by.ts";
 import { loadAtHome } from "../../shared/at-home.ts";
 import { guessFor, iconsFor, useByProps, weekProps } from "./shopping.ts";
 import type { Catalogue } from "../../shared/catalogue.ts";
-import { byStatusThenTitle, isNextWeek, isThisWeek } from "./status.ts";
+import { byStatusThenTitle, isMade, isNextWeek, isThisWeek } from "./status.ts";
 
 const ROOT = process.cwd();
 const SHOPPING_LIST_FILE = path.join(ROOT, "shopping-list.json");
@@ -69,9 +69,10 @@ export function getUseBy(): UseByFile | null {
 
 /**
  * A recipe's first use-by (docs/use-by.md): the soonest date of its lines from the last delivery, frozen and optional lines left out. Only for
- * recipes in this week or next week, like the line marks; null otherwise, or when no line counts. Shown on its tile and beside its calories.
+ * recipes in this week or next week, like the line marks; null otherwise, for one that is made already, or when no line counts. Shown on its tile and beside its calories.
  */
-export function recipeFirstUseBy(recipe: Pick<RecipeFrontmatter, "ingredients" | "current" | "next" | "draft">): string | null {
+export function recipeFirstUseBy(recipe: Pick<RecipeFrontmatter, "ingredients" | "current" | "next" | "draft" | "made">): string | null {
+  if (isMade(recipe)) return null;
   if (!isThisWeek(recipe) && !isNextWeek(recipe)) return null;
   return firstUseBy(recipeUseBy(recipe.ingredients, getUseBy()));
 }
@@ -81,13 +82,14 @@ export function getCatalogue(): Catalogue {
   return fs.existsSync(CATALOGUE_FILE) ? (JSON.parse(fs.readFileSync(CATALOGUE_FILE, "utf8")) as Catalogue) : {};
 }
 
-/** The week's shopping for the pages (docs/guided-week.md): the list, where the week is, the kitchen check's guess and the last delivery's dates. */
+/** The week's shopping for the pages (docs/guided-week.md): the list, where the week is, the kitchen check's guess, the last delivery's dates and which recipes use them. */
 export function getWeek(allRecipes: Recipe[]) {
   const useBy = useByProps(getUseBy(), getCatalogue());
   const shopping = getShoppingList(allRecipes);
-  if (!shopping) return { useBy, shopping: null, week: null, guess: {}, icons: {} };
+  const uses = recipeUses(allRecipes, shopping?.list.recipes ?? []);
+  if (!shopping) return { useBy, uses, shopping: null, week: null, guess: {}, icons: {} };
   const memory = loadAtHome(fs.existsSync(AT_HOME_FILE) ? fs.readFileSync(AT_HOME_FILE, "utf8") : null, (message) => console.warn(message));
   const guess = guessFor(shopping.list, memory, getCatalogue(), useBy?.delivered ?? null);
   const icons = iconsFor(shopping.list, getCatalogue(), (id) => fs.existsSync(path.join(ICONS_DIR, `${id}.webp`)));
-  return { useBy, shopping, guess, icons, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
+  return { useBy, uses, shopping, guess, icons, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
 }

@@ -6,11 +6,13 @@
 // (and so out of search) until the switch makes it this week's. Keep in sync with mcp-server/lib/recipes.js.
 import type { RecipeFrontmatter } from "../../shared/recipe.ts";
 
-type Flags = Pick<RecipeFrontmatter, "draft" | "current" | "next">;
+type Flags = Pick<RecipeFrontmatter, "draft" | "current" | "next" | "made">;
 type Titled = Flags & Pick<RecipeFrontmatter, "title">;
 
 export const isDraft = (r: Flags): boolean => r.draft === true;
 export const isThisWeek = (r: Flags): boolean => r.current === true;
+/** Cooked already this week (`made: true`, only ever with `current: true`). */
+export const isMade = (r: Flags): boolean => isThisWeek(r) && r.made === true;
 export const isNextWeek = (r: Flags): boolean => r.next === true;
 export const isHiddenUntilNextWeek = (r: Flags): boolean => isDraft(r) && isNextWeek(r) && !isThisWeek(r);
 // Home page order: this week (drafts first), then the rest of the book; alphabetical within each.

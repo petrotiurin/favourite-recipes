@@ -42,7 +42,7 @@ export interface SavedDelivery {
 
 const KEEP_MS = 30 * 60_000;
 /** Saved from here a moment ago: long enough for a slow deploy, short enough that what others did since is never hidden for long. */
-const isFresh = (saved: unknown): boolean => typeof saved === "string" && Math.abs(Date.now() - Date.parse(saved)) < KEEP_MS;
+export const isFresh = (saved: unknown): boolean => typeof saved === "string" && Math.abs(Date.now() - Date.parse(saved)) < KEEP_MS;
 
 /** The kitchen check saved from this browser, until the site has one that new. */
 export function savedCheck(week: WeekProps): SavedCheck | null {

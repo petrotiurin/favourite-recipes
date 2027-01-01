@@ -10,10 +10,12 @@ interface Props {
   kicker: { label: string; cls?: string };
   cls?: string;
   useBy?: string | null;
+  /** Cooked already this week: paler, in words only for a screen reader (the home page). */
+  made?: boolean;
 }
-const { recipe, kicker, cls, useBy } = Astro.props;
+const { recipe, kicker, cls, useBy, made = false } = Astro.props;
 ---
-<a class:list={["tile", cls]} href={`recipes/${recipe.slug}.html`}>
+<a class:list={["tile", cls, { "is-made": made }]} data-slug={recipe.slug} href={`recipes/${recipe.slug}.html`}>
   {useBy ? (
     <span class="tile-photo">
       <Photo class="tile-image" image={recipe.image} slug={recipe.slug} kind="tile" loading="lazy" />
@@ -25,4 +27,5 @@ const { recipe, kicker, cls, useBy } = Astro.props;
   <p class:list={["kicker", kicker.cls]}>{kicker.label}</p>
   <h2 class="tile-title">{recipe.title}</h2>
   <p class="tile-meta">{recipe.total_mins} min &middot; {recipe.calories} kcal</p>
+  <span class="sr-only tile-made" hidden={!made}>Made this week</span>
 </a>

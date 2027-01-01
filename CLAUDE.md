@@ -16,7 +16,7 @@ The family's cooking app: the recipe book, this week's and next week's plans, an
    PostHog** (analytics and session replay, `src/lib/analytics.ts`): the browser talks to PostHog's EU cloud directly, with the project's
    public token, only on builds with the `POSTHOG_KEY` Actions variable. No other third-party calls.
 3. **The backend** (`mcp-server/` on Vercel, **not part of the site**; see `mcp-server/CLAUDE.md` and `mcp-server/README.md`):
-   the only place with secrets and the only writer to the repo. It serves the MCP tools for agents (`/mcp`), `/stocktake`, `/servings`, `/use-by` and
+   the only place with secrets and the only writer to the repo. It serves the MCP tools for agents (`/mcp`), `/stocktake`, `/servings`, `/made`, `/use-by` and
    `/chat` for the site, and holds the validation rules. It never ships anything into `dist/`. Every write is a commit to `main`
    and every commit is a site deploy, so writes are batched.
 
@@ -68,7 +68,7 @@ styles/style.css    the one stylesheet, imported by the layout (Astro bundles it
 design.md           UI principles: palette tokens, type, the house icon language, shared components
 dist/               build output — gitignored, never hand-edit, regenerated every build
 shared/             what the site and the backend share: the zod schemas (recipe, catalogue, shopping list, page context, chat events: the source of truth for every data shape) and the logic (ingredient line, quantity formatting, shopping-list reading and amounts); .ts, own package.json, imported by both (docs/typescript-migration.md 4.3, 4.4)
-mcp-server/         separate backend on Vercel, TypeScript run by Node 24: /mcp, /stocktake, /servings, /use-by, /chat (not part of the site; mcp-server/CLAUDE.md)
+mcp-server/         separate backend on Vercel, TypeScript run by Node 24: /mcp, /stocktake, /servings, /made, /use-by, /chat (not part of the site; mcp-server/CLAUDE.md)
 .nvmrc, tsconfig.json, vitest.config.ts   Node 24 (`.nvmrc`, `engines`); strict TypeScript for the site and shared/; Vitest for the site's and shared/'s tests
 supabase/           `supabase init` layout: migrations/ (rate limits, chats, the tray, photo buckets, photo_reads), config.toml for `supabase start`
 docs/               design docs (chatbot-design.md, structured-ingredients.md, parallel-photo-reading.md, typescript-migration.md: why the site is Astro + TypeScript and how it was built)
@@ -110,6 +110,7 @@ serves: 2                          # number of people the recipe serves, require
 calories: 195                      # kcal per serving, required (positive whole number) (source's figure, else estimated from ingredients)
 scalable: false                    # optional: hides the servings selector (only when the ingredient list already gives per-person amounts)
 current: true                      # optional: in THIS week (being cooked now). Top of the home page, under a "This week" heading, sorted by meal, kicker = the meal in accent ink.
+made: true                         # optional: cooked already this week (an editor's "Done" after its last step, `POST /made`). Only with `current`; leaving the week or the switch drops it. Its tile is paler, its first use-by is hidden, it goes last in this week, and what only made recipes use leaves "Use first".
 next: true                         # optional: in NEXT week (being planned). Listed on next-week.html (linked from the home page); the shopping list is built from these.
 draft: true                        # optional: not tried yet. Marked only by a line on its recipe page (tiles show the week). Says nothing about the week. Promoting just drops this line.
 ingredients:                       # required, always last: the only place a recipe's ingredients live ([] when not recorded yet)

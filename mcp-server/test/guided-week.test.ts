@@ -28,6 +28,7 @@ before(async () => {
   endpoint.stocktake = await import("../api/stocktake.ts");
   endpoint["use-by"] = await import("../api/use-by.ts");
   endpoint.servings = await import("../api/servings.ts");
+  endpoint.made = await import("../api/made.ts");
   const { config } = await import("../lib/config.ts");
   config.shoppingEditors = ["owner@example.com"];
   muse = new Client({ name: "muse", version: "1" });
@@ -190,6 +191,40 @@ test("/servings refuses strangers, nonsense and recipes that aren't on the list"
   assert.equal((await post("servings", { servings: [2] })).status, 400);
   for (const servings of [{ pasta: 0 }, { pasta: 1.5 }, { pasta: "2" }, { cake: 2 }]) assert.equal((await post("servings", { servings })).status, 409, JSON.stringify(servings));
   assert.equal(github.commitLog.length, 0);
+});
+
+test("/made marks this week's recipes in one commit; the dates know; a new week starts with nothing made", async () => {
+  for (const [slug, item] of [["tacos", "milk"], ["stew", "spinach"]]) {
+    github.files.set(`recipes/${slug}.md`, Buffer.from(recipe(slug, slug).replace("next: true", "current: true").replace("name: milk, item: milk", `name: ${item}, item: ${item}`)));
+  }
+  const md = (slug: string) => github.files.get(`recipes/${slug}.md`).toString();
+  assert.equal((await post("made", { made: { stew: true } }, null)).status, 401);
+  assert.equal((await post("made", { made: { stew: true } }, "stranger-token")).status, 403);
+  for (const body of [{}, { made: {} }, { made: ["stew"] }, { made: { stew: "yes" } }]) assert.equal((await post("made", body)).status, 400, JSON.stringify(body));
+  const refused = await post("made", { made: { stew: true, pasta: true } });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /^pasta isn't in this week any more/);
+  assert.equal(github.commitLog.length, 0);
+
+  const s = await post("made", { made: { stew: true, tacos: true } });
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  assert.equal(github.commitLog.length, 1);
+  assert.match(md("stew"), /\ncurrent: true\nmade: true\n/);
+  const dates = (await tell("get_use_by")).text;
+  assert.match(dates, /^spinach .*PAST ITS USE-BY, but its recipes are made \| stew \(this week, made already\)$/m);
+  await post("made", { made: { tacos: false } });
+  assert.doesNotMatch(md("tacos"), /made/);
+  assert.equal((await post("made", { made: { tacos: false } })).status, 200);
+  assert.equal(github.commitLog.length, 2, "nothing to change, nothing committed");
+
+  await tell("set_week_recipes", { week: "next", slugs: ["stew"], add: true });
+  const r = await tell("start_next_week", { drafts: {} });
+  assert.equal(r.error, false, r.text);
+  assert.match(md("stew"), /\ncurrent: true\n/);
+  assert.doesNotMatch(md("stew"), /made: true/);
+  await post("made", { made: { stew: true } });
+  await tell("set_week_recipes", { week: "this", slugs: ["stew"], add: false });
+  assert.doesNotMatch(md("stew"), /made: true|current: true/);
 });
 
 test("an outdated list isn't ready, even with the kitchen checked; the mark works in a batch", async () => {

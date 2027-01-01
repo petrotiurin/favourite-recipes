@@ -7,19 +7,19 @@ import Search from "../islands/Search.tsx";
 import WeekCard from "../islands/WeekCard.tsx";
 import { stocktakeAuth } from "../lib/env.ts";
 import { getRecipes, getWeek, recipeFirstUseBy } from "../lib/site-data.ts";
-import { isThisWeek, isNextWeek } from "../lib/status.ts";
+import { isMade, isThisWeek, isNextWeek } from "../lib/status.ts";
 import { FILTER_COURSES, courseClasses, courseLabel, indexOrder } from "../lib/week.ts";
 
 const recipes = await getRecipes();
 const { shown, restStart } = indexOrder(recipes, recipeFirstUseBy);
-const { week, useBy } = getWeek(recipes);
+const { week, useBy, uses } = getWeek(recipes);
 ---
 <Layout title="Our Favourite Recipes" pageContext={{ page: "index", next_count: recipes.filter(isNextWeek).length }}>
   <SiteBar />
   <main>
     <h1 class="sr-only">Our Favourite Recipes</h1>
     {/* What the week's shopping needs next, for a signed-in editor (docs/guided-week.md). */}
-    {stocktakeAuth() && <WeekCard client:load week={week} useBy={useBy} />}
+    {stocktakeAuth() && <WeekCard client:load week={week} useBy={useBy} uses={uses} />}
     <Search client:load />
     <div class="filter-bar">
       {/* Each input must sit directly before its label: the CSS highlights the active filter with `.filter-input:checked + .filter-label`. */}
@@ -37,7 +37,7 @@ const { week, useBy } = getWeek(recipes);
           {/* A divider marks where the rest of the book begins (hidden while filtering or searching). */}
           {i === restStart && i > 0 && <p class="tile-divider">The rest of the book</p>}
           {/* The "This week" heading names the section, so this week's kickers name the meal, in the accent ink. */}
-          <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} useBy={recipeFirstUseBy(r)} />
+          <Tile recipe={r} kicker={{ label: courseLabel(r), cls: isThisWeek(r) ? "kicker-current" : undefined }} cls={[...courseClasses(r), ...(isThisWeek(r) ? ["is-current"] : [])].join(" ")} made={isMade(r)} useBy={recipeFirstUseBy(r)} />
         </Fragment>
       ))}
     </div>
