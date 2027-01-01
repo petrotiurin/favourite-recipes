@@ -20,7 +20,7 @@ The design and its reasons are `docs/use-by.md`; read it before changing any of 
   `shared/use-by-state.ts`: the soonest date of its lines, frozen and optional ones left out; same week scope) is drawn by `FirstUseBy.astro`
   as a tab on its tile's photo (home, Next week) and beside its calories; the build writes the date and the calendar, the browser the clock,
   dot and words (`markFirstUseBy`). Not on book recipes, the chat's cards or the chat's "what can I make".
-- **Made recipes** (`made: true`, "We've made this" after the steps: `Made.tsx`, `src/lib/made.ts`, `POST /made`) are paler on the home page, have no first use-by, and what only they use leaves
+- **Made recipes** (`made: true`, "Done" after the steps: `Made.tsx`, `src/lib/made.ts`, `POST /made`) are paler on the home page, have no first use-by, and what only they use leaves
   "Use first" (`madeItems` in `shared/use-by-state.ts`; `recipeUses` in `shared/use-by.ts` is its data, passed to the islands as `uses`).
 - **A bad file** only warns: the build carries on without marks (`getUseBy()` in `src/lib/site-data.ts`).
 - Try it with `cd mcp-server && npm run dev` after putting a `use-by.json` in the repo (the fakes seed one for the backend).

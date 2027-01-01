@@ -1,4 +1,4 @@
-// "We've made this" on a recipe of this week (islands/Made.tsx). A made recipe is paler on the home page and no longer counts for what to use first
+// "Done" on a recipe of this week (islands/Made.tsx). A made recipe is paler on the home page and no longer counts for what to use first
 // (madeItems in shared/use-by-state.ts). What was saved from this browser shows at once, until the site has it (a deploy takes a minute or so).
 import { madeItems, type RecipeUse } from "../../shared/use-by-state.ts";
 import { load, save } from "./shopping-state.ts";

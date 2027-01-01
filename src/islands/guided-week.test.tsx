@@ -359,10 +359,10 @@ describe("a recipe made this week", () => {
     signIn();
     answer({ ok: true });
     mount(recipe());
-    expect(button()!.textContent).toBe("We've made this");
+    expect(button()!.textContent).toBe("Done");
     await click(button());
     expect(sent()).toMatchObject({ url: `${API}made`, body: { made: { a: true } } });
-    expect(button()!.textContent).toBe("Made this week Undo");
+    expect(button()!.textContent).toBe("DoneUndo");
     expect(document.querySelector(".ub-fact")!.classList.contains("is-made")).toBe(true);
     mount(<WeekCard week={null} useBy={useBy} uses={uses} />);
     expect(faded()).toEqual(["a", "b"]);

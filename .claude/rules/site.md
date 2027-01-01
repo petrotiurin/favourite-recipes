@@ -49,7 +49,7 @@ that only exist with JS. The build-time parts are `.astro` and `.ts` files in `s
     `src/lib/recipe-text.ts`, passed as props; `cook-prompt.ts`); a link the user taps, not a network call. It follows the picker through the
     store `src/lib/servings.ts` (`@preact/signals`).
   - The week's shopping (`docs/guided-week.md`, `.claude/rules/shopping-list.md`): `WeekCard.tsx` (home), `Shopping.tsx` with `KitchenCheck.tsx`, `UseBy.tsx` (`use-by.html`), `RecipeDates.tsx`
-    with the shared `DateSheet.tsx`, `NextServings.tsx`, `Made.tsx` ("We've made this" after a recipe's last step). All `client:load`; their data is props from `getWeek` (`src/lib/site-data.ts`). What this browser kept or just saved (`shopping-state.ts`, `week-local.ts`,
+    with the shared `DateSheet.tsx`, `NextServings.tsx`, `Made.tsx` ("Done" after a recipe's last step). All `client:load`; their data is props from `getWeek` (`src/lib/site-data.ts`). What this browser kept or just saved (`shopping-state.ts`, `week-local.ts`,
     `use-by-tab.ts`) and who is signed in are read in a layout effect after the first render, so hydration starts from what the build wrote. Saves go through `src/lib/save.ts`. The quantity maths is
     `shared/shopping-quantity.ts` and `shared/quantity.ts`; they have no zod, which a browser module must not import.
   - `SignIn.tsx`: `AccountButton` (the default export; an island in the header (`SiteBar`), on the shopping and use-by pages, and drawn in the chat's header) and `SignInSheet` (one per page,

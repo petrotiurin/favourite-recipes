@@ -478,7 +478,7 @@ export async function setWeekRecipes(slugs: string[], week: Week, add: boolean, 
 }
 
 /**
- * "We've made this" on a recipe page (api/made.ts): which of this week's recipes have been cooked ({ slug: true | false }), in one commit. All or nothing: a slug
+ * "Done" on a recipe page (api/made.ts): which of this week's recipes have been cooked ({ slug: true | false }), in one commit. All or nothing: a slug
  * that isn't in this week (any more) refuses the lot with a 409.
  */
 export async function setMadeFromPage(input: unknown, caller: Caller | null | undefined): Promise<SetMadeResult> {

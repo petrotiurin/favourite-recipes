@@ -161,7 +161,7 @@ optional lines don't count; when no line counts, nothing is shown.
 
 ## Made already
 
-An editor taps **We've made this** after the last step of a recipe of this week (`src/islands/Made.tsx`, `POST /made`; one tap is one save, with Undo in the
+An editor taps **Done** after the last step of a recipe of this week (`src/islands/Made.tsx`, `POST /made`; one tap is one save, with Undo in the
 same place): `made: true` in the recipe's frontmatter, so the whole family sees it. Ticks under the tiles were tried first: too much clutter on the home page. Leaving this week, or the week switch, drops it.
 
 - **A made recipe** is paler on the home page (photo faded, words in muted ink, no extra mark; a screen reader hears "made this week"), has no first use-by (tile and calories line) and goes after everything still to cook. Its ingredient lines keep their marks: they are

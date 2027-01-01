@@ -1,4 +1,4 @@
-// "We've made this", after the last step of a recipe of this week (`client:load`), for a signed-in editor. One tap is one save, one commit; Undo is in the
+// "Done", after the last step of a recipe of this week (`client:load`), for a signed-in editor. One tap is one save, one commit; Undo is in the
 // same place, and the button itself says it worked. The first use-by beside the calories goes with it, as the build does.
 import { useLayoutEffect, useState } from "preact/hooks";
 import { auth } from "../lib/auth.ts";
@@ -31,7 +31,8 @@ export default function Made({ slug, built, api }: { slug: string; built: boolea
     <div class="made">
       <button type="button" class="made-button" aria-pressed={made ? "true" : "false"} disabled={busy} onClick={() => void onTap()}>
         <Icon name="check" />
-        {busy ? "Saving…" : made ? <>Made this week <small>Undo</small></> : "We've made this"}
+        Done
+        {(busy || made) && <small>{busy ? "Saving…" : "Undo"}</small>}
       </button>
       <StatusLine text={error} error />
     </div>

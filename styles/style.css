@@ -4273,7 +4273,7 @@ label.ub-date {
   color: var(--accent-ink);
 }
 
-/* A recipe of this week, after its last step: "We've made this", for an editor */
+/* A recipe of this week, after its last step: "Done", for an editor */
 .made {
   margin-top: 2rem;
   padding-top: 1.5rem;
@@ -4281,6 +4281,7 @@ label.ub-date {
 }
 
 .made-button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4306,7 +4307,10 @@ label.ub-date {
   height: 1.25rem;
 }
 
+/* At the edge, out of the flow: "Done" stays put when it comes and goes. */
 .made-button small {
+  position: absolute;
+  right: 1.1rem;
   font-size: 0.9rem;
   font-weight: 400;
   color: var(--text-muted);

@@ -110,7 +110,7 @@ serves: 2                          # number of people the recipe serves, require
 calories: 195                      # kcal per serving, required (positive whole number) (source's figure, else estimated from ingredients)
 scalable: false                    # optional: hides the servings selector (only when the ingredient list already gives per-person amounts)
 current: true                      # optional: in THIS week (being cooked now). Top of the home page, under a "This week" heading, sorted by meal, kicker = the meal in accent ink.
-made: true                         # optional: cooked already this week (an editor's "We've made this" after its last step, `POST /made`). Only with `current`; leaving the week or the switch drops it. Its tile is paler, its first use-by is hidden, it goes last in this week, and what only made recipes use leaves "Use first".
+made: true                         # optional: cooked already this week (an editor's "Done" after its last step, `POST /made`). Only with `current`; leaving the week or the switch drops it. Its tile is paler, its first use-by is hidden, it goes last in this week, and what only made recipes use leaves "Use first".
 next: true                         # optional: in NEXT week (being planned). Listed on next-week.html (linked from the home page); the shopping list is built from these.
 draft: true                        # optional: not tried yet. Marked only by a line on its recipe page (tiles show the week). Says nothing about the week. Promoting just drops this line.
 ingredients:                       # required, always last: the only place a recipe's ingredients live ([] when not recorded yet)
