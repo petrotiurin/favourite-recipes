@@ -43,7 +43,7 @@ approvals few. If the user declines, carry on without it and say what you couldn
 - **Langfuse (first)**: the Langfuse MCP. `listObservations` (always pass `fromStartTime`/`toStartTime`, at most 14 days; filter by
   `traceId`, `sessionId` via `filter`, `userId`, `name`, `type`, `level`, `environment`, `isRootObservation`) and `getObservation`
   (full input/output of one observation; its window can be up to 90 days). Start with compact fields; fetch input/output only for
-  the observations that matter. Fallback without the MCP: `npx langfuse-cli api ...` (see the `langfuse` skill).
+  the observations that matter. Fallback without the MCP: `npx @langfuse/cli api ...` (see the `langfuse` skill, from the Langfuse plugin).
   How the traces look (`mcp-server/lib/langfuse.ts`):
   - Root observations (`isRootObservation: true`), one per trace: `chat` (a turn; `sessionId` = conversation id, `metadata.turnId`,
     `metadata.model`, `metadata.mode` public/editor, `output` = the final answer as the user saw it), `chat follow-up` (the turn
