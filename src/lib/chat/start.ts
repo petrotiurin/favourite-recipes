@@ -83,7 +83,7 @@ function lift(app: ChatApp): void {
   const bubble = app.els.bubble;
   if (!bubble) return;
   let px = 0;
-  doc.querySelectorAll<HTMLElement>(".save-bar, .cook-bar").forEach((bar) => {
+  doc.querySelectorAll<HTMLElement>(".save-bar, .made-bar, .cook-bar").forEach((bar) => {
     if (bar.hidden) return;
     const pos = win.getComputedStyle(bar).position;
     if (pos !== "sticky" && pos !== "fixed") return;

@@ -132,6 +132,8 @@ export const recipeFrontmatterSchema = z.object({
   scalable: z.boolean().optional(),
   /** In this week (being cooked now). */
   current: z.boolean().optional(),
+  /** Cooked already this week (ticked on the home page): its ingredients no longer count as needing using. Only with `current`; leaving the week clears it. */
+  made: z.boolean().optional(),
   /** In next week (being planned). */
   next: z.boolean().optional(),
   /** Not tried yet. */

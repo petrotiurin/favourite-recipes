@@ -97,6 +97,10 @@ Ranked by how well each one works in practice:
 
 `POST /servings` is called by the Next week page. The signed-in editor sends `{ servings: { slug: n } }` with the same token; it does what `set_shopping_servings` does, in one commit. A recipe that isn't on the list or a number outside 1-12 is a 409 with the reason.
 
+## Made endpoint
+
+`POST /made` is called by the home page. The signed-in editor sends `{ made: { slug: true | false } }` with the same token: which of this week's recipes have been cooked. One commit sets or drops `made: true` in those recipes' frontmatter. A slug that isn't in this week (any more) is a 409 and nothing is saved.
+
 ## Use-by endpoint
 
 `POST /use-by` is called by the site's use-by page and recipe pages, not by agents. The signed-in editor sends `Authorization: Bearer <Supabase access token>` and `{ items: [{ item, use_by, frozen?, base }] }`: `base` is the date the page was built with, and if any item's stored date is no longer its `base` (a new delivery or an agent's change since), the reply is `409` naming it and nothing is saved. Otherwise one commit of `use-by.json` and `{ ok, delivered, items, changed, commit }`. With `{ delivery: true, items: [{ item, use_by }] }` it takes the dates an editor typed in for the order: the first save is a new delivery of today, later ones add to it; 409 when nothing is ordered or an item already has a date. It uses the same variables as `/stocktake` (the site derives its URL from `STOCKTAKE_API_URL`), so it is on wherever the stocktake is.

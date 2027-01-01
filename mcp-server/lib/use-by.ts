@@ -5,7 +5,7 @@ import { ChangeSet, assertCanCommit } from "./github.ts";
 import type { CommitResult } from "./github.ts";
 import { loadCatalogue, resolveItem, closestItems } from "./catalogue.ts";
 import { UserError, recipeIngredients, isThisWeek, isNextWeek } from "./recipes.ts";
-import { addDays, isDate, loadUseBy, serializeUseBy, shortDay, useByState, type UseByEntry, type UseByFile } from "../../shared/use-by.ts";
+import { addDays, isDate, loadUseBy, madeItems, recipeUses, serializeUseBy, shortDay, useByState, type UseByEntry, type UseByFile } from "../../shared/use-by.ts";
 import { loadShoppingList, type ShoppingList } from "../../shared/shopping-list.ts";
 import { deliveredForList } from "../../shared/week-state.ts";
 import { SHOPPING_LIST_PATH } from "./config.ts";
@@ -272,17 +272,21 @@ const STATE_WORDS: Record<string, string> = { frozen: "frozen", expired: "PAST I
 /** get_use_by: every item with its date and state today, and the this-week and next-week recipes that use it. */
 export async function useByReport({ now = new Date() }: { now?: Date } = {}): Promise<string[]> {
   const cs = new ChangeSet();
-  const [file, catalogue, recipes] = await Promise.all([readUseBy(cs), loadCatalogue(cs), recipeIngredients()]);
+  const [file, catalogue, recipes, list] = await Promise.all([readUseBy(cs), loadCatalogue(cs), recipeIngredients(), readList(cs)]);
   const today = homeToday(now);
   if (!file) return ["No use-by dates are saved (use-by.json doesn't exist yet). After a delivery, follow the use-by workflow: get_workflow_guide({ name: \"use-by\" })."];
   const planned = recipes.filter((r) => isThisWeek(r) || isNextWeek(r));
-  const usedBy = (id: string) => planned.filter((r) => r.items.some((i) => i.item === id && i.optional !== true)).map((r) => `${r.slug} (${isThisWeek(r) ? "this week" : "next week"})`);
+  const usedBy = (id: string) => planned.filter((r) => r.items.some((i) => i.item === id && i.optional !== true)).map((r) => `${r.slug} (${r.made ? "this week, made already" : isThisWeek(r) ? "this week" : "next week"})`);
+  // only recipes made already needed these: nothing to hurry for
+  const uses = recipeUses(recipes.map((r) => ({ ...r, ingredients: r.items })), list?.recipes ?? []);
+  const made = new Set(recipes.filter((r) => r.made).map((r) => r.slug));
+  const done = madeItems(uses, (slug) => made.has(slug), !!list && deliveredForList(list, file.delivered));
   const rows = Object.entries(file.items).sort(([a, x], [b, y]) => Number(!!x.frozen) - Number(!!y.frozen) || x.use_by.localeCompare(y.use_by) || a.localeCompare(b));
   return [
     `Delivery of ${file.delivered}: ${plural(rows.length, "item")}. Today is ${today}. One line per item: id | name | use-by | state | recipes this week and next week that use it`,
     ...rows.map(([id, e]) => {
       const state = useByState(e, today);
-      return [id, catalogue[id]?.name ?? id, `${e.use_by} (${shortDay(e.use_by)})`, state ? STATE_WORDS[state] : "fine", usedBy(id).join(", ") || "-"].join(" | ");
+      return [id, catalogue[id]?.name ?? id, `${e.use_by} (${shortDay(e.use_by)})`, `${state ? STATE_WORDS[state] : "fine"}${state && state !== "frozen" && done.has(id) ? ", but its recipes are made" : ""}`, usedBy(id).join(", ") || "-"].join(" | ");
     }),
   ];
 }

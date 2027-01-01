@@ -245,9 +245,13 @@ main {
 }
 
 main:has(#filter-breakfast:checked) .tile-grid .tile:not(.course-breakfast),
+main:has(#filter-breakfast:checked) .tile-grid .tile-cell:has(> .tile:not(.course-breakfast)),
 main:has(#filter-lunch:checked) .tile-grid .tile:not(.course-lunch),
+main:has(#filter-lunch:checked) .tile-grid .tile-cell:has(> .tile:not(.course-lunch)),
 main:has(#filter-dinner:checked) .tile-grid .tile:not(.course-dinner),
+main:has(#filter-dinner:checked) .tile-grid .tile-cell:has(> .tile:not(.course-dinner)),
 main:has(#filter-snack:checked) .tile-grid .tile:not(.course-snack),
+main:has(#filter-snack:checked) .tile-grid .tile-cell:has(> .tile:not(.course-snack)),
 main:has(.filter-input:not(#filter-all):checked) .tile-divider,
 .tile-grid.is-searching .tile-divider {
   display: none;
@@ -1011,6 +1015,7 @@ footer.site-footer {
 .week-cards :is(a, button):focus-visible,
 .site-bar :is(a, button):focus-visible,
 .tile-servings button:focus-visible,
+.tile-made:focus-visible,
 .ub-line:focus-visible,
 .date-sheet :is(a, button):focus-visible,
 .shopping-page button:focus-visible,
@@ -4257,6 +4262,61 @@ label.ub-date {
 
 .tile-servings.is-changed .step-count {
   color: var(--accent-ink);
+}
+
+/* This week: "Made" under a tile, for an editor. Made already, it no longer has a date to hurry for. */
+.tile-made {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tile-tick {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 1.5px solid var(--icon-muted);
+  border-radius: 50%;
+}
+
+.tile-tick .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.tile-made[aria-pressed="true"] {
+  color: var(--accent-ink);
+}
+
+.tile-made[aria-pressed="true"] .tile-tick {
+  border-color: var(--accent);
+  background: var(--current-soft);
+}
+
+.tile-cell:has(.tile-made[aria-pressed="true"]) .ub-tab {
+  display: none;
+}
+
+/* The home page's Save bar, with its error on top */
+.made-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--bg);
+}
+
+.made-bar .save-bar {
+  position: static;
+  margin-top: 0.75rem;
 }
 
 /* Plain groups and rows: a serif heading with its count, then hairline rows straight on the page. The list, the kitchen check and the dates. */

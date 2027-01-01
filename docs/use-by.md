@@ -159,6 +159,18 @@ optional lines don't count; when no line counts, nothing is shown.
 - **Who decides what:** the build writes `data-first-use-by` with the calendar and the date (right on any day, and without JS); the browser
   swaps the icon and, beside the calories, writes the words against today (`markFirstUseBy` in `src/lib/use-by-marks.ts`).
 
+## Made already
+
+An editor ticks **Made** under this week's tiles on the home page (`src/islands/Made.tsx`, one Save, `POST /made`): `made: true` in the recipe's
+frontmatter, so the whole family sees it. Leaving this week, or the week switch, drops it.
+
+- **A made recipe** has no first use-by (tile and calories line) and goes after everything still to cook. Its ingredient lines keep their marks: they are
+  about the food, not the recipe.
+- **An item** leaves "Use first" (home line, use-by page) once every recipe of this week that uses it is made (`madeItems` in `shared/use-by-state.ts`);
+  the use-by page lists it under "In recipes you've made". An item no recipe uses stays: nothing says it is gone. Optional lines don't count.
+- **Next week's recipes** keep an item only when the delivery was for their list; before that, theirs is still to be bought.
+- Still no "used up": a tick is about a recipe, and says nothing about leftovers.
+
 ## Site: changing the dates
 
 The shopping page's Use by tab is gone (`guided-week.md`): dates and the freezer are not a step of the shopping. An editor changes them on `use-by.html`

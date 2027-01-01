@@ -122,3 +122,25 @@ export function firstUseByLabel(iso: string, today: string): string {
   if (state === "later") return `Use by ${day}`;
   return `Use by ${state} (${day})`;
 }
+
+/** One recipe's claim on the delivery: the items its lines need (optional ones left out), in this week or (`next`) in next week. */
+export interface RecipeUse {
+  slug: string;
+  items: string[];
+  made?: true;
+  next?: true;
+}
+
+/**
+ * The items only needed by recipes that are made already, so there is nothing left to use them first for. An item that a recipe still to cook
+ * uses, or that no recipe uses, isn't one. Next week's recipes only count when the delivery was for them (`nextCounts`): otherwise theirs is still to come.
+ */
+export function madeItems(uses: readonly RecipeUse[], made: (slug: string) => boolean, nextCounts: boolean): Set<string> {
+  const done = new Set<string>();
+  const needed = new Set<string>();
+  for (const u of uses) {
+    if (u.next && !nextCounts) continue;
+    for (const id of u.items) (!u.next && made(u.slug) ? done : needed).add(id);
+  }
+  return new Set([...done].filter((id) => !needed.has(id)));
+}

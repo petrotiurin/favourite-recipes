@@ -32,6 +32,6 @@ Several changes go in the same call. In the chat, editors stage them with `stage
 
 Keep it short:
 - How many items got a date, and the delivery day.
-- **What needs using first:** anything with a use-by of today or tomorrow, with the recipe in this week that uses it (from `get_use_by`).
+- **What needs using first:** anything with a use-by of today or tomorrow, with the recipe in this week that uses it (from `get_use_by`; leave out items whose recipes are made already).
 - **Products you couldn't match** to a list item or the catalogue, and any you left out (staples aside): name them so the user can say what they are.
 - Any warning the tool gave (a date already passed).

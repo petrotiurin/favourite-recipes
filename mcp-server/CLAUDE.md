@@ -5,7 +5,7 @@ Settings, routes and deploys are in `README.md`; the chat's design is in `../doc
 `../.claude/rules/chat.md`; the shopping list's format in `../.claude/rules/shopping-list.md`.
 
 - It serves the MCP tools for agents (`/mcp`: add/edit recipes by committing `recipes/*.md` and `images/recipes/*` to `main`),
-  `/stocktake`, `/servings`, `/use-by` and `/chat` for the site. It never ships anything into `dist/`.
+  `/stocktake`, `/servings`, `/made`, `/use-by` and `/chat` for the site. It never ships anything into `dist/`.
 - Every write is a commit to `main` and every commit is a site deploy, so writes are batched (`batch_changes`, one Save per tray).
 - It holds the validation rules. A recipe's fields and ingredient rules are the zod schemas in `../shared/recipe.ts` (the site's build
   validates every recipe with the same ones): the tools take their ingredient fields from there and `lib/catalogue.ts` reports its problems

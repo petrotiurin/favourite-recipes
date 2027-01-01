@@ -29,6 +29,8 @@ export interface ListRow {
   scalable?: false;
   draft?: true;
   current?: true;
+  /** Cooked already this week. */
+  made?: true;
   next?: true;
 }
 
@@ -184,6 +186,13 @@ export interface SetWeekResult {
   add: boolean;
   commit: CommitResult | null;
   subject: string | null;
+}
+
+export interface SetMadeResult {
+  changed: string[];
+  /** Every slug sent, as it is now. */
+  made: Record<string, boolean>;
+  commit: CommitResult | null;
 }
 
 /** The switch's report: which recipes went where. */

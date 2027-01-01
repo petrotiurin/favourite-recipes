@@ -29,7 +29,7 @@ export function createFakeGitHub({ repo = "petrotiurin/favourite-recipes", clean
     cat["test-main"] = { name: "Test main ingredient", section: "Fresh produce", unit: "g", aliases: FAKE_MAINS.filter((w) => !Object.values(cat).some((e) => [e.name, ...(e.aliases || [])].some((n) => n.toLowerCase() === w))) };
     files.set("data/ingredients.json", Buffer.from(JSON.stringify(cat, null, 2) + "\n"));
   }
-  if (clean) for (const [p, buf] of files) if (p.endsWith(".md")) files.set(p, Buffer.from(buf.toString().replace(/^(draft|current|next): true\n/gm, "")));
+  if (clean) for (const [p, buf] of files) if (p.endsWith(".md")) files.set(p, Buffer.from(buf.toString().replace(/^(draft|current|made|next): true\n/gm, "")));
 
   const blobs = new Map();
   const trees = new Map();

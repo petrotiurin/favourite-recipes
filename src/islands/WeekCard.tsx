@@ -2,7 +2,8 @@
 // tell Muse, then a quiet line until the use-by dates are in, then nothing. "Use first" is a line of its own: it shows whenever there are dates. The
 // build writes nothing for it (who is signed in is only known in the browser).
 import { useLayoutEffect, useState } from "preact/hooks";
-import { localToday } from "../../shared/use-by-state.ts";
+import { localToday, type RecipeUse } from "../../shared/use-by-state.ts";
+import { itemsMade } from "../lib/made.ts";
 import { museMessage } from "../lib/agent-messages.ts";
 import { auth } from "../lib/auth.ts";
 import { useHydrated } from "../lib/hydrated.ts";
@@ -15,11 +16,13 @@ import { StatusLine } from "./SaveBar.tsx";
 export interface WeekCardProps {
   week: WeekProps | null;
   useBy: UseByProps | null;
+  /** Which recipes use what: what only made ones needed isn't to use first. */
+  uses?: RecipeUse[];
 }
 
 const items = (n: number) => `${n} item${n === 1 ? "" : "s"}`;
 
-export default function WeekCard({ week, useBy }: WeekCardProps) {
+export default function WeekCard({ week, useBy, uses = [] }: WeekCardProps) {
   const hydrated = useHydrated();
   const editor = hydrated && !!auth.session.value;
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -39,7 +42,7 @@ export default function WeekCard({ week, useBy }: WeekCardProps) {
     <div class="week-cards">
       {message}
       {week && <OrderCard week={week} />}
-      {dates && <UseFirst useBy={dates} />}
+      {dates && <UseFirst useBy={dates} made={itemsMade(uses, week)} />}
     </div>
   );
 }
@@ -91,11 +94,11 @@ function OrderCard({ week }: { week: WeekProps }) {
   );
 }
 
-function UseFirst({ useBy }: { useBy: UseByProps }) {
+function UseFirst({ useBy, made }: { useBy: UseByProps; made: ReadonlySet<string> }) {
   return (
     <a class="week-card is-quiet week-line" href="use-by.html" data-state="use-first">
       <Icon name="clock" />
-      <span><strong>Use first</strong><small>{useFirstWords(useBy.rows, loadUseByLocal(useBy), localToday())}</small></span>
+      <span><strong>Use first</strong><small>{useFirstWords(useBy.rows, loadUseByLocal(useBy), localToday(), made)}</small></span>
       <Icon name="arrow" />
     </a>
   );

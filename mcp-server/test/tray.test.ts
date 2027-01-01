@@ -90,7 +90,7 @@ const trayRow = () => supabase.tables.trays[0];
 const recipePath = (slug: any) => `recipes/${slug}.md`;
 const anySlug = (n = 0) => [...github.files.keys()].filter((p) => p.startsWith("recipes/")).map((p) => p.slice(8, -3)).sort()[n];
 const setFlag = (slug: any, flags: any) => {
-  let md = github.files.get(recipePath(slug)).toString().replace(/^(draft|current|next): true\n/gm, "");
+  let md = github.files.get(recipePath(slug)).toString().replace(/^(draft|current|made|next): true\n/gm, "");
   md = md.replace(/^---\n([\s\S]*?)\n---/, (m: any, fm: any) => `---\n${fm}\n${flags}\n---`);
   github.files.set(recipePath(slug), Buffer.from(md));
   clearCache(); // changed behind the server's back: drop its branch snapshot

@@ -42,3 +42,10 @@ it("sorts this week by what to cook first, then by meal", () => {
   const book = [{ title: "Lunch", current: true, course: ["Lunch"] }, { title: "Late", current: true, course: ["Breakfast"], use: "2026-12-12" }, { title: "Soon", current: true, course: ["Dinner"], use: "2026-12-07" }, { title: "Early", current: true, course: ["Breakfast"] }, { title: "Book", use: "2026-12-01" }] as { title: string; current?: true; course: ["Lunch"]; use?: string }[];
   expect(indexOrder(book, (r) => r.use ?? null).shown.map((r) => r.title)).toEqual(["Soon", "Late", "Early", "Lunch", "Book"]);
 });
+
+it("this week's made recipes come after everything still to cook, before the rest of the book", () => {
+  const r = (title: string, over: object = {}) => ({ title, course: ["Dinner" as const], current: true, ...over });
+  const order = indexOrder([r("Made", { made: true }), r("No date"), r("Dated"), r("Book", { current: false })], (x) => (x.title === "Dated" ? "2026-12-09" : null));
+  expect(order.shown.map((x) => x.title)).toEqual(["Dated", "No date", "Made", "Book"]);
+  expect(order.restStart).toBe(3);
+});

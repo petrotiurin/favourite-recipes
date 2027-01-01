@@ -2,8 +2,9 @@
 // and the freezer last, each with a freeze button that works all week; and "Add dates yourself", which ends the order when Muse hasn't. Changes stay in
 // this browser until Save. The build only writes the sign-in line: who is signed in is known in the browser.
 import { useLayoutEffect, useState } from "preact/hooks";
-import { dayLabel, localToday, useByLabel, type UseByEntry } from "../../shared/use-by-state.ts";
+import { dayLabel, localToday, useByLabel, type RecipeUse, type UseByEntry } from "../../shared/use-by-state.ts";
 import { auth } from "../lib/auth.ts";
+import { itemsMade } from "../lib/made.ts";
 import { saveTo } from "../lib/save.ts";
 import { keysFor, load, save } from "../lib/shopping-state.ts";
 import { afterSave, changedIds, loadUseByLocal, savePayload, saveUseByLocal, shownEntry, tabRows, withEdit, type UseByLocal, type UseByProps } from "../lib/use-by-tab.ts";
@@ -16,6 +17,8 @@ import Toast from "./Toast.tsx";
 export interface UseByPageProps {
   week: WeekProps | null;
   useBy: UseByProps | null;
+  /** Which recipes use what: what only made ones needed has its own group. */
+  uses?: RecipeUse[];
   /** The ordered items that go off (datableItems). */
   ordered: { id: string; name: string }[];
   api: string | null;
@@ -24,7 +27,7 @@ export interface UseByPageProps {
 type Notice = { text: string; error?: boolean } | null;
 const none: UseByLocal = { saved: {}, draft: {} };
 
-export default function UseBy({ week, useBy: built, ordered, api }: UseByPageProps) {
+export default function UseBy({ week, useBy: built, uses = [], ordered, api }: UseByPageProps) {
   const [ready, setReady] = useState(false);
   const [today, setToday] = useState("");
   const [useBy, setUseBy] = useState<UseByProps | null>(built);
@@ -89,7 +92,7 @@ export default function UseBy({ week, useBy: built, ordered, api }: UseByPagePro
       {notice?.error && <StatusLine {...notice} />}
       <Toast text={notice && !notice.error ? notice.text : null} onDone={() => setNotice(null)} />
       {useBy ? (
-        <Dates useBy={useBy} today={today} api={api} local={local} onLocal={(l) => { setLocal(l); saveUseByLocal(useBy.version, l); }} onNotice={setNotice} />
+        <Dates useBy={useBy} made={itemsMade(uses, week)} today={today} api={api} local={local} onLocal={(l) => { setLocal(l); saveUseByLocal(useBy.version, l); }} onNotice={setNotice} />
       ) : (
         <p class="shopping-empty">No dates yet. They appear here after a delivery.</p>
       )}
@@ -102,13 +105,14 @@ export default function UseBy({ week, useBy: built, ordered, api }: UseByPagePro
 
 interface DatesProps {
   useBy: UseByProps;
+  made: ReadonlySet<string>;
   today: string;
   api: string;
   local: UseByLocal;
   onLocal: (local: UseByLocal) => void;
   onNotice: (notice: Notice) => void;
 }
-function Dates({ useBy, today, api, local, onLocal, onNotice }: DatesProps) {
+function Dates({ useBy, made, today, api, local, onLocal, onNotice }: DatesProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const rows = tabRows(useBy.rows, local, today);
@@ -127,8 +131,9 @@ function Dates({ useBy, today, api, local, onLocal, onNotice }: DatesProps) {
     } else if (res.error) onNotice({ text: res.error, error: true });
   }
   const groups = [
-    { title: "Use first", list: rows.filter((r) => r.state === "expired" || r.state === "soon") },
-    { title: "Later", list: rows.filter((r) => r.state === null) },
+    { title: "Use first", list: rows.filter((r) => !made.has(r.row.id) && (r.state === "expired" || r.state === "soon")) },
+    { title: "Later", list: rows.filter((r) => !made.has(r.row.id) && r.state === null) },
+    { title: "In recipes you've made", list: rows.filter((r) => made.has(r.row.id) && r.state !== "frozen") },
     { title: "Frozen", list: rows.filter((r) => r.state === "frozen") },
   ].filter((g) => g.list.length);
   const opened = open ? rows.find((r) => r.row.id === open) : undefined;

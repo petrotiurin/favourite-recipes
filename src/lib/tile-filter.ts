@@ -11,7 +11,8 @@ export function filterTiles(root: ParentNode, query: string): void {
   if (!grid) return;
   grid.querySelectorAll<HTMLElement>(".tile").forEach((tile) => {
     const title = (tile.querySelector(".tile-title")?.textContent ?? "").toLowerCase();
-    tile.style.display = words.every((w) => title.includes(w)) ? "" : "none";
+    // this week's tiles may have a tick under them, in the same cell
+    (tile.closest<HTMLElement>(".tile-cell") ?? tile).style.display = words.every((w) => title.includes(w)) ? "" : "none";
   });
   grid.classList.toggle("is-searching", words.length > 0);
 }

@@ -1064,7 +1064,7 @@ export const TOOLS: ToolDef[] = [
     title: "List recipes",
     description:
       "List every recipe on the site with its slug, title, course, tags, time, servings and calories. " +
-      "current: true = in this week, next: true = in next week (a recipe can be in both), draft: true = not tried yet. " +
+      "current: true = in this week, next: true = in next week (a recipe can be in both), draft: true = not tried yet, made: true = cooked already this week. " +
       "Order: this week (drafts first), then next week, then the rest.",
     inputSchema: {},
     access: "read",
@@ -1432,7 +1432,7 @@ export const TOOLS: ToolDef[] = [
     title: "Get use-by dates",
     description:
       "The use-by dates of the last delivery (use-by.json): every item with its date, whether it is frozen, needs using soon (today or tomorrow) or is past its date, " +
-      "and the recipes in this week and next week that use it. Use it before changing dates, and for \"what needs using up?\".",
+      "and the recipes in this week and next week that use it (and which of those are made already, so the item no longer needs using for them). Use it before changing dates, and for \"what needs using up?\".",
     inputSchema: {},
     access: "read",
     handler: safe(async () => ok((await useByReport()).join("\n"))),

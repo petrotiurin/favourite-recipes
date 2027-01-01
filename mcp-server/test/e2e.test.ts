@@ -20,7 +20,7 @@ for (const dir of ["recipes", "images/recipes", "data"]) {
   for (const f of readdirSync(new URL(dir + "/", ROOT))) files.set(`${dir}/${f}`, readFileSync(new URL(`${dir}/${f}`, ROOT)));
 }
 // Start from a repo where nothing is a draft or in a week, whatever the real recipes are marked as right now.
-for (const [p, buf] of files) if (p.endsWith(".md")) files.set(p, Buffer.from(buf.toString().replace(/^(draft|current|next): true\n/gm, "")));
+for (const [p, buf] of files) if (p.endsWith(".md")) files.set(p, Buffer.from(buf.toString().replace(/^(draft|current|made|next): true\n/gm, "")));
 files.set("build.js", Buffer.from("// build"));
 const blobs = new Map();
 const trees = new Map();

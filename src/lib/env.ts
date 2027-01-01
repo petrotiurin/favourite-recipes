@@ -26,7 +26,7 @@ export function stocktakeAuth(env: NodeJS.ProcessEnv = process.env): { supabaseU
 }
 
 /**
- * The backend's other page endpoints, next to /stocktake: /use-by (docs/use-by.md) and /servings (the Next week page). Their URLs are derived from
+ * The backend's other page endpoints, next to /stocktake: /use-by (docs/use-by.md), /servings (the Next week page) and /made (the home page's ticks). Their URLs are derived from
  * STOCKTAKE_API_URL, so no new Actions variable. null on builds without the stocktake: they are for signed-in editors only, so there is none then.
  */
 function besideStocktake(name: string, env: NodeJS.ProcessEnv): string | null {
@@ -40,6 +40,7 @@ function besideStocktake(name: string, env: NodeJS.ProcessEnv): string | null {
 }
 export const useByApi = (env: NodeJS.ProcessEnv = process.env): string | null => besideStocktake("use-by", env);
 export const servingsApi = (env: NodeJS.ProcessEnv = process.env): string | null => besideStocktake("servings", env);
+export const madeApi = (env: NodeJS.ProcessEnv = process.env): string | null => besideStocktake("made", env);
 
 /**
  * Analytics and session replay (src/lib/analytics.ts): PostHog, only on builds with POSTHOG_KEY (the project's public token, an Actions

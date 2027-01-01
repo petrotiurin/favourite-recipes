@@ -40,6 +40,7 @@ import type {
   RemoveDraftResult,
   SearchFilters,
   SearchRow,
+  SetMadeResult,
   SetWeekResult,
   StartNextWeekResult,
   StoredIngredient,
@@ -54,6 +55,14 @@ const imagePathFor = (slug: string, ext = "jpg") => `images/recipes/${slug}.${ex
 export const pageUrl = (slug: string) => `${config.siteUrl}/recipes/${slug}.html`;
 
 export class UserError extends Error {}
+/** Ticks the home page can't save: bad JSON (400), or a page from before this week changed (409). */
+export class MadeError extends UserError {
+  declare status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 // Keep in sync with src/lib/status.ts. Two weeks, both independent of `draft`:
 //   `current: true` = this week (what's being cooked now), `next: true` = next week (what the shopping list is for).
@@ -86,6 +95,7 @@ const listRow = (data: RecipeData): ListRow => ({
   ...(data.scalable === false ? { scalable: false } : {}),
   ...(data.draft === true ? { draft: true } : {}),
   ...(isThisWeek(data) ? { current: true } : {}),
+  ...(isThisWeek(data) && data.made === true ? { made: true } : {}),
   ...(isNextWeek(data) ? { next: true } : {}),
 });
 
@@ -452,6 +462,7 @@ export async function setWeekRecipes(slugs: string[], week: Week, add: boolean, 
     }
     if (add) data[key] = true;
     else delete data[key];
+    if (week === "this") delete data.made; // made is about one week's cooking
     updates.push([recipePath(slug), Buffer.from(serializeRecipe(data, sections))]);
     changed.push(slug);
     titles.push(data.title);
@@ -464,6 +475,32 @@ export async function setWeekRecipes(slugs: string[], week: Week, add: boolean, 
   const subject = `${verb}: ${titles.length > 3 ? `${titles.length} recipes` : titles.join(", ")}`;
   const commit = batch ? null : await cs.commit(subject + via("Updated"), caller);
   return { changed, unchanged, week, add, commit, subject };
+}
+
+/**
+ * The ticks on the home page (api/made.ts): which of this week's recipes have been cooked ({ slug: true | false }), in one commit. All or nothing: a slug
+ * that isn't in this week (any more) refuses the lot with a 409.
+ */
+export async function setMadeFromPage(input: unknown, caller: Caller | null | undefined): Promise<SetMadeResult> {
+  assertCanCommit(caller);
+  const entries = input && typeof input === "object" && !Array.isArray(input) ? Object.entries(input as Record<string, unknown>) : [];
+  if (!entries.length || entries.some(([, v]) => typeof v !== "boolean")) throw new MadeError("Send JSON: { made: { slug: true | false } }", 400);
+  const cs = new ChangeSet();
+  const week = new Map((await listRecipes(cs)).filter((r) => r.current).map((r) => [r.slug, r]));
+  const gone = entries.filter(([slug]) => !week.has(slug)).map(([slug]) => slug);
+  if (gone.length) throw new MadeError(`${gone.join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in this week any more. Reload the page and tick again.`, 409);
+  const changed: string[] = [];
+  for (const [slug, made] of entries) {
+    if (!!week.get(slug)!.made === made) continue;
+    const { data, sections } = parseRecipe((await getRecipe(slug, cs)).markdown);
+    if (made) data.made = true;
+    else delete data.made;
+    cs.write(recipePath(slug), Buffer.from(serializeRecipe(data, sections)));
+    changed.push(slug);
+  }
+  const words = changed.map((slug) => `${week.get(slug)!.title} (${(input as Record<string, boolean>)[slug] ? "made" : "not made"})`);
+  const commit = changed.length ? await cs.commit(`This week: ${changed.length > 2 ? `${changed.length} recipes ticked or unticked` : words.join(", ")}\n\nSaved from the home page.\n\n${words.join("\n")}`, caller) : null;
+  return { changed, made: Object.fromEntries(entries) as Record<string, boolean>, commit };
 }
 
 /** What the family said about one of this week's drafts when the week ends (the switch). */
@@ -575,12 +612,13 @@ export async function startNextWeek(options: StartNextWeekOptions | string[] = {
     else if (r.next) report.started.push(r.slug);
     else if (carry.has(r.slug)) report.carried.push(r.slug);
     else if (r.current) (r.draft ? report.droppedDrafts : report.left).push(r.slug);
-    if (nowThis === !!r.current && !r.next) continue;
+    if (nowThis === !!r.current && !r.next && !r.made) continue;
     const { markdown } = await getRecipe(r.slug, cs);
     const { data, sections } = parseRecipe(markdown);
     if (nowThis) data.current = true;
     else delete data.current;
     delete data.next;
+    delete data.made; // a new week: nothing is made yet
     cs.write(recipePath(r.slug), Buffer.from(serializeRecipe(data, sections)));
     writes++;
   }

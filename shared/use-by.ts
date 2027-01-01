@@ -4,7 +4,7 @@
 // (no zod), re-exported here.
 import { z } from "zod";
 import { ITEM_ID } from "./catalogue.ts";
-import { isDate, type UseByEntry } from "./use-by-state.ts";
+import { isDate, type RecipeUse, type UseByEntry } from "./use-by-state.ts";
 
 export * from "./use-by-state.ts";
 
@@ -61,4 +61,15 @@ export interface UseByLine {
  */
 export function recipeUseBy(ingredients: readonly UseByLine[], useBy: UseByFile | null | undefined): (UseByEntry | null)[] {
   return ingredients.map((i) => (useBy && i.item && i.optional !== true && Object.hasOwn(useBy.items, i.item) ? useBy.items[i.item] : null));
+}
+
+/** What madeItems works from: every recipe of this week, and those of next week the shopping list covers (a recipe in both is there twice). */
+export function recipeUses(recipes: readonly { slug: string; current?: boolean; next?: boolean; made?: boolean; ingredients: readonly UseByLine[] }[], listed: readonly string[]): RecipeUse[] {
+  return recipes.flatMap((r) => {
+    const items = [...new Set(r.ingredients.flatMap((i) => (i.item && i.optional !== true ? [i.item] : [])))];
+    return [
+      ...(r.current === true ? [{ slug: r.slug, items, ...(r.made === true ? { made: true as const } : {}) }] : []),
+      ...(r.next === true && listed.includes(r.slug) ? [{ slug: r.slug, items, next: true as const }] : []),
+    ];
+  });
 }

@@ -5,10 +5,12 @@ import { hydrate, render, type VNode } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_KEY, auth } from "../lib/auth.ts";
+import { resetMade } from "../lib/made.ts";
 import { resetServings } from "../lib/next-servings.ts";
 import { keysFor, type ShoppingProps } from "../lib/shopping-state.ts";
 import type { UseByProps } from "../lib/use-by-tab.ts";
 import type { WeekProps } from "../lib/week-local.ts";
+import MadeSave, { TileMade } from "./Made.tsx";
 import NextServings, { TileServings } from "./NextServings.tsx";
 import RecipeDates from "./RecipeDates.tsx";
 import Shopping from "./Shopping.tsx";
@@ -44,6 +46,7 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
   auth.dispose();
   resetServings();
+  resetMade();
 });
 afterEach(() => {
   act(() => render(null, root));
@@ -345,6 +348,46 @@ describe("servings on the Next week page", () => {
     signIn();
     mount(both(week({ state: "ordered" })));
     expect(q(".stepper")).toBeNull();
+  });
+});
+
+describe("what has been made this week", () => {
+  const uses = [{ slug: "a", items: ["spinach"] }, { slug: "b", items: ["milk"] }];
+  const built = { a: false, b: false };
+  const home = (w: WeekProps | null = null, u: typeof uses | object[] = uses) => <div><WeekCard week={w} useBy={useBy} uses={u as typeof uses} /><MadeSave built={built} api={`${API}made`} /><TileMade slug="a" title="Alpha" built={built} /><TileMade slug="b" title="Beta" built={built} /></div>;
+  const line = () => q('[data-state="use-first"] small')!.textContent;
+  it("is ticked and saved in one go, and its items leave Use first at once", async () => {
+    signIn();
+    answer({ ok: true });
+    mount(home());
+    expect(line()).toBe("Spinach tomorrow, Milk Sat 12 Dec");
+    await click(q('[data-made="a"]'));
+    await click(q('[data-made="b"]'));
+    await click(q('[data-made="b"]')); // changed one's mind
+    expect(q('[data-act="save"]')!.textContent).toBe("Save 1 change");
+    expect(line()).toBe("Spinach tomorrow, Milk Sat 12 Dec"); // not before it is saved
+    await click(q('[data-act="save"]'));
+    expect(sent()).toMatchObject({ url: `${API}made`, body: { made: { a: true } } });
+    expect(line()).toBe("Milk Sat 12 Dec");
+    expect(q('[data-act="save"]')).toBeNull();
+    // another page, before the site has it
+    resetMade();
+    mount(<UseBy week={null} useBy={useBy} uses={uses} ordered={[]} api={`${API}use-by`} />);
+    expect(texts(".plain-group h2")).toEqual(["Later1", "In recipes you've made1", "Frozen1"]);
+  });
+  it("keeps the ticks when saving is refused", async () => {
+    signIn();
+    answer({ error: "a isn't in this week any more." }, 409);
+    mount(home());
+    await click(q('[data-made="a"]'));
+    await click(q('[data-act="save"]'));
+    expect(q(".is-error")!.textContent).toMatch(/^a isn't in this week/);
+    expect(q('[data-made="a"]')!.getAttribute("aria-pressed")).toBe("true");
+    expect(q('[data-act="save"]')).not.toBeNull();
+  });
+  it("is an editor's only", () => {
+    mount(home());
+    expect(q(".tile-made")).toBeNull();
   });
 });
 
