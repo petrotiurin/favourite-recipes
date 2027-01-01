@@ -8,6 +8,7 @@ total_mins: 30
 serves: 1
 calories: 460
 current: true
+made: true
 draft: true
 ingredients:
   - { amount: 1.5, unit: tbsp, name: Greek yoghurt, item: greek-yogurt }
