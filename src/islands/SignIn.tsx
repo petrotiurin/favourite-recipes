@@ -7,6 +7,7 @@ import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { auth as siteAuth, type Auth } from "../lib/auth.ts";
 import { useHydrated } from "../lib/hydrated.ts";
+import { useLayer } from "../lib/use-layer.ts";
 import Icon from "./Icon.tsx";
 
 interface Props {
@@ -48,9 +49,15 @@ export default function AccountButton({ compact = false, store = siteAuth }: Pro
 const tf = (b: boolean): "true" | "false" => (b ? "true" : "false");
 const value = (form: HTMLFormElement, id: string) => (form.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? "";
 
+/** The Sign in button or the avatar: the open chat's, else the page's. */
+const accountButton = () => document.querySelector<HTMLElement>(".chat-panel:not([hidden]) :is([data-auth='account'], [data-auth='signin'])") ?? document.querySelector<HTMLElement>("main :is([data-auth='account'], [data-auth='signin']), .site-bar :is([data-auth='account'], [data-auth='signin'])");
+
 export function SignInSheet({ store = siteAuth }: { store?: Auth }) {
   const kind = store.sheet.value;
+  const backdrop = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  // First: it notes what had focus before the sheet takes it. Once signed in, the button that opened it is the avatar.
+  useLayer(backdrop, !!kind, store.closeSheet, accountButton);
   // A sheet being open stops the page behind it from scrolling and moves the chat's bubble out of the way (CSS, `body.sheet-open`).
   useLayoutEffect(() => {
     document.body.classList.toggle("sheet-open", !!kind);
@@ -166,7 +173,7 @@ export function SignInSheet({ store = siteAuth }: { store?: Auth }) {
   }
 
   return (
-    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && store.closeSheet()}>
+    <div class="sheet-backdrop" ref={backdrop} onClick={(e) => e.target === e.currentTarget && store.closeSheet()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={sheetRef}>
         <span class="sheet-grip" aria-hidden="true" />
         <div class="sheet-head">

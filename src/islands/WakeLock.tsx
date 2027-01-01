@@ -1,4 +1,4 @@
-// "Keep screen on" (Screen Wake Lock API), a pill in the cook bar. Part of the CookActions island. A browser without the API gets no button.
+// "Keep screen on" (Screen Wake Lock API), a pill in the cook bar; only its icon where the bar is slim (CSS: the words stay for screen readers). A browser without the API gets no button.
 import { useEffect, useRef, useState } from "preact/hooks";
 import Icon from "./Icon.tsx";
 
@@ -57,7 +57,7 @@ export default function WakeLock() {
       }}
     >
       <Icon name="sun" />
-      {wanted ? "Screen stays on" : "Keep screen on"}
+      <span class="wakelock-words">{wanted ? "Screen stays on" : "Keep screen on"}</span>
     </button>
   );
 }

@@ -52,7 +52,7 @@ moves to the newest reply the panel has heard of (`noteReply`) whenever the pane
 - `tray.ts` (and `tray-data.ts`, the tray's values and words): the plan tray (a failed load is tried again), Finalise list, Save, Save now, clashes, "Publishing…".
 - `photos.ts` (and `photo-files.ts`): photos picked, uploaded and sent, the reading of sent photos, a photo enlarged.
 - `photo-groups.ts`: the photo groups card's answers and preview, and its enlarged view (the group viewer, the "Belongs to" sheet).
-- `start.ts`: start-up, the phone's keyboard, the bubble lifted above sticky bars. `clean.ts`: what is kept of anything received; `render.ts`: the safe
+- `start.ts`: start-up, the phone's keyboard, the bubble lifted above the save bar, "Ask the chat" from an empty search. Back closes what is on top (`useChatLayer` in `Panel.tsx`, `Review.tsx`): an enlarged photo, its "Belongs to" sheet, and on a phone the panel. `clean.ts`: what is kept of anything received; `render.ts`: the safe
   renderer's parser; `labels.ts`: small words. Components: `Panel.tsx` (panel, bubble, the log), `Message.tsx`, `Chips.tsx`, `Review.tsx`, `Feedback.tsx`,
   `PhotoGroups.tsx`, `Tray.tsx`, `ChatsList.tsx`, `Composer.tsx`, `RichText.tsx`, `icons.tsx`.
 

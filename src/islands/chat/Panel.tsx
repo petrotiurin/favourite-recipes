@@ -3,7 +3,10 @@
 // drawn from the app (src/lib/chat/app.ts); `rev` is read here, so any change the app makes draws the panel again.
 import { useLayoutEffect } from "preact/hooks";
 import type { ChatApp, Entry } from "../../lib/chat/app.ts";
+import { closeGroupViewer, showPicker } from "../../lib/chat/photo-groups.ts";
 import { closeViewer } from "../../lib/chat/photos.ts";
+import { narrowScreen } from "../../lib/chat/tray.ts";
+import { useChatLayer } from "../../lib/use-layer.ts";
 import { LOCKED_SIGNIN_COPY, signInFromChat, toggleListing } from "../../lib/chat/session.ts";
 import { onLogScroll } from "../../lib/chat/start.ts";
 import AccountButton from "../SignIn.tsx";
@@ -82,6 +85,13 @@ export function ChatView({ app }: { app: ChatApp }) {
   void app.rev.value; // draw again on every change the app makes
   useLayoutEffect(() => app.flushAfter());
   const { head, bubble, viewer } = app;
+  // Back closes what is on top (design.md). The panel itself only on a phone, where it covers the page; on a wide screen it floats beside it, and Back
+  // is the page's. In the order they open: the panel, an enlarged photo, its "Belongs to" sheet.
+  const within = (sel: string) => () => app.els.panel?.querySelector<HTMLElement>(sel);
+  useChatLayer(!app.panelHidden && narrowScreen(app), () => app.close(), () => app.els.panel);
+  useChatLayer(!!viewer, () => closeViewer(app, true), within(".chat-viewer"));
+  useChatLayer(!!app.groupViewer, () => closeGroupViewer(app, true), within(".chat-gview"));
+  useChatLayer(!!app.groupViewer?.picker, () => showPicker(app, false), within(".chat-belongs"));
   const hasTray = !!app.tray && !app.tray.hidden;
   const cls = ["chat-panel", app.panelLocked && "is-locked", app.busy && "is-busy", app.listing && "is-listing", hasTray && "has-tray", app.keyboardOpen && "kb-open"].filter(Boolean).join(" ");
   return (

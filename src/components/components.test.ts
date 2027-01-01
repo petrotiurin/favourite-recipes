@@ -90,7 +90,7 @@ describe("Layout", () => {
     const block = doc.getElementById("page-context")!;
     expect(block.getAttribute("type")).toBe("application/json");
     expect(pageContextSchema.parse(JSON.parse(block.textContent))).toEqual(pageContext);
-    expect(html.match(/<script/g)?.length).toBe(3); // the page context, the reload guard and the ClientRouter
+    expect(html.match(/<script/g)?.length).toBe(4); // the page context, the reload guard, Back (back.ts) and the ClientRouter
     expect(html).not.toMatch(/id="page-context">[^]*?[<>&][^]*?<\/script>/);
   });
 
@@ -166,7 +166,7 @@ describe("Layout analytics", () => {
     const config = doc.querySelector("script#posthog-config")!;
     expect(config.getAttribute("type")).toBe("application/json");
     expect(JSON.parse(config.textContent)).toEqual({ key: "phc_test", host: "https://eu.i.posthog.com" });
-    expect(doc.querySelectorAll("script").length).toBe(5); // the page context, the reload guard, the ClientRouter, the config and the analytics module
+    expect(doc.querySelectorAll("script").length).toBe(6); // the page context, the reload guard, Back (back.ts), the ClientRouter, the config and the analytics module
   });
 });
 

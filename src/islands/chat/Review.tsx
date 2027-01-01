@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ChatApp } from "../../lib/chat/app.ts";
 import { optionalText, reviewComplete, reviewText, REVIEW_ANSWERS, REVIEW_LABELS, type OptionalCard, type Review, type ReviewAnswer } from "../../lib/chat/clean.ts";
 import { send } from "../../lib/chat/turn.ts";
+import { useChatLayer } from "../../lib/use-layer.ts";
 import { CloseIcon, ExpandIcon, NextIcon, PrevIcon, TickIcon } from "./icons.tsx";
 
 const tf = (b: boolean): "true" | "false" => (b ? "true" : "false");
@@ -150,6 +151,7 @@ function DraftViewer(props: {
   const d = review.drafts[i];
   const n = review.drafts.length;
   const box = useRef<HTMLDivElement>(null);
+  useChatLayer(true, onClose, () => box.current);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => box.current?.querySelector<HTMLElement>(".chat-dview-close")?.focus({ preventScroll: true }), []);
   const step = (delta: number) => {

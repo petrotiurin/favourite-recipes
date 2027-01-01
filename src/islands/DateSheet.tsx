@@ -2,6 +2,7 @@
 // pages both open it. It only edits; the page decides what its button does.
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { addDays, dayLabel, shortDay, type UseByEntry } from "../../shared/use-by-state.ts";
+import { useLayer } from "../lib/use-layer.ts";
 import Icon from "./Icon.tsx";
 import { StatusLine } from "./SaveBar.tsx";
 
@@ -15,6 +16,8 @@ interface Props {
   onChange: (entry: UseByEntry) => void;
   onButton: () => void;
   onClose: () => void;
+  /** What to focus after closing when what opened it is gone (a save draws the button again). */
+  returnTo?: () => HTMLElement | null;
 }
 
 /** Opens the browser's own date picker (a tap on the input already does on phones). */
@@ -27,12 +30,13 @@ export function openPicker(e: Event) {
   }
 }
 
-export default function DateSheet({ name, entry, today, button, busy = false, error, onChange, onButton, onClose }: Props) {
+export default function DateSheet({ name, entry, today, button, busy = false, error, onChange, onButton, onClose, returnTo }: Props) {
+  const backdrop = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
+  useLayer(backdrop, true, onClose, returnTo);
   const close = useRef(onClose);
   close.current = onClose;
   useLayoutEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     document.body.classList.add("sheet-open");
     sheet.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
@@ -40,13 +44,12 @@ export default function DateSheet({ name, entry, today, button, busy = false, er
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.classList.remove("sheet-open");
-      before?.focus?.({ preventScroll: true });
     };
   }, []);
   const frozen = !!entry.frozen;
   const move = (days: number) => onChange({ use_by: addDays(entry.use_by, days) });
   return (
-    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div class="sheet-backdrop" ref={backdrop} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet date-sheet" role="dialog" aria-modal="true" aria-labelledby="date-sheet-title" tabIndex={-1} ref={sheet}>
         <span class="sheet-grip" aria-hidden="true" />
         <div class="sheet-head">

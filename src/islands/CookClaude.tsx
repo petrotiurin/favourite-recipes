@@ -1,5 +1,5 @@
 // "Cook with Claude" (see src/lib/cook-prompt.ts): a pill-shaped link to a new claude.ai chat whose prompt holds the recipe at the servings
-// picked. Part of the CookActions island. The recipe comes in as props from the build (`cookRecipe` in src/lib/recipe-text.ts).
+// picked. Beside the recipe's facts (`client:visible`). The recipe comes in as props from the build (`cookRecipe` in src/lib/recipe-text.ts).
 import { useLayoutEffect, useState } from "preact/hooks";
 import { cookLink, type CookRecipe } from "../lib/cook-prompt.ts";
 import { servings } from "../lib/servings.ts";

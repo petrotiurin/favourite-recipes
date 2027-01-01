@@ -7,9 +7,11 @@ import { ingredientHtml, type Ingredient } from "../../shared/ingredient-line.ts
 import { formatQuantity } from "../../shared/quantity.ts";
 import { cookLink } from "../lib/cook-prompt.ts";
 import { servings } from "../lib/servings.ts";
-import CookActions from "./CookActions.tsx";
+import CookClaude from "./CookClaude.tsx";
+import ListCount, { ListEmpty } from "./ListResult.tsx";
 import Search from "./Search.tsx";
 import Servings from "./Servings.tsx";
+import WakeLock from "./WakeLock.tsx";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -166,8 +168,100 @@ describe("Search", () => {
   });
 });
 
+describe("Search by ingredient, the count and the empty list", () => {
+  const tile = (title: string, course: string, uses: string) => `<a class="tile course-${course}" data-uses="${uses}"><h2 class="tile-title">${title}</h2></a>`;
+  const radios = ["all", "lunch", "dinner"].map((c) => `<input type="radio" name="course-filter" class="filter-input" id="filter-${c}"${c === "all" ? " checked" : ""}>`).join("");
+  const page = `<main>${radios}<div class="tile-grid">${tile("Chicken Salad", "lunch", "chicken breast|lettuce")}${tile("Salmon Broth", "dinner", "salmon|light coconut milk")}${tile("Milk Rice", "dinner", "rice|coconut flakes|milk")}${tile("Ramen", "dinner", "noodles|chicken stock")}</div></main>`;
+  const open = (extra = "") =>
+    mount(page + extra, <><Search /><ListCount /><ListEmpty /></>);
+  const type = (value: string) => {
+    const input = document.getElementById("recipe-search") as HTMLInputElement;
+    input.value = value;
+    act(() => void input.dispatchEvent(new Event("input", { bubbles: true })));
+  };
+  const pick = (c: string) => act(() => {
+    const el = document.getElementById(`filter-${c}`) as HTMLInputElement;
+    el.checked = true;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const shown = () => [...document.querySelectorAll<HTMLElement>(".tile")].filter((t) => t.style.display !== "none").map((t) => t.textContent);
+  const count = () => document.querySelector(".list-count p")!.textContent;
+  const empty = () => document.querySelector(".list-empty");
+  beforeEach(() => history.replaceState(null, ""));
+
+  it("finds a recipe by what it uses when no name matches: one ingredient with all the words", () => {
+    open();
+    expect(count()).toBe("");
+    type("coconut milk");
+    expect(shown()).toEqual(["Salmon Broth"]);
+    expect(count()).toBe("1 recipe uses coconut milk");
+  });
+
+  it("names come first, and the ones that only use it are a tap away", () => {
+    open();
+    type("chicken");
+    expect(shown()).toEqual(["Chicken Salad"]);
+    expect(count()).toBe("1 recipe");
+    const more = document.querySelector<HTMLElement>(".list-count button")!;
+    expect(more.textContent).toBe("1 more uses it");
+    click(more);
+    expect(shown()).toEqual(["Chicken Salad", "Ramen"]);
+    click(document.querySelector(".list-count button")!);
+    expect(shown()).toEqual(["Chicken Salad"]);
+  });
+
+  it("words of different ingredients find the recipes that have them all", () => {
+    open();
+    type("salmon coconut");
+    expect(shown()).toEqual(["Salmon Broth"]);
+    expect(count()).toBe("1 recipe uses all of these");
+  });
+
+  it("nothing found says so, and Clear search brings the book back", () => {
+    open();
+    type("lobster");
+    expect(empty()!.querySelector("h2")!.textContent).toBe("Nothing for “lobster”");
+    expect(empty()!.querySelector('[data-act="ask"]')).toBeNull(); // no chat on this page
+    click(empty()!.querySelector('[data-act="clear"]')!);
+    expect(empty()).toBeNull();
+    expect(shown()).toHaveLength(4);
+    expect((document.getElementById("recipe-search") as HTMLInputElement).value).toBe("");
+  });
+
+  it("asks the chat where there is one", () => {
+    open('<button class="chat-bubble"></button>');
+    const asked = vi.fn();
+    document.addEventListener("recipes:ask-chat", (e) => asked((e as CustomEvent).detail), { once: true });
+    type("lobster");
+    click(empty()!.querySelector('[data-act="ask"]')!);
+    expect(asked).toHaveBeenCalledWith("Any ideas with lobster?");
+  });
+
+  it("nothing in this course says how many the others have", () => {
+    open();
+    pick("lunch");
+    type("salmon");
+    expect(empty()!.textContent).toContain("Nothing for “salmon” in Lunch");
+    expect(empty()!.textContent).toContain("1 recipe in the other courses.");
+    click(empty()!.querySelector('[data-act="all-courses"]')!);
+    expect(shown()).toEqual(["Salmon Broth"]);
+  });
+
+  it("keeps the list in the history entry, out of the address, and starts from it", () => {
+    open();
+    pick("dinner");
+    type("milk");
+    expect(history.state.list).toEqual({ q: "milk", course: "dinner", all: false });
+    expect(location.href).not.toContain("milk");
+    render(null, root);
+    open(); // the page again, as the build wrote it
+    expect((document.getElementById("recipe-search") as HTMLInputElement).value).toBe("milk");
+    expect((document.getElementById("filter-dinner") as HTMLInputElement).checked).toBe(true);
+    expect(count()).toBe("1 recipe");
+  });
+});
+
 describe("Keep screen on", () => {
-  const recipe = { title: "Rice", slug: "rice", serves: 2, text: "Rice text", scalable: true, pageUrl: "https://example.test/rice.html" };
   const toggle = () => document.querySelector<HTMLButtonElement>("button.wakelock-toggle");
   const sentinel = () => {
     const listeners: Record<string, () => void> = {};
@@ -179,7 +273,7 @@ describe("Keep screen on", () => {
     const s = sentinel();
     const request = vi.fn(() => Promise.resolve(s));
     vi.stubGlobal("navigator", { wakeLock: { request } });
-    mount("", <CookActions {...recipe} />);
+    mount("", <WakeLock />);
     expect(toggle()!.textContent).toBe("Keep screen on");
     expect(toggle()!.getAttribute("aria-pressed")).toBe("false");
     click(toggle()!);
@@ -198,7 +292,7 @@ describe("Keep screen on", () => {
     const second = sentinel();
     const request = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second);
     vi.stubGlobal("navigator", { wakeLock: { request } });
-    mount("", <CookActions {...recipe} />);
+    mount("", <WakeLock />);
     document.dispatchEvent(new Event("visibilitychange"));
     expect(request).not.toHaveBeenCalled();
     click(toggle()!);
@@ -213,17 +307,16 @@ describe("Keep screen on", () => {
 
   it("goes back to off when the browser refuses the lock", async () => {
     vi.stubGlobal("navigator", { wakeLock: { request: vi.fn(() => Promise.reject(new Error("denied"))) } });
-    mount("", <CookActions {...recipe} />);
+    mount("", <WakeLock />);
     click(toggle()!);
     await flush();
     expect(toggle()!.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("has no button in a browser without the API, and the Cook with Claude link stays", () => {
+  it("has no button in a browser without the API", () => {
     vi.stubGlobal("navigator", {});
-    mount("", <CookActions {...recipe} />);
+    mount("", <WakeLock />);
     expect(toggle()).toBeNull();
-    expect(document.querySelector("a.cook-claude")).not.toBeNull();
   });
 });
 
@@ -235,7 +328,7 @@ describe("Cook with Claude", () => {
   beforeEach(() => vi.stubGlobal("navigator", {}));
 
   it("is a plain link to a new Claude chat that opens elsewhere", () => {
-    mount("", <CookActions {...recipe} scalable />);
+    mount("", <CookClaude {...recipe} scalable />);
     expect(link().href.startsWith("https://claude.ai/new?q=")).toBe(true);
     expect(link().target).toBe("_blank");
     expect(link().rel).toBe("noopener");
@@ -251,7 +344,7 @@ describe("Cook with Claude", () => {
     act(() => render(<Servings serves={2} />, picker));
     const bar = document.createElement("div");
     document.body.append(bar);
-    act(() => render(<CookActions {...recipe} scalable />, bar));
+    act(() => render(<CookClaude {...recipe} scalable />, bar));
     root = bar;
     // The picker opens at 4: the prompt asks for scaling from 2 to 4.
     expect(prompt()).toContain('We\'re cooking "Rice & Peas" for 4 people. The full recipe is below; work from it and scale every amount from 2 servings to 4.');
@@ -269,20 +362,20 @@ describe("Cook with Claude", () => {
   });
 
   it("uses the recipe's own number until the picker has loaded", () => {
-    mount("", <CookActions {...recipe} scalable />);
+    mount("", <CookClaude {...recipe} scalable />);
     expect(prompt()).toContain("for 2 people");
     expect(prompt()).toContain("(its amounts are already for 2)");
   });
 
   it("asks how many are eating on a recipe with no picker, whatever the store holds", () => {
     servings.value = 4;
-    mount("", <CookActions {...recipe} scalable={false} />);
+    mount("", <CookClaude {...recipe} scalable={false} />);
     expect(prompt()).toContain('We\'re cooking "Rice & Peas". The full recipe is below; work from it. Ask me how many people I\'m cooking for first');
     expect(prompt()).not.toContain("scale every amount");
   });
 
   it("names the page it is on once loaded (the build's address until then)", () => {
-    mount("", <CookActions {...recipe} scalable />);
+    mount("", <CookClaude {...recipe} scalable />);
     expect(prompt()).toContain(`Its page: ${location.href.split("#")[0]}`);
     expect(prompt()).not.toContain("example.test");
   });

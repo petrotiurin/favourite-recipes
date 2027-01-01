@@ -93,3 +93,10 @@ export function getWeek(allRecipes: Recipe[]) {
   const icons = iconsFor(shopping.list, getCatalogue(), (id) => fs.existsSync(path.join(ICONS_DIR, `${id}.webp`)));
   return { useBy, uses, shopping, guess, icons, week: weekProps(shopping.list, guess, useBy, allRecipes.filter(isNextWeek).map((r) => r.slug)) };
 }
+
+/** What a recipe uses, for the home page's search: each ingredient as the recipe says it and as it is bought, lower case, each once. */
+export function ingredientNames(recipe: Pick<RecipeFrontmatter, "ingredients">): string[] {
+  const catalogue = (catalogueNames ??= getCatalogue());
+  return [...new Set((recipe.ingredients ?? []).flatMap((i) => [i.name, catalogue[i.item ?? ""]?.name ?? i.name].map((n) => n.toLowerCase().replaceAll("|", " "))))];
+}
+let catalogueNames: Catalogue | undefined;
