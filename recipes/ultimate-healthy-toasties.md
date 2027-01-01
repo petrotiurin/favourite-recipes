@@ -8,6 +8,7 @@ total_mins: 15
 serves: 1
 calories: 480
 current: true
+made: true
 ingredients:
   - { amount: 2, unit: slice, name: bread, note: of your choice, item: bread }
   - { amount: 0.5, name: avocado, note: small, item: avocado }
