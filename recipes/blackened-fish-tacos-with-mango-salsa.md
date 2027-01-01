@@ -8,6 +8,7 @@ total_mins: 14
 serves: 2
 calories: 435
 current: true
+made: true
 ingredients:
   - { amount: 1, unit: tsp, name: smoked paprika, item: smoked-paprika }
   - { amount: 0.5, unit: tsp, name: ground cumin, item: ground-cumin }
