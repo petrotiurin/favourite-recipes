@@ -18,7 +18,7 @@ Supabase" below.
 | Thing | Value |
 | --- | --- |
 | Vercel project | `favourite-recipes-mcp-server` (`prj_Eg7iseeYZuDJstVm8eJji8Z8uAuL`), team slug `petrotiurins-projects` (`team_cJOCw55fNK7z4m2MvkiZvol3`) |
-| Vercel prod domain | `favourite-recipes-mcp-server-five.vercel.app` (routes `/chat`, `/mcp`, `/stocktake`, `/upload` -> `api/*.ts`, `maxDuration` 300s) |
+| Vercel prod domain | `favourite-recipes-mcp-server-five.vercel.app` (routes `/chat`, `/mcp`, `/stocktake`, `/servings`, `/made`, `/use-by`, `/upload` -> `api/*.ts`, `maxDuration` 300s) |
 | Supabase project | `edxeltzlukzfeyjibodg` (eu-west-3) |
 | Supabase tables | `conversations` (id, user_id, title, updated_at), `messages` (conversation_id, seq, role, content jsonb = the full OpenAI-style message, turn_id, trace_id, feedback), `trays` (one row: status collecting/finalising/ready, items jsonb, version, expires_at, updated_by), `rate_limits` |
 | Supabase buckets | `tray-photos` (staged photos), `chat-uploads` (`<conversation id>/<uuid>.jpg`) |
@@ -76,8 +76,8 @@ approvals few. If the user declines, carry on without it and say what you couldn
 
 ## Vercel MCP, for this project
 
-The backend is one Vercel project of plain serverless functions (`api/chat.ts`, `api/mcp.ts`, `api/stocktake.ts`, `api/upload.ts`,
-`maxDuration` 300s). `vercel.json` rewrites the public paths, so filter on `/chat`, `/mcp`, `/stocktake`, `/upload` (and expect
+The backend is one Vercel project of plain serverless functions (one per file in `mcp-server/api/`,
+`maxDuration` 300s). `vercel.json` rewrites the public paths, so filter on `/chat`, `/mcp`, `/stocktake`, `/servings`, `/made`, `/use-by`, `/upload` (and expect
 `/chat/plan/apply`, `/chat/conversations/...` etc. under `/chat`); if a route filter returns nothing, retry without it and use `query`.
 Nothing here is a Next.js app, there are no edge functions and no web analytics: skip those tools.
 
@@ -95,7 +95,7 @@ window you need (`since: "30m"`), and when the event you're after is older, don'
 | Where a request spent its time | `get_project_trace` with `requestId` | 1h retention too; use it for slow Supabase/OpenRouter/GitHub calls. For the model's own timing and tokens use Langfuse instead, which keeps days |
 | Did a deploy cause it | `list_deployments` (`projectId`, `target: "production"`, `limit: 5`) then `get_deployment` | compare the deploy's `createdAt` with the first error; `state` READY / ERROR / CANCELED. CANCELED "Ignored Build Step" is normal for commits outside `mcp-server/` (`ignoreCommand` in `vercel.json`). Note the deployed commit's SHA and check it contains the fix you're reasoning about |
 | Why a build failed | `list_deployment_events` with `builds: 1` (use `direction: "backward"`, `limit: 100` for the tail) | the usual causes are an import/dependency problem or a `.ts` file or folder missing from `includeFiles` in `vercel.json` (`lib/**`, `../shared/**`, `workflows/**`); Vercel's build log also prints TypeScript errors without failing the build |
-| Is an env var set | `filter_project_envs` (`idOrName`) | read the **names and targets** only (Production / Preview / Development); never pass `decrypt`. Variables are per target, so "works on preview, not production" is often a missing var. Expected names: `OPENROUTER_API_KEY`, `OPENROUTER_CHAT_PUBLIC_KEY`, `OPENROUTER_CHAT_EDITOR_KEY`, `CHAT_PUBLIC_MODEL`, `CHAT_EDITOR_MODEL`, `CHAT_ENABLED`, `CHAT_PUBLIC_ENABLED`, `EDITORS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LANGFUSE_*` (see `mcp-server/README.md` and `lib/config.ts`). Env changes only apply to the next deployment, so also check the running deployment is newer than the change |
+| Is an env var set | `filter_project_envs` (`idOrName`) | read the **names and targets** only (Production / Preview / Development); never pass `decrypt`. Variables are per target, so "works on preview, not production" is often a missing var. Expected names: `OPENROUTER_API_KEY`, `OPENROUTER_CHAT_PUBLIC_KEY`, `OPENROUTER_CHAT_EDITOR_KEY`, `CHAT_PUBLIC_MODEL`, `CHAT_EDITOR_MODEL`, `CHAT_VISION_MODEL` (required for photos), `CHAT_INTERNAL_SECRET` and `CHAT_INTERNAL_URL` (the follow-up after photos), `CHAT_ENABLED`, `CHAT_PUBLIC_ENABLED`, `EDITORS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LANGFUSE_*` (see `mcp-server/README.md` and `lib/config.ts`). Env changes only apply to the next deployment, so also check the running deployment is newer than the change |
 
 Habits that save time when the question is "the agent did something wrong":
 1. **Start from the Langfuse trace, not from Vercel.** Find the turn's `chat` root observation (start time, `sessionId`,

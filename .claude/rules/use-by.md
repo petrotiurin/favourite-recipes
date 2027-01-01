@@ -1,3 +1,26 @@
+---
+paths:
+  - "use-by.json"
+  - "docs/use-by.md"
+  - "shared/use-by.ts"
+  - "shared/use-by-state.ts"
+  - "src/lib/use-by-*.ts"
+  - "src/lib/made.ts"
+  - "src/lib/site-data.ts"
+  - "src/islands/UseBy.tsx"
+  - "src/islands/RecipeDates.tsx"
+  - "src/islands/DateSheet.tsx"
+  - "src/islands/WeekCard.tsx"
+  - "src/islands/Made.tsx"
+  - "src/components/FirstUseBy.astro"
+  - "src/components/IngredientList.astro"
+  - "src/pages/use-by.astro"
+  - "mcp-server/lib/use-by.ts"
+  - "mcp-server/api/use-by.ts"
+  - "mcp-server/api/made.ts"
+  - "mcp-server/workflows/use-by.md"
+---
+
 # Use-by dates and frozen items
 
 The design and its reasons are `docs/use-by.md`; read it before changing any of this.

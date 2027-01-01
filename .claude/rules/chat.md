@@ -160,7 +160,7 @@ fake reader reads every photo as one of a few recipes).
 
 ## Turns, limits and failures
 
-Every turn holds the conversation's turn lock (409 `{ busy }` otherwise). The chat loop caps tool calls (4 per reply, 10 per turn,
+Every turn holds the conversation's turn lock (409 `{ busy }` otherwise). The chat loop caps tool calls (4 per reply, 8 when all are `stage_create_recipe({ from_photo })`, 10 per turn,
 80k result characters) and sets `max_tokens`; read tools are served from the cached recipe index (`listRecipes()` / `getRecipe()` /
 `getShoppingList()` without a ChangeSet are reads; with one they read fresh), and the rate limit falls back to an in-memory limiter
 instead of failing open. A turn over `CHAT_TURN_BUDGET_MS` (200s) stops with a clear line, and a model call still running at
